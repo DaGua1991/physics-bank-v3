@@ -398,8 +398,6 @@
               </div>
             <div class="bank-toolbar-right">
               <button class="btn btn--ghost btn--sm" type="button" id="bank-refresh"><svg class="icon"><use href="#i-refresh"></use></svg>刷新题库</button>
-              <button class="btn btn--ghost btn--sm bank-solve-batch" type="button" id="bank-solve-batch" title="对试题栏里缺解析的题目调用 AI 求解并自动写回" hidden>AI批量求解</button>
-              <button class="btn btn--ghost btn--sm bank-batch-edit" type="button" id="bank-batch-edit" title="编辑已加入试题栏的题目（支持多题逐一切换）" hidden>批量编辑</button>
               <button class="btn btn--primary" type="button" id="drawer-open" title="打开试题栏与导出抽屉"><svg class="icon"><use href="#i-layers"></use></svg>试题栏 / 导出 <b id="cart-count">0</b></button>
             </div>
           </div>
@@ -444,6 +442,10 @@
                 <span class="bank-sort-label">按索引排序</span>
               </div>
               <div class="bank-filter-selection" id="bank-filter-selection" hidden></div>
+              <div class="bank-selected-actions" id="bank-selected-actions" hidden>
+                <button class="btn btn--ghost btn--sm bank-solve-batch" type="button" id="bank-solve-batch" title="对试题栏里缺解析的题目调用 AI 求解并自动写回">AI批量求解</button>
+                <button class="btn btn--ghost btn--sm bank-batch-edit" type="button" id="bank-batch-edit" title="编辑已加入试题栏的题目（支持多题逐一切换）">批量编辑</button>
+              </div>
               </div>
               <div class="bank-list" id="bank-list"></div>
               <div class="bank-pager">

@@ -33,7 +33,10 @@
     "test:gua-markdown": "node runtime/test/gua-markdown-commands.cjs",
     "test:fingerprint": "node runtime/test/fingerprint-consistency.cjs",
     "sync:gua-markdown": "node scripts/sync-gua-markdown.mjs",
-    "check:gua-markdown": "node scripts/sync-gua-markdown.mjs --check"
+    "check:gua-markdown": "node scripts/sync-gua-markdown.mjs --check",
+    "check:qtex-spec": "node scripts/check-qtex-spec.mjs",
+    "fix:qtex-spec": "node scripts/fix-qtex-spec.mjs",
+    "test:qtex-spec-write": "node runtime/test/qtex-spec-write.cjs"
   },
   "engines": {
     "node": ">=18"

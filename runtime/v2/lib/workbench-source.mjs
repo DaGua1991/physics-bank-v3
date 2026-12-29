@@ -10,6 +10,7 @@ import configStore from '../../config-store.cjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { extractQtexAnswers } from './qtex-answers.mjs';
 import { formatGuatex } from '../../v1/lib/host/tex-format.cjs';
+import { repairQtexText } from '../../v1/lib/host/qtex-spec.cjs';
 
 const PREFIX = '/physics-bank-v2/workbench/items';
 const MAX_BODY = 4 * 1024 * 1024;
@@ -184,12 +185,19 @@ export function registerWorkbenchSource(ctx, options = {}) {
                  * 配平异常时 formatGuatex 返回 ok:false，按原文保存，不阻断。
                  */
                 const formatted = formatGuatex(raw);
-                const nextTex = formatted.ok
+                let nextTex = formatted.ok
                     ? (formatted.tex.endsWith('\n') ? formatted.tex : `${formatted.tex}\n`)
                     : (raw.endsWith('\n') ? raw : `${raw}\n`);
+                // 保存前规范自检 + 无损自动修复（异常静默降级，不阻断保存；写盘与指纹重建均基于修复后的文本）
+                let spec = { specFixed: 0, specWarnings: [], specNotice: '' };
+                try {
+                    const repaired = repairQtexText(nextTex);
+                    if (repaired.changed) nextTex = repaired.tex;
+                    spec = { specFixed: repaired.specFixed, specWarnings: repaired.specWarnings, specNotice: repaired.specNotice };
+                } catch { /* 规范检查异常不影响保存 */ }
                 const derived = extractFigures(nextTex);
-                // 答案/解析仍从整理前的原文抽取（与入库时一致：避免把缩进写进 meta）
-                const qtexAnswers = extractQtexAnswers(raw);
+                // 若规范修复迁移了答案（如 \djytk → \djyda），从修复后的文本抽取；否则沿用原文避免缩进进 meta
+                const qtexAnswers = extractQtexAnswers(spec.specFixed > 0 ? nextTex : raw);
                 const current = fs.readFileSync(qfile, 'utf8');
                 const currentHash = sha(current);
                 if (typeof payload.baseHash === 'string' && payload.baseHash !== '' && payload.baseHash !== currentHash) {
@@ -220,7 +228,7 @@ export function registerWorkbenchSource(ctx, options = {}) {
                     json(res, 500, { ok: false, code: 'derived-refresh-failed', message: updated.message || 'q.tex 已保存，但题图派生元数据同步失败', backup, hash: sha(nextTex), tex: nextTex });
                     return;
                 }
-                json(res, 200, { ok: true, id, tex: nextTex, hash: sha(nextTex), backup, formatted: formatted.changed === true, warnings: formatted.warnings ?? [], figs: derived.figs, assets: derived.assets, answer: qtexAnswers.answer, analysis: qtexAnswers.analysis });
+                json(res, 200, { ok: true, id, tex: nextTex, hash: sha(nextTex), backup, formatted: formatted.changed === true, warnings: formatted.warnings ?? [], ...spec, figs: derived.figs, assets: derived.assets, answer: qtexAnswers.answer, analysis: qtexAnswers.analysis });
                 return;
             }
             if (req.method === 'POST' && action === 'preview') {

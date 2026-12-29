@@ -4847,6 +4847,7 @@ function registerExamJobSource() {
   const tracker = examJobTracker();
   if (!tracker) return;
   tracker.registerSource('exam', {
+    autoClose: true,
     restoreSync() { syncExamTrackerTasks(); },
     onSettled(task) { refreshExamAfterRestoredTask(task); },
     viewResult(task) {

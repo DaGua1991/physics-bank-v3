@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { chat as modelChat } from './model-gateway.mjs';
 import { localOrigin, internalHeaders } from './bank-root.mjs';
 import { applySolutionToDir } from './qtex-apply.mjs';
+import { repairQtexText } from '../../v1/lib/host/qtex-spec.cjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_ROOT = path.resolve(HERE, '..', 'vendor', 'gua-qbank-solve');
@@ -128,6 +129,16 @@ export async function applySolveResult({ itemId, qdir, rawResult, request = null
         const result = readJson(validated);
         if (!result) throw new Error('应用前校验没有生成结果');
         const applied = await applySolutionToDir(dir, validated, { cwd: tempDir, timeout: 180000, analysisOnly });
+        // 求解写回后规范自检 + 无损自动修复（位于 /items/update 重算指纹之前；异常静默降级，不阻断）
+        let spec = { specFixed: 0, specWarnings: [], specNotice: '' };
+        try {
+            const qfile = path.join(dir, 'q.tex');
+            if (fs.existsSync(qfile)) {
+                const repaired = repairQtexText(fs.readFileSync(qfile));
+                if (repaired.changed) fs.writeFileSync(qfile, repaired.tex, 'utf8');
+                spec = { specFixed: repaired.specFixed, specWarnings: repaired.specWarnings, specNotice: repaired.specNotice };
+            }
+        } catch { /* 规范检查异常不影响求解写回 */ }
         const backup = (String(applied.out ?? '').match(/备份：(.+)/) ?? [])[1]?.trim() ?? '';
         const patch = analysisOnly
             ? { analysis: result.analysis ?? '' }
@@ -153,7 +164,7 @@ export async function applySolveResult({ itemId, qdir, rawResult, request = null
             }
             throw error;
         }
-        return { result, backup, update };
+        return { result, backup, update, ...spec };
     } finally {
         try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch { /* ignore */ }
     }

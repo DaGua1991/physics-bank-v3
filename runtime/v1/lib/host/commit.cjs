@@ -28,6 +28,7 @@ const { checkFragment, describeViolation } = require('./fragment.cjs');
 const { extractQtexAnswers } = require('./qtex-answers.cjs');
 const { dumpMeta, parseMeta } = require('./yaml.cjs');
 const { ensureIndex, rebuildIndex } = require('./indexer.cjs');
+const { repairQtexText } = require('./qtex-spec.cjs');
 
 /** 入库错误。 */
 class CommitError extends Error {
@@ -219,7 +220,11 @@ async function commitInner(dirs, draft, { skipIndex = false, overwriteTarget = n
      * 整理失败（环境不配平）则保持原文，不阻断入库。
      */
     const formatted = formatGuatex(tex);
-    const finalTex = formatted.ok ? formatted.tex.replace(/\n$/, '') : tex;
+    let finalTex = formatted.ok ? formatted.tex.replace(/\n$/, '') : tex;
+    // 入库前规范自检 + 无损自动修复（异常静默降级，不阻断入库；指纹/答案抽取/写盘均基于修复后的同一份文本）
+    const spec = repairQtexText(`${finalTex}\n`);
+    finalTex = spec.tex.replace(/\n$/, '');
+    const specInfo = { specFixed: spec.specFixed, specWarnings: spec.specWarnings, specNotice: spec.specNotice };
 
     return serialize(() => {
         const fingerprint = contentFingerprint(dirs, { ...draft, tex: finalTex });
@@ -254,7 +259,7 @@ async function commitInner(dirs, draft, { skipIndex = false, overwriteTarget = n
         if (overwrite === null) {
             const existing = indexItems.find((item) => item.fingerprint === fingerprint);
             if (existing !== undefined) {
-                return { id: existing.id, duplicate: true, files: [], meta: null };
+                return { id: existing.id, duplicate: true, files: [], meta: null, ...specInfo };
             }
         }
 
@@ -461,7 +466,7 @@ async function commitInner(dirs, draft, { skipIndex = false, overwriteTarget = n
             /* 索引是缓存，下次读的时候会重建 */
         }
 
-        return { id, duplicate: false, overwritten: overwrite !== null, files, meta: JSON.parse(JSON.stringify(meta)) };
+        return { id, duplicate: false, overwritten: overwrite !== null, files, meta: JSON.parse(JSON.stringify(meta)), ...specInfo };
     });
 }
 

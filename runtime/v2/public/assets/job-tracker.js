@@ -17,6 +17,7 @@
   const STORAGE_KEY = 'pb.ai.jobs.v1';
   const POLL_MS = 1000;
   const KEEP_TERMINAL_MS = 10 * 60 * 1000;
+  const AUTO_CLOSE_DELAY_MS = 550;
   const TERMINAL = new Set(['done', 'failed', 'cancelled', 'partial']);
   const ACTIVE_POLL_STATUSES = new Set(['pending', 'queued', 'running', 'waiting-user', 'waiting-figures', 'waiting-pdf']);
 
@@ -198,6 +199,7 @@
         retry: typeof options.retry === 'function' ? options.retry : null
       },
       autoOpen: options.autoOpen !== false,
+      autoClose: options.autoClose !== undefined ? options.autoClose : undefined,
       pollFn: typeof options.pollFn === 'function' ? options.pollFn : null,
       cancelFn: typeof options.cancelFn === 'function' ? options.cancelFn : null,
       summaryFn: typeof options.summary === 'function' ? options.summary : null,
@@ -359,6 +361,41 @@
     recomputeGroups();
     persist();
     renderAll();
+    scheduleAutoClose(task);
+  }
+
+  /** 任务结束后是否自动收起进度弹窗（任务级 autoClose 优先，其次来源驱动 driver.autoClose）。 */
+  function autoClosePolicy(task) {
+    const own = task.autoClose;
+    const driver = taskDriver(task);
+    const rule = own !== undefined ? own : driver?.autoClose;
+    if (typeof rule === 'function') {
+      try { return Boolean(rule(task)); } catch (error) { console.error('[PBJobTracker] autoClose 判断失败', error); return false; }
+    }
+    return rule === true;
+  }
+
+  /**
+   * 完成/取消后自动关闭正在展示该任务的弹窗并清除任务记录（不留悬浮条残留）。
+   * 规则：批量分组始终保留汇总弹窗；失败保留错误提示；后台运行的（弹窗未开/正在看别的任务）不动；
+   * 仅当弹窗正在展示该任务时才自动收起，延时期间用户点「查看结果」或切换视图则放弃。
+   */
+  function scheduleAutoClose(task) {
+    if (!task || task.group) return;
+    if (!(task.status === 'done' || task.status === 'partial' || task.status === 'cancelled')) return;
+    if (!modalOpen || !view || view.type !== 'task' || view.key !== task.key) return;
+    if (task.dismissOnSettle) return;
+    if (!autoClosePolicy(task)) return;
+    const key = task.key;
+    window.setTimeout(() => {
+      if (tasks.get(key) !== task) return;
+      if (!task.settled || task.dismissOnSettle) return;
+      if (!modalOpen || !view || view.type !== 'task' || view.key !== key) return;
+      dismissTask(task, { silent: true });
+      closeDialogQuiet();
+      persist();
+      renderAll();
+    }, AUTO_CLOSE_DELAY_MS);
   }
 
   function resolveWaiters(task, extra = {}) {
@@ -1369,6 +1406,7 @@
       restored: true,
       settled: terminal,
       dismissOnSettle: false,
+      autoClose: undefined,
       failures: 0,
       nextPollAt: 0,
       polling: false,

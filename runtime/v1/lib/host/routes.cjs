@@ -1611,7 +1611,7 @@ function createRoutes({ ctx, config, preview, ollama, log }) {
                 const { dirs } = contextFor(parsed.sessionId);
                 try {
                     const item = stagingMod.updateItem(dirs, parsed.id, parsed);
-                    sendJson(res, 200, { ok: true, item, tex: item.tex, hash: item.hash, figs: item.figs, assets: item.assets, answer: item.meta?.answer ?? '', analysis: item.meta?.analysis ?? '' });
+                    sendJson(res, 200, { ok: true, item, tex: item.tex, hash: item.hash, figs: item.figs, assets: item.assets, answer: item.meta?.answer ?? '', analysis: item.meta?.analysis ?? '', specFixed: item.specFixed ?? 0, specWarnings: item.specWarnings ?? [] });
                 } catch (error) {
                     const status = error instanceof stagingMod.StagingError ? error.status : 400;
                     sendError(res, status, error?.code || 'staging-item-save-failed', `暂存题保存失败：${error?.message ?? error}`);

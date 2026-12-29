@@ -19,6 +19,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { repairQtexText } = require('./qtex-spec.cjs');
 
 const BATCH_PREFIX = 'STG-';
 const ITEM_ID_PATTERN = /^TMP-\d{4}-\d{4}$/;
@@ -126,7 +127,7 @@ function extractFigures(tex) {
     return { figs: [...seen], assets: refs };
 }
 
-function formatTex(raw) {
+function formatGuatexOnly(raw) {
     let formatGuatex;
     try {
         formatGuatex = require('./tex-format.cjs').formatGuatex;
@@ -141,6 +142,22 @@ function formatTex(raw) {
         } catch { /* 保底原文 */ }
     }
     return source.endsWith('\n') ? source : `${source}\n`;
+}
+
+/** 暂存写盘统一口径：先缩进整理，再规范自检 + 无损自动修复；任何异常静默降级，不阻断保存。 */
+function formatTexWithSpec(raw) {
+    let tex = formatGuatexOnly(raw);
+    let spec = { specFixed: 0, specWarnings: [], specNotice: '' };
+    try {
+        const res = repairQtexText(tex);
+        if (res.changed) tex = res.tex;
+        spec = { specFixed: res.specFixed, specWarnings: res.specWarnings, specNotice: res.specNotice };
+    } catch { /* 规范检查异常不影响暂存写入 */ }
+    return { tex, ...spec };
+}
+
+function formatTex(raw) {
+    return formatTexWithSpec(raw).tex;
 }
 
 function hashTex(tex) {
@@ -213,7 +230,9 @@ function itemSummary(item) {
         meta: item.meta ?? {},
         figs: Array.isArray(item.figs) ? item.figs : [],
         assets: Array.isArray(item.assets) ? item.assets : [],
-        overwriteTarget: item.overwriteTarget ?? null
+        overwriteTarget: item.overwriteTarget ?? null,
+        specFixed: item.specFixed ?? 0,
+        specWarnings: Array.isArray(item.specWarnings) ? item.specWarnings : []
     };
 }
 
@@ -306,7 +325,7 @@ function saveItemToBatch(dirs, batch, payload, index) {
     fs.mkdirSync(dir, { recursive: true });
     const rawTex = String(payload.tex ?? '');
     const tex = writeItemFigures(dir, rawTex, payload.figures);
-    const formatted = formatTex(tex);
+    const { tex: formatted, specFixed, specWarnings } = formatTexWithSpec(tex);
     const meta = require('./drafts.cjs').normalizeMeta(payload.meta ?? {}, undefined);
     const derived = extractFigures(formatted);
     const item = {
@@ -324,6 +343,8 @@ function saveItemToBatch(dirs, batch, payload, index) {
         figs: derived.figs,
         assets: derived.assets,
         status: 'staged',
+        specFixed,
+        specWarnings,
         createdAt: nowIso(),
         updatedAt: nowIso()
     };
@@ -391,7 +412,7 @@ function createBatch(dirs, payload = {}) {
                         writeAtomicBuffer(path.join(dir, 'fig', name), fs.readFileSync(path.join(draftFigDir, name)));
                     }
                 } catch { /* 无图 */ }
-                const tex = formatTex(String(draft.tex ?? ''));
+                const { tex, specFixed, specWarnings } = formatTexWithSpec(String(draft.tex ?? ''));
                 const derived = extractFigures(tex);
                 const meta = draftsMod.normalizeMeta(draft.meta ?? {}, undefined);
                 const item = {
@@ -409,6 +430,8 @@ function createBatch(dirs, payload = {}) {
                     figs: derived.figs,
                     assets: derived.assets,
                     status: 'staged',
+                    specFixed,
+                    specWarnings,
                     createdAt: nowIso(),
                     updatedAt: nowIso()
                 };
@@ -497,9 +520,11 @@ function updateItem(dirs, itemId, patch = {}) {
         throw new StagingError('stale-source', '暂存题已被修改，请刷新后再编辑', 409);
     }
     if (typeof patch.tex === 'string') {
-        const nextTex = formatTex(patch.tex);
+        const { tex: nextTex, specFixed, specWarnings } = formatTexWithSpec(patch.tex);
         const derived = extractFigures(nextTex);
         item.tex = nextTex;
+        item.specFixed = specFixed;
+        item.specWarnings = specWarnings;
         item.figs = derived.figs;
         item.assets = derived.assets;
         writeAtomic(path.join(dir, 'q.tex'), nextTex);
@@ -511,9 +536,11 @@ function updateItem(dirs, itemId, patch = {}) {
     if (Array.isArray(patch.figures)) {
         // 整批替换题图（框选裁图等）
         const nextTex = writeItemFigures(dir, item.tex ?? '', patch.figures);
-        const next = formatTex(nextTex);
+        const { tex: next, specFixed, specWarnings } = formatTexWithSpec(nextTex);
         const derived = extractFigures(next);
         item.tex = next;
+        item.specFixed = specFixed;
+        item.specWarnings = specWarnings;
         item.figs = derived.figs;
         item.assets = derived.assets;
         writeAtomic(path.join(dir, 'q.tex'), next);
@@ -666,7 +693,9 @@ async function confirmItem(dirs, itemId, options = {}) {
         created: action === 'create',
         duplicate: result?.duplicate === true,
         rest: batch.items.length,
-        batchId: batch.id
+        batchId: batch.id,
+        specFixed: result?.specFixed ?? 0,
+        specWarnings: Array.isArray(result?.specWarnings) ? result.specWarnings : []
     };
 }
 

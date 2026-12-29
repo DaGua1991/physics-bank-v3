@@ -245,6 +245,16 @@
     toastTimer = window.setTimeout(() => toast.classList.remove('is-show'), 2600);
   }
 
+  /** 写库规范提示：自动无损修复数 + 剩余 A 级提示（只提示，不阻断保存） */
+  function specNoticeSuffix(result) {
+    const fixed = Number(result?.specFixed) || 0;
+    const list = Array.isArray(result?.specWarnings) ? result.specWarnings : [];
+    const parts = [];
+    if (fixed > 0) parts.push(`已自动修复 ${fixed} 处规范问题`);
+    if (list.length > 0) parts.push(`规范提示 ${list.length} 条：${list[0].id} ${list[0].message}${list.length > 1 ? ' 等' : ''}`);
+    return parts.length ? ` · ${parts.join('；')}` : '';
+  }
+
   /* 剪贴板反馈：统一错误归因，避免「失败但静默」 */
   function clipboardErrorText(error, action = '操作') {
     const message = String(error?.message ?? error ?? '');
@@ -3762,7 +3772,7 @@
         throw new Error(result.message || result.error || '确认入库失败');
       }
       const actionText = result.action === 'overwrite' ? '已覆盖入库' : (result.action === 'update' ? '已保存修改' : '已正式入库');
-      showToast(`${actionText} · ${result.id || ''}`);
+      showToast(`${actionText} · ${result.id || ''}${specNoticeSuffix(result)}`);
       workbenchState.items = workbenchState.items.filter((entry) => entry.id !== id);
       workbenchState.selectedId = null;
       workbenchState.item = null;
@@ -4155,7 +4165,7 @@
       }
       if (textarea) textarea.value = source.tex;
       button.disabled = true;
-      workbenchTexStatus(result.formatted === true ? '已保存并整理格式' : '已保存');
+      workbenchTexStatus((result.formatted === true ? '已保存并整理格式' : '已保存') + specNoticeSuffix(result));
       workbenchRenderKatex();
       const card = $('#workbench-selected-card');
       if (card) card.innerHTML = `<div class="workbench-current-head"><span class="q-card-id">${escapeHtml(item.id)}</span>${renderQuestionTypeChip(item)}</div>${renderQuestionMeta(item)}`;
@@ -4183,7 +4193,7 @@
         }
         window.dispatchEvent(new CustomEvent('pb3:item-saved', { detail: { id: item.id, review: item.review ?? '' } }));
       }
-      showToast(result.formatted === true ? '题目源码已保存并整理格式' : '题目源码已保存');
+      showToast((result.formatted === true ? '题目源码已保存并整理格式' : '题目源码已保存') + specNoticeSuffix(result));
     } catch (error) {
       button.disabled = !source.dirty;
       workbenchTexStatus(`保存失败：${error?.message ?? error}`, 'bad');
@@ -4305,6 +4315,7 @@
       title: `模型求解 · ${itemId}`,
       kind: 'AI 求解',
       context: { bankId: itemId, name: itemId },
+      autoClose: autoCloseWorkbenchSolve,
       onProgress(job) {
         const percent = Number(job?.percent ?? job?.progress?.percent ?? 0) || 0;
         const stage = job?.stage || (typeof job?.progress === 'object' ? job?.progress?.stage : '') || '求解中';
@@ -4338,6 +4349,16 @@
       workbenchSolveSettleState(itemId, { busy: false, status: 'failed', error: String(error?.message ?? error) });
       workbenchSolveStatus(`求解失败：${error?.message ?? error}`);
     }
+  }
+
+  /** 求解结果已就地渲染到当前编辑框（框未关且仍选中该题）时才自动收起进度弹窗，否则保留卡片供「查看结果」。 */
+  function autoCloseWorkbenchSolve(task) {
+    const itemId = task?.context?.bankId || task?.job?.itemId || '';
+    if (!itemId || !task?.job?.result) return false;
+    const modal = document.getElementById('edit-modal');
+    if (!modal || modal.hidden) return false;
+    const open = Boolean(modal.open) || (modal.hasAttribute('open') && !modal.hidden);
+    return open && workbenchState.selectedId === itemId;
   }
 
   /** 历史/恢复任务点「查看结果」：打开该题编辑框并回填求解结果。 */
@@ -5910,6 +5931,7 @@
       title: `截图 OCR · ${filename}`,
       kind: 'AI 识别',
       context: { name: filename },
+      autoClose: true,
       onProgress(job) {
         quickTool.ocrJob = { ...(quickTool.ocrJob || {}), ...job };
         const percent = Number(job?.percent ?? job?.progress?.percent ?? 0) || 0;
@@ -5981,6 +6003,7 @@
       title: '格式清洗',
       kind: 'AI 清洗',
       context: { name: quickTool.file?.name || '截图 OCR', ocrJobId },
+      autoClose: true,
       onProgress(job) {
         const percent = Number(job?.percent ?? job?.progress?.percent ?? 0) || 0;
         quickToolSetText('#quick-ocr-state', `${job?.stage || '格式清洗中'}${percent ? ` · ${Math.round(percent)}%` : ''}`);
@@ -6163,6 +6186,7 @@
       title: '格式清洗',
       kind: 'AI 清洗',
       context: { name: '格式清洗' },
+      autoClose: true,
       onProgress(job) {
         const percent = Number(job?.percent ?? job?.progress?.percent ?? 0) || 0;
         quickToolSetText('#quick-format-state', `${job?.stage || '整理中'}${percent ? ` · ${Math.round(percent)}%` : ''}`);
@@ -9762,16 +9786,12 @@
 
     const launcher = $('#cart-launcher');
     if (launcher) launcher.classList.toggle('is-hidden', state.space !== 'bank' || state.drawerOpen || count === 0);
+    const selectedActions = $('#bank-selected-actions');
+    if (selectedActions) selectedActions.hidden = count === 0;
     const batchEdit = $('#bank-batch-edit');
-    if (batchEdit) {
-      batchEdit.hidden = count === 0;
-      batchEdit.textContent = count > 0 ? `批量编辑（${count}）` : '批量编辑';
-    }
+    if (batchEdit) batchEdit.textContent = count > 0 ? `批量编辑（${count}）` : '批量编辑';
     const solveBatchBtn = $('#bank-solve-batch');
-    if (solveBatchBtn) {
-      solveBatchBtn.hidden = count === 0;
-      solveBatchBtn.textContent = count > 0 ? `AI批量求解（${count}）` : 'AI批量求解';
-    }
+    if (solveBatchBtn) solveBatchBtn.textContent = count > 0 ? `AI批量求解（${count}）` : 'AI批量求解';
   }
 
   const ITEM_TEXTS_CHUNK = 60;
@@ -15446,8 +15466,6 @@
         showToast('扫描环境已就绪，可以重新上传');
         const box = $('#judge-upload-status');
         if (box) { box.className = 'judge-upload-status is-done'; box.textContent = '扫描环境已就绪。'; }
-        // 环境准备是短任务：完成后自动收起结果卡片，避免悬浮条残留
-        if (task) JOB.dismissTask(task, { silent: false });
       },
       onFail(job, task) {
         const btn = $('#judge-upload-runtime');
@@ -16317,7 +16335,19 @@
   /* AI批量求解：确认弹窗 / 任务跟踪 / 进度清单与驱动（后端 solve-batch）  */
   /* ------------------------------------------------------------------ */
 
-  const solveBatchConfirm = { open: false, scope: 'paper', paperId: '', itemIds: [], name: '', plan: null, busy: false, seq: 0 };
+  const SOLVE_BATCH_CONC_STORAGE = 'physics-bank-v2.solve-batch.concurrency';
+  const SOLVE_BATCH_CONC_OPTIONS = [1, 3, 5];
+  const solveBatchConfirm = { open: false, scope: 'paper', paperId: '', itemIds: [], name: '', plan: null, busy: false, seq: 0, concurrency: 3 };
+
+  function readSolveBatchConcurrency() {
+    try {
+      const n = Number(localStorage.getItem(SOLVE_BATCH_CONC_STORAGE));
+      return SOLVE_BATCH_CONC_OPTIONS.includes(n) ? n : 3;
+    } catch { return 3; }
+  }
+  function saveSolveBatchConcurrency(n) {
+    try { localStorage.setItem(SOLVE_BATCH_CONC_STORAGE, String(n)); } catch { /* ignore */ }
+  }
 
   function solveBatchItems(task) {
     const items = task?.job?.result?.items ?? task?.result?.items ?? [];
@@ -16556,9 +16586,10 @@
     const failedIds = solveBatchItems(task).filter((item) => item.status === 'failed').map((item) => item.id);
     if (failedIds.length === 0) return;
     try {
+      const retryConcurrency = Number(task?.job?.concurrency) || 3;
       const result = await apiJson(`${API_V2}/jobs`, {
         method: 'POST',
-        body: { type: 'solve-batch', kind: 'solve-batch', scope: 'items', itemIds: failedIds }
+        body: { type: 'solve-batch', kind: 'solve-batch', scope: 'items', itemIds: failedIds, concurrency: retryConcurrency }
       });
       if (result.ok !== true) {
         if (result.code === 'batch-active' && result.data?.activeJobId) {
@@ -16608,7 +16639,10 @@
     rows.push('<div class="sb-fact"><b>写回</b><span>自动写入 q.tex 与元数据，写入前备份；已有答案的题只补解析、不改答案</span></div>');
     if (plan.provider) rows.push(`<div class="sb-fact"><b>模型</b><span>${escapeHtml(`${plan.provider.name}${plan.provider.model ? ` · ${plan.provider.model}` : ''}`)}</span></div>`);
     else rows.push('<div class="sb-fact is-warn"><b>模型</b><span>尚未配置可用的外部模型，请先到设置里添加</span></div>');
-    rows.push(`<div class="sb-fact is-muted"><b>执行</b><span>共 ${escapeHtml(String(plan.missing))} 题，后台依次求解；可最小化，关闭窗口不会中断</span></div>`);
+    const conc = SOLVE_BATCH_CONC_OPTIONS.includes(solveBatchConfirm.concurrency) ? solveBatchConfirm.concurrency : 3;
+    const concButtons = SOLVE_BATCH_CONC_OPTIONS.map((n) => `<button type="button" class="sb-conc-btn${n === conc ? ' is-active' : ''}" data-sb-concurrency="${n}" aria-pressed="${n === conc ? 'true' : 'false'}"${solveBatchConfirm.busy ? ' disabled' : ''}>${n}</button>`).join('');
+    rows.push(`<div class="sb-fact"><b>并发</b><span class="sb-conc-wrap"><span class="sb-conc" role="group" aria-label="同时求解题数">${concButtons}</span><span class="sb-conc-hint">${conc === 1 ? '逐题串行' : `最多 ${conc} 题同时求解`}</span></span></div>`);
+    rows.push(`<div class="sb-fact is-muted"><b>执行</b><span>共 ${escapeHtml(String(plan.missing))} 题，${conc === 1 ? '后台逐题求解' : `后台求解，最多同时 ${conc} 题`}；可最小化，关闭窗口不会中断</span></div>`);
     return `<div class="sb-facts">${rows.join('')}</div>`;
   }
 
@@ -16648,6 +16682,7 @@
     solveBatchConfirm.name = opts.name || '';
     solveBatchConfirm.plan = null;
     solveBatchConfirm.busy = false;
+    solveBatchConfirm.concurrency = readSolveBatchConcurrency();
     solveBatchRenderConfirm();
     if (!dialog.open) {
       try { dialog.showModal(); } catch { dialog.setAttribute('open', ''); }
@@ -16678,6 +16713,7 @@
     solveBatchRenderConfirm();
     try {
       const payload = { type: 'solve-batch', kind: 'solve-batch', scope: st.scope };
+      payload.concurrency = SOLVE_BATCH_CONC_OPTIONS.includes(st.concurrency) ? st.concurrency : 3;
       if (st.scope === 'paper') payload.paperId = st.paperId;
       else payload.itemIds = st.itemIds;
       const result = await apiJson(`${API_V2}/jobs`, { method: 'POST', body: payload });
@@ -16720,6 +16756,18 @@
     dialog.addEventListener('click', (event) => {
       if (event.target === dialog) { if (!solveBatchConfirm.busy) closeSolveBatchConfirm(); return; }
       if (event.target.closest('[data-sb-confirm="cancel"]')) { if (!solveBatchConfirm.busy) closeSolveBatchConfirm(); return; }
+      const concBtn = event.target.closest('[data-sb-concurrency]');
+      if (concBtn) {
+        if (solveBatchConfirm.busy) return;
+        const n = Number(concBtn.getAttribute('data-sb-concurrency'));
+        if (SOLVE_BATCH_CONC_OPTIONS.includes(n)) {
+          solveBatchConfirm.concurrency = n;
+          saveSolveBatchConcurrency(n);
+          solveBatchRenderConfirm();
+          dialog.querySelector(`[data-sb-concurrency="${n}"]`)?.focus();
+        }
+        return;
+      }
       if (event.target.closest('#sb-confirm-start')) { void solveBatchConfirmStart(); }
     });
   }
@@ -16744,6 +16792,7 @@
     });
 
     JOB.registerSource('intake', {
+      autoClose(task) { return Boolean(task.job?.batchId || task.context?.batchId); },
       restoreSync(task) {
         if (task.settled) return;
         fastState.busy = true;
@@ -16759,18 +16808,22 @@
     });
 
     JOB.registerSource('quick-ocr', {
+      autoClose: true,
       viewResult(task) { quickViewOcrResult(task); }
     });
     JOB.registerSource('quick-ocr-format', {
+      autoClose: true,
       onSettled(task) { if (task.status === 'done' || task.status === 'partial') quickApplyOcrFormatDone(task.job); },
       viewResult(task) { quickViewOcrFormatResult(task); }
     });
     JOB.registerSource('quick-format', {
+      autoClose: true,
       onSettled(task) { if (task.status === 'done' || task.status === 'partial') quickApplyFormatDone(task.job); },
       viewResult(task) { quickViewFormatResult(task); }
     });
 
     JOB.registerSource('solve', {
+      autoClose: autoCloseWorkbenchSolve,
       onSettled(task) {
         const itemId = task.context?.bankId || '';
         if ((task.status === 'done' || task.status === 'partial') && itemId && workbenchState.selectedId === itemId && !workbenchState.solve.busy) {
@@ -16782,6 +16835,7 @@
     });
 
     JOB.registerSource('judge-key', {
+      autoClose(task) { return !task.group; },
       onSettled(task) {
         if (!onJudgeSpace() || !judgeKeysState.ids.includes(task.context?.bankId || '')) return;
         void judgeKeysLoad();
@@ -16789,10 +16843,12 @@
       viewResult(task) { judgeViewKeySolveResult(task); }
     });
     JOB.registerSource('judge-grade', {
+      autoClose: true,
       onSettled(task) { if (onJudgeSpace()) void judgeViewGradeResult(task); },
       viewResult(task) { void judgeViewGradeResult(task); }
     });
     JOB.registerSource('judge-scan', {
+      autoClose: true,
       restoreSync(task) {
         if (task.settled) return;
         const key = task.context?.scanKey || task.id;
@@ -16808,6 +16864,7 @@
       viewResult(task) { void judgeViewScanResult(task); }
     });
     JOB.registerSource('judge-runtime', {
+      autoClose: true,
       persistWithoutId: true,
       poll: () => judgeRuntimePoll(),
       async restore() {

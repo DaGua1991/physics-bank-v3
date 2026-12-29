@@ -28,6 +28,7 @@ import { solve as modelSolve } from './solve-draft.mjs';
 import { readExternalStore } from './model-gateway.mjs';
 import { createExamJob, runExamJob, runningJobsOf, persistJob } from './exam-jobs.mjs';
 import { hasModelKey } from './exam-model.mjs';
+import { repairQtexText } from '../../v1/lib/host/qtex-spec.cjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const KEY_VENDOR = path.resolve(HERE, '..', 'vendor', 'gua-scoring-key');
@@ -748,6 +749,18 @@ export async function backfillAnswers(exam, { ids, includeHuman = false, dryRun 
                 const applyArgs = [path.join(SOLVE_VENDOR, 'scripts', 'apply.py'), targetDir, item.solution];
                 if (item.analysisOnly) applyArgs.push('--analysis-only');
                 await runPy(applyArgs, { timeoutMs: 180000 });
+                // 回填写回后规范自检 + 无损自动修复（在重算指纹前执行；异常静默降级，不阻断回填）
+                try {
+                    const qfile = path.join(targetDir, 'q.tex');
+                    if (fs.existsSync(qfile)) {
+                        const repaired = repairQtexText(fs.readFileSync(qfile));
+                        if (repaired.changed) fs.writeFileSync(qfile, repaired.tex, 'utf8');
+                        if (row) {
+                            row.specFixed = repaired.specFixed;
+                            row.specWarnings = repaired.specWarnings;
+                        }
+                    }
+                } catch { /* 规范检查异常不影响回填 */ }
                 // 仅补解析的行：人工答案保留，但来源按要求改标 AI；普通 includeHuman 覆盖仍保留 human 标记。
                 const shouldMarkAi = item.analysisOnly || item.answerSource !== 'human';
                 const marked = shouldMarkAi ? await markAiAnswerSource(req, item.bankId) : false;

@@ -2,6 +2,7 @@
  * 批量求解（AI批量求解）：按试卷或已选题目检查缺解析题目，逐题走
  *   build_prompt.py → external/chat → validate.py → apply.py（preserve：有答案只补解析）→ items/update
  * 同一套任务协议走统一 /physics-bank-v2/jobs（type: solve-batch），前端用 PBJobTracker 轮询进度。
+ * 并发：批内默认 3 题同时求解（1–5 可调）；模型/校验并发，写回与索引重建串行（批内互斥锁）。
  *
  * 判定：
  *   有答案   = \djykh / \djytk / \djyda 参数非空且不是占位「答案/解析/略」，或 meta.answer 非空
@@ -24,8 +25,16 @@ import { readJsonBody, httpError, errorStatus } from './http-body.mjs';
 
 const PREFIX = '/physics-bank-v2/solve-batch';
 const MAX_BATCH = 100;
+const DEFAULT_CONCURRENCY = 3;
+const MAX_CONCURRENCY = 5;
 const PLACEHOLDER = /^(?:答案|解析|略)$/;
 const runtime = new Map(); // id -> { abort, cancelRequested }
+
+function pickConcurrency(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return DEFAULT_CONCURRENCY;
+    return Math.max(1, Math.min(MAX_CONCURRENCY, Math.round(n)));
+}
 
 function json(res, status, value) {
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -236,6 +245,25 @@ export function registerSolveBatch(ctx, options = {}) {
         save(task);
     }
 
+    /** 批内写回互斥：apply.py 写题 + items/update 全量重建索引同一时刻只跑一题。 */
+    let applyChain = Promise.resolve();
+    function withApplyLock(fn) {
+        const run = applyChain.then(fn);
+        applyChain = run.catch(() => {});
+        return run;
+    }
+
+    /** 进度阶段：并发时按「已结束题数 / 总题数 + 正在求解数」展示。 */
+    function refreshBatchStage(task) {
+        const items = Array.isArray(task.result?.items) ? task.result.items : [];
+        const total = items.length;
+        const finished = items.filter((it) => ['done', 'failed', 'skipped', 'cancelled'].includes(it.status)).length;
+        const running = items.filter((it) => it.status === 'running').length;
+        task.stage = running > 0 ? `已完成 ${finished}/${total} · ${running} 题求解中` : `已完成 ${finished}/${total}`;
+        syncCounts(task);
+        task.progress.stage = task.stage;
+    }
+
     async function runBatch(task) {
         const rt = runtime.get(task.id) || { abort: new AbortController(), cancelRequested: false };
         runtime.set(task.id, rt);
@@ -248,22 +276,26 @@ export function registerSolveBatch(ctx, options = {}) {
         save(task);
 
         const items = task.result.items;
-        const total = items.length;
-        for (let index = 0; index < items.length; index += 1) {
-            const item = items[index];
-            if (rt.cancelRequested || task.cancelRequested) break;
-            if (item.status !== 'pending') continue;
+        const isCancelled = () => rt.cancelRequested || task.cancelRequested;
+        const concurrency = pickConcurrency(task.concurrency);
+        let cursor = 0;
+        const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+        async function runItem(item) {
+            if (isCancelled() || item.status !== 'pending') return;
             const root = rootOf();
             const qdir = path.join(root, 'bank', item.id);
             const info = inspectItem(root, item.id);
             if (!info) {
                 item.status = 'failed'; item.stage = '失败'; item.error = '题目不存在'; item.durationMs = 0;
-                syncCounts(task); save(task); continue;
+                refreshBatchStage(task); save(task);
+                return;
             }
             if (info.hasAnalysis) {
                 item.status = 'skipped'; item.stage = '跳过'; item.error = null; item.durationMs = 0;
                 item.action = info.hasAnswer ? 'analysis' : 'full';
-                syncCounts(task); save(task); continue;
+                refreshBatchStage(task); save(task);
+                return;
             }
             const action = info.hasAnswer ? 'analysis' : 'full';
             item.action = action;
@@ -273,23 +305,21 @@ export function registerSolveBatch(ctx, options = {}) {
             item.durationMs = 0;
             item.error = null;
             item.answerMismatch = false;
-            task.stage = `第 ${index + 1}/${total} 题 · 模型求解`;
-            recomputeProgress(task);
-            task.progress.stage = task.stage;
+            refreshBatchStage(task);
             save(task);
 
             const startedAt = Date.now();
             let done = false;
             let lastError = null;
+            let backoff = 1200;
             for (let attempt = 1; attempt <= 2 && !done; attempt += 1) {
-                if (rt.cancelRequested || task.cancelRequested) break;
+                if (isCancelled()) break;
                 try {
                     if (attempt === 2) {
                         item.stage = '重试求解';
-                        task.stage = `第 ${index + 1}/${total} 题 · 重试求解`;
                         save(task);
-                        await new Promise((resolve) => setTimeout(resolve, 1200));
-                        if (rt.cancelRequested || task.cancelRequested) break;
+                        await sleep(backoff);
+                        if (isCancelled()) break;
                     }
                     const workDir = path.join(taskDir(task.id, rootOf()), 'items', item.id, attempt === 1 ? 'run1' : 'run2');
                     const solved = await solver({
@@ -299,26 +329,28 @@ export function registerSolveBatch(ctx, options = {}) {
                         providerId: task.providerId,
                         signal: rt.abort.signal,
                         onStage: (stageName) => {
-                            if (rt.cancelRequested || task.cancelRequested) return;
+                            if (isCancelled()) return;
                             const label = stageName === '校验结果' ? '校验结果' : stageName;
                             item.stage = label;
-                            task.stage = `第 ${index + 1}/${total} 题 · ${label}`;
-                            recomputeProgress(task);
-                            task.progress.stage = task.stage;
                             save(task);
                         }
                     });
                     item.stage = '写入题库';
-                    task.stage = `第 ${index + 1}/${total} 题 · 写入题库`;
-                    task.progress.stage = task.stage;
                     save(task);
-                    await applier({
-                        itemId: item.id,
-                        qdir,
-                        rawResult: solved.result,
-                        origin: task.origin,
-                        analysisOnly: action === 'analysis'
+                    // 写回阶段（apply.py + items/update 重建索引）批内串行；排队期间被取消则不再写回
+                    const writeResult = await withApplyLock(async () => {
+                        if (isCancelled()) return { skipped: true };
+                        await applier({
+                            itemId: item.id,
+                            qdir,
+                            rawResult: solved.result,
+                            origin: task.origin,
+                            analysisOnly: action === 'analysis'
+                        });
+                        return { skipped: false };
                     });
+                    if (writeResult.skipped) break;
+                    // 写回已完成的题即使遇到取消也保留为 done（取消语义：正在写回的题写完保留）
                     if (action === 'analysis') item.answerMismatch = answerMismatch(info.answer, solved.result.answer, info.type);
                     item.model = solved.model || '';
                     item.status = 'done';
@@ -327,22 +359,52 @@ export function registerSolveBatch(ctx, options = {}) {
                     item.durationMs = Date.now() - startedAt;
                     done = true;
                 } catch (error) {
-                    if (rt.cancelRequested || task.cancelRequested) break;
+                    if (isCancelled()) break;
                     lastError = error;
+                    if (/HTTP (?:429|503)\b/.test(String(error?.message ?? ''))) backoff = 3000;
                 }
             }
             if (!done) {
-                if (rt.cancelRequested || task.cancelRequested) break;
-                item.status = 'failed';
-                item.stage = '失败';
-                item.error = String(lastError?.message ?? lastError ?? '求解失败').slice(0, 600);
-                item.durationMs = Date.now() - startedAt;
+                if (isCancelled()) {
+                    if (item.status === 'running' || item.status === 'pending') {
+                        item.status = 'cancelled'; item.stage = '已取消'; item.error = null;
+                    }
+                } else {
+                    item.status = 'failed';
+                    item.stage = '失败';
+                    item.error = String(lastError?.message ?? lastError ?? '求解失败').slice(0, 600);
+                    item.durationMs = Date.now() - startedAt;
+                }
             }
             syncCounts(task);
+            if (!isCancelled()) refreshBatchStage(task);
             save(task);
         }
 
-        if (rt.cancelRequested || task.cancelRequested) {
+        const workerCount = Math.min(concurrency, Math.max(1, items.length));
+        const workers = [];
+        for (let w = 0; w < workerCount; w += 1) {
+            workers.push((async () => {
+                while (!isCancelled()) {
+                    const index = cursor;
+                    cursor += 1;
+                    if (index >= items.length) break;
+                    try {
+                        await runItem(items[index]);
+                    } catch (error) {
+                        const item = items[index];
+                        if (item && !isCancelled()) {
+                            item.status = 'failed'; item.stage = '失败';
+                            item.error = String(error?.message ?? error).slice(0, 600);
+                            syncCounts(task); refreshBatchStage(task); save(task);
+                        }
+                    }
+                }
+            })());
+        }
+        await Promise.all(workers);
+
+        if (isCancelled()) {
             markCancelled(task, rt);
             runtime.delete(task.id);
             return;
@@ -358,9 +420,7 @@ export function registerSolveBatch(ctx, options = {}) {
             task.status = 'partial'; task.stage = '部分完成'; task.error = null;
         }
         task.finishedAt = nowIso();
-        recomputeProgress(task);
-        if (task.status === 'done' || task.status === 'partial') task.progress = { percent: 100, stage: task.stage };
-        else task.progress = { percent: 100, stage: task.stage };
+        task.progress = { percent: 100, stage: task.stage };
         save(task);
         runtime.delete(task.id);
     }
@@ -368,11 +428,15 @@ export function registerSolveBatch(ctx, options = {}) {
     const queue = createJobQueue({
         concurrency: 1,
         run: async (task) => {
+            const rt = runtime.get(task.id) || { abort: new AbortController(), cancelRequested: false };
+            runtime.set(task.id, rt);
+            let resolveDone = null;
+            rt.done = new Promise((resolve) => { resolveDone = resolve; });
             try { await runBatch(task); }
             catch (error) {
                 const fresh = get(task.id);
                 if (fresh) {
-                    if (fresh.cancelRequested) markCancelled(fresh);
+                    if (fresh.cancelRequested) markCancelled(fresh, rt);
                     else {
                         fresh.status = 'failed'; fresh.stage = '失败';
                         fresh.error = String(error?.message ?? error).slice(0, 600);
@@ -381,6 +445,9 @@ export function registerSolveBatch(ctx, options = {}) {
                     }
                 }
                 runtime.delete(task.id);
+            } finally {
+                try { resolveDone?.(); } catch { /* ignore */ }
+                rt.done = null;
             }
         }
     });
@@ -396,6 +463,7 @@ export function registerSolveBatch(ctx, options = {}) {
         if (providerId === '') throw httpError(400, 'no-provider', '请先在设置里添加外部模型');
         const provider = readExternalStore().providers.find((p) => p && p.id === providerId);
         if (!provider || provider.enabled === false) throw httpError(400, 'no-provider', '所选外部模型不可用，请先在设置里配置');
+        const concurrency = pickConcurrency(payload?.concurrency);
         // 同一试卷或题目重叠的运行中批次 → 返回 activeJobId 让前端直接接管
         const overlapIds = new Set(plan.targets.map((t) => t.id));
         for (const existing of activeTasks()) {
@@ -417,6 +485,7 @@ export function registerSolveBatch(ctx, options = {}) {
             id, type: 'solve-batch', kind: 'solve-batch',
             scope: plan.scope, paperId: plan.paperId, name: plan.name,
             title, providerId, providerName: String(provider.name || provider.id), model: String(provider.model || ''),
+            concurrency,
             origin, status: 'queued', stage: '排队中', progress: { percent: 0, stage: '排队中' },
             answerPolicy: plan.answerPolicy,
             createdAt, updatedAt: createdAt, startedAt: null, finishedAt: null, error: null,
@@ -431,16 +500,32 @@ export function registerSolveBatch(ctx, options = {}) {
         return task;
     }
 
-    function cancelTask(id) {
+    async function cancelTask(id) {
         const task = get(id);
         if (!task) return null;
         if (!JOB_ACTIVE.has(normalizeJobStatus(task.status))) {
             throw Object.assign(new Error('任务已结束，无法取消'), { code: 'job-not-cancelable', status: 409 });
         }
         const rt = runtime.get(task.id);
+        if (rt) {
+            rt.cancelRequested = true;
+            task.cancelRequested = true;
+            if (rt.abort) { try { rt.abort.abort(); } catch { /* ignore */ } }
+            // 等当前写回的一题收尾（取消语义：正在写回的题写完并保留），避免先返回 cancelled 又偷偷变 done
+            if (rt.done) {
+                await Promise.race([
+                    rt.done,
+                    new Promise((resolve) => setTimeout(resolve, 5000))
+                ]);
+            }
+            const fresh = get(task.id);
+            if (fresh) {
+                if (JOB_ACTIVE.has(normalizeJobStatus(fresh.status))) markCancelled(fresh, rt);
+                return fresh;
+            }
+        }
         queue.remove(task.id);
         markCancelled(task, rt);
-        if (rt?.abort) { try { rt.abort.abort(); } catch { /* ignore */ } }
         return task;
     }
     function removeTask(id) {

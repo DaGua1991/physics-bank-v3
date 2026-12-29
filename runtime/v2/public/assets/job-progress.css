@@ -514,6 +514,51 @@ dialog.ai-prog-mask::backdrop {
 html[data-tone="dark"] .ai-prog-item-warn { color: var(--gold-light, #E0C27A); }
 .ai-prog-item-id { font-family: var(--aip-mono); font-variant-numeric: tabular-nums; }
 
+/* 批量求解确认弹窗：并发数分段选择 */
+.sb-conc-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sb-conc {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--aip-stroke);
+  border-radius: 9px;
+  background: var(--aip-surface-2);
+}
+.sb-conc-btn {
+  min-width: 30px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--aip-text-2);
+  font: inherit;
+  font-family: var(--aip-mono);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color .16s ease, color .16s ease, border-color .16s ease;
+}
+.sb-conc-btn:hover { color: var(--aip-text); }
+.sb-conc-btn.is-active {
+  border-color: var(--aip-stroke);
+  background: var(--aip-surface);
+  color: var(--aip-text);
+  font-weight: 600;
+}
+.sb-conc-btn:focus-visible { outline: 2px solid var(--aip-accent); outline-offset: 1px; }
+.sb-conc-btn:disabled { opacity: .5; cursor: not-allowed; }
+.sb-conc-hint { color: var(--aip-text-2); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .sb-conc-btn { transition: none; }
+}
+
 /* ---------- 动效 ---------- */
 @keyframes aiProgIn {
   from { opacity: 0; transform: translateY(8px) scale(.96); }

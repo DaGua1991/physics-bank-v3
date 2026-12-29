@@ -4295,3 +4295,26 @@ html[data-skin="dagua"] .staging-drawer-head {
 html[data-skin="dagua"] .staging-drawer-body {
   padding:12px 20px 16px 16px;
 }
+
+/* ============================================================================
+   44. 题库 · 已选操作移入列表粘性条（2026-12-29）
+   ----------------------------------------------------------------------------
+   勾选后出现的「AI批量求解（N）」「批量编辑（N）」从 `.bank-toolbar` 移到
+   `.bank-list-sticky` 右侧，未勾选时整组隐藏不占位；顶栏恢复常驻操作宽度，
+   不再挤压轨道/阶段/种类/题型筛选。粘性条沿用皮肤层单行规格，≤920px 折行。
+   ========================================================================== */
+html[data-skin="dagua"] [data-view="bank"] .bank-selected-actions{
+  display:flex;align-items:center;gap:6px;flex:0 0 auto;order:3;margin-left:auto;
+  padding-left:10px;border-left:1px solid var(--hairline);
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-selected-actions[hidden]{display:none}
+html[data-skin="dagua"] [data-view="bank"] .bank-selected-actions .btn{
+  height:30px;padding:0 10px;font-size:12.5px;white-space:nowrap;
+}
+@media (max-width:920px){
+  html[data-skin="dagua"] [data-view="bank"] .bank-list-sticky{flex-wrap:wrap;row-gap:6px}
+  html[data-skin="dagua"] [data-view="bank"] .bank-selected-actions{
+    flex:0 0 100%;margin-left:0;padding-left:0;border-left:0;
+    padding-top:6px;border-top:1px solid var(--hairline);justify-content:flex-end;
+  }
+}

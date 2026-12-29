@@ -49,6 +49,10 @@ scripts\setup-windows.cmd
 可选参数：`--bank-root "D:\物理题库\physics-bank"`、`--port 8799`、`--dry-run`。
 详见 `scripts/setup-windows.cmd --help`。
 
+### 跨学科部署
+
+想把本仓库部署为其他学科（数学 / 化学 / 生物等）的本地题库，可按 [跨学科自动化部署提示词](guides/题库v3-跨学科自动化部署提示词.md) 交给 AI 执行：内含 `subject.config.json` 配置、学科本地化、依赖安装、部署后自动检查脚本（附录 B）与参考实现。
+
 ### 环境变量
 
 | 变量 | 用途 | 默认 |

@@ -28,6 +28,7 @@ import {
 
 const require = createRequire(import.meta.url);
 const platform = require('../../platform.cjs');
+const { repairQtexText } = require('../../v1/lib/host/qtex-spec.cjs');
 const execFileAsync = promisify(execFile);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TOOLS_IMAGE = path.resolve(HERE, '..', 'tools', 'image');
@@ -1033,6 +1034,18 @@ export async function materializeProblems({ result, outRoot, prepared, options =
                 replaceIssues.push(`答案/解析回填 q.tex 失败：${String(error?.message ?? error)}`);
             }
         }
+
+        // 装配定稿前规范自检 + 无损自动修复（异常静默降级；提示走 problem.warnings，不阻断入库）
+        try {
+            const spec = repairQtexText(`${tex.replace(/\s+$/, '')}\n`);
+            if (spec.changed) {
+                tex = spec.tex.replace(/\s+$/, '');
+                problem.warnings.push(`规范自动修复 ${spec.specFixed} 项`);
+            }
+            if (spec.specWarnings.length) {
+                problem.warnings.push(`规范提示 ${spec.specWarnings.length} 条：${spec.specNotice}`);
+            }
+        } catch { /* 规范检查异常不影响装配 */ }
 
         for (const count of djyxxArgCounts(tex)) {
             if (count !== 4) replaceIssues.push(`\\djyxx 参数个数为 ${count}（应为 4 个）`);
