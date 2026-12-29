@@ -1,0 +1,1972 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="ocean" data-tone="light" data-surface="scene">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="Dong Jingyu">
+<meta name="description" content="物理题库 v3 —— 智能入库、组卷与导出的题库工作台">
+<title>物理题库 · v3</title>
+<link rel="stylesheet" href="./vendor/katex/katex.min.css">
+<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./assets/dagua-skin.css">
+<link rel="stylesheet" href="./assets/dagua-design-v2.css">
+<link rel="stylesheet" href="./assets/staging-edit.css">
+<link rel="stylesheet" href="./assets/exam.css">
+</head>
+<body>
+<div class="scene-layer" aria-hidden="true">
+  <div class="scene scene-rain" data-scene-id="rain">
+    <div class="scene-sky"></div>
+    <div class="rain-layer" id="rainLayer"></div>
+    <div class="window-frame">
+      <span class="edge top"></span>
+      <span class="edge bottom"></span>
+      <span class="edge left"></span>
+      <span class="edge right"></span>
+      <span class="edge mid-v"></span>
+      <span class="edge mid-h"></span>
+    </div>
+  </div>
+
+  <div class="scene scene-fire" data-scene-id="fire">
+    <div class="scene-sky"></div>
+    <div class="star-layer" id="starLayer"></div>
+    <div class="fire-wrap">
+      <span class="fire-glow"></span>
+      <span class="flame f1"></span>
+      <span class="flame f2"></span>
+      <span class="log l1"></span>
+      <span class="log l2"></span>
+    </div>
+    <div class="ember-layer" id="emberLayer"></div>
+  </div>
+
+  <div class="scene scene-forest" data-scene-id="forest">
+    <div class="scene-sky"></div>
+    <svg class="tree-line back" viewBox="0 0 1200 300" preserveAspectRatio="none">
+      <polygon points="0,300 40,180 70,230 120,140 160,220 210,120 260,210 300,150 350,230 400,130 450,210 500,150 560,230 610,120 660,210 710,140 760,220 810,130 860,210 910,150 960,230 1010,120 1060,210 1110,150 1160,230 1200,180 1200,300" fill="#0c2417"/>
+    </svg>
+    <svg class="tree-line front" viewBox="0 0 1200 340" preserveAspectRatio="none">
+      <polygon points="0,340 30,140 70,240 130,90 190,250 250,110 310,260 370,100 430,250 490,120 550,260 610,90 670,250 730,110 790,260 850,130 910,250 970,100 1030,260 1090,120 1150,250 1200,160 1200,340" fill="#06160e"/>
+    </svg>
+    <div class="beam-layer" id="beamLayer"></div>
+    <div class="bird-layer" aria-hidden="true">
+      <span class="bird b1"><svg class="bird-art" viewBox="0 0 64 32" aria-hidden="true"><path class="bird-wing wing-left" d="M31 18 C21 9 12 5 2 9 C11 14 20 19 31 22 Z" fill="currentColor"/><path class="bird-wing wing-right" d="M31 18 C41 9 50 5 62 9 C52 14 43 19 31 22 Z" fill="currentColor"/><path d="M27 17 Q31 12 36 17 Q34 23 31 25 Q28 23 27 17 Z" fill="currentColor"/><path d="M28 23 L22 29 L31 26 Z" fill="currentColor" opacity=".7"/><circle cx="34" cy="16" r="1" fill="#203027"/></svg></span>
+      <span class="bird b2"><svg class="bird-art" viewBox="0 0 64 32" aria-hidden="true"><path class="bird-wing wing-left" d="M31 18 C21 9 12 5 2 9 C11 14 20 19 31 22 Z" fill="currentColor"/><path class="bird-wing wing-right" d="M31 18 C41 9 50 5 62 9 C52 14 43 19 31 22 Z" fill="currentColor"/><path d="M27 17 Q31 12 36 17 Q34 23 31 25 Q28 23 27 17 Z" fill="currentColor"/><path d="M28 23 L22 29 L31 26 Z" fill="currentColor" opacity=".7"/><circle cx="34" cy="16" r="1" fill="#203027"/></svg></span>
+      <span class="bird b3"><svg class="bird-art" viewBox="0 0 64 32" aria-hidden="true"><path class="bird-wing wing-left" d="M31 18 C21 9 12 5 2 9 C11 14 20 19 31 22 Z" fill="currentColor"/><path class="bird-wing wing-right" d="M31 18 C41 9 50 5 62 9 C52 14 43 19 31 22 Z" fill="currentColor"/><path d="M27 17 Q31 12 36 17 Q34 23 31 25 Q28 23 27 17 Z" fill="currentColor"/><path d="M28 23 L22 29 L31 26 Z" fill="currentColor" opacity=".7"/><circle cx="34" cy="16" r="1" fill="#203027"/></svg></span>
+      <span class="bird b4"><svg class="bird-art" viewBox="0 0 64 32" aria-hidden="true"><path class="bird-wing wing-left" d="M31 18 C21 9 12 5 2 9 C11 14 20 19 31 22 Z" fill="currentColor"/><path class="bird-wing wing-right" d="M31 18 C41 9 50 5 62 9 C52 14 43 19 31 22 Z" fill="currentColor"/><path d="M27 17 Q31 12 36 17 Q34 23 31 25 Q28 23 27 17 Z" fill="currentColor"/><path d="M28 23 L22 29 L31 26 Z" fill="currentColor" opacity=".7"/><circle cx="34" cy="16" r="1" fill="#203027"/></svg></span>
+      <span class="bird b5"><svg class="bird-art" viewBox="0 0 64 32" aria-hidden="true"><path class="bird-wing wing-left" d="M31 18 C21 9 12 5 2 9 C11 14 20 19 31 22 Z" fill="currentColor"/><path class="bird-wing wing-right" d="M31 18 C41 9 50 5 62 9 C52 14 43 19 31 22 Z" fill="currentColor"/><path d="M27 17 Q31 12 36 17 Q34 23 31 25 Q28 23 27 17 Z" fill="currentColor"/><path d="M28 23 L22 29 L31 26 Z" fill="currentColor" opacity=".7"/><circle cx="34" cy="16" r="1" fill="#203027"/></svg></span>
+      <span class="bird b6"><svg class="bird-art" viewBox="0 0 64 32" aria-hidden="true"><path class="bird-wing wing-left" d="M31 18 C21 9 12 5 2 9 C11 14 20 19 31 22 Z" fill="currentColor"/><path class="bird-wing wing-right" d="M31 18 C41 9 50 5 62 9 C52 14 43 19 31 22 Z" fill="currentColor"/><path d="M27 17 Q31 12 36 17 Q34 23 31 25 Q28 23 27 17 Z" fill="currentColor"/><path d="M28 23 L22 29 L31 26 Z" fill="currentColor" opacity=".7"/><circle cx="34" cy="16" r="1" fill="#203027"/></svg></span>
+      <span class="bird b7"><svg class="bird-art" viewBox="0 0 64 32" aria-hidden="true"><path class="bird-wing wing-left" d="M31 18 C21 9 12 5 2 9 C11 14 20 19 31 22 Z" fill="currentColor"/><path class="bird-wing wing-right" d="M31 18 C41 9 50 5 62 9 C52 14 43 19 31 22 Z" fill="currentColor"/><path d="M27 17 Q31 12 36 17 Q34 23 31 25 Q28 23 27 17 Z" fill="currentColor"/><path d="M28 23 L22 29 L31 26 Z" fill="currentColor" opacity=".7"/><circle cx="34" cy="16" r="1" fill="#203027"/></svg></span>
+      <span class="bird b8"><svg class="bird-art" viewBox="0 0 64 32" aria-hidden="true"><path class="bird-wing wing-left" d="M31 18 C21 9 12 5 2 9 C11 14 20 19 31 22 Z" fill="currentColor"/><path class="bird-wing wing-right" d="M31 18 C41 9 50 5 62 9 C52 14 43 19 31 22 Z" fill="currentColor"/><path d="M27 17 Q31 12 36 17 Q34 23 31 25 Q28 23 27 17 Z" fill="currentColor"/><path d="M28 23 L22 29 L31 26 Z" fill="currentColor" opacity=".7"/><circle cx="34" cy="16" r="1" fill="#203027"/></svg></span>
+      <span class="bird b9"><svg class="bird-art" viewBox="0 0 64 32" aria-hidden="true"><path class="bird-wing wing-left" d="M31 18 C21 9 12 5 2 9 C11 14 20 19 31 22 Z" fill="currentColor"/><path class="bird-wing wing-right" d="M31 18 C41 9 50 5 62 9 C52 14 43 19 31 22 Z" fill="currentColor"/><path d="M27 17 Q31 12 36 17 Q34 23 31 25 Q28 23 27 17 Z" fill="currentColor"/><path d="M28 23 L22 29 L31 26 Z" fill="currentColor" opacity=".7"/><circle cx="34" cy="16" r="1" fill="#203027"/></svg></span>
+    </div>
+  </div>
+
+  <div class="scene scene-ocean is-active" data-scene-id="ocean">
+    <div class="scene-sky"></div>
+    <span class="sun"></span>
+    <span class="cloud c1"></span>
+    <span class="cloud c2"></span>
+    <span class="cloud c3"></span>
+    <div class="dragon-gate" aria-hidden="true">
+      <svg class="gate-art" viewBox="280 90 250 380" role="img">
+        <defs>
+          <linearGradient id="refRoof" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a4d7a"/><stop offset="1" stop-color="#16314f"/></linearGradient>
+          <linearGradient id="refPillar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b53737"/><stop offset=".5" stop-color="#8e2424"/><stop offset="1" stop-color="#6e1a1a"/></linearGradient>
+          <linearGradient id="refGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6d985"/><stop offset=".5" stop-color="#C9A961"/><stop offset="1" stop-color="#a8801f"/></linearGradient>
+          <linearGradient id="refStone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aa6b0"/><stop offset="1" stop-color="#6b7681"/></linearGradient>
+        </defs>
+        <ellipse cx="392" cy="452" rx="118" ry="13" fill="#0d2238" opacity=".22"/>
+        <g transform="translate(0,46)">
+          <rect x="296" y="392" width="208" height="16" rx="4" fill="url(#refStone)"/>
+          <rect x="296" y="392" width="208" height="5" rx="2" fill="#b3bdc6"/>
+          <rect x="334" y="150" width="24" height="244" fill="url(#refPillar)"/>
+          <rect x="330" y="142" width="32" height="11" rx="2" fill="url(#refGold)"/>
+          <rect x="334" y="378" width="24" height="14" fill="url(#refGold)"/>
+          <rect x="334" y="250" width="24" height="6" fill="#caa84a" opacity=".8"/>
+          <rect x="442" y="150" width="24" height="244" fill="url(#refPillar)"/>
+          <rect x="438" y="142" width="32" height="11" rx="2" fill="url(#refGold)"/>
+          <rect x="442" y="378" width="24" height="14" fill="url(#refGold)"/>
+          <rect x="442" y="250" width="24" height="6" fill="#caa84a" opacity=".8"/>
+          <rect x="324" y="198" width="152" height="22" rx="2" fill="url(#refPillar)"/>
+          <rect x="324" y="198" width="152" height="5" fill="#caa84a"/>
+          <rect x="324" y="215" width="152" height="5" fill="#5e1414"/>
+          <rect x="370" y="189" width="60" height="34" rx="3" fill="#7a1414" stroke="url(#refGold)" stroke-width="2"/>
+          <path d="M380 212 h40" stroke="url(#refGold)" stroke-width="2" opacity=".7"/>
+          <path d="M300,150 Q340,172 400,174 Q460,172 500,150 L480,126 Q444,110 400,108 Q356,110 320,126 Z" fill="url(#refRoof)" stroke="#0e2236" stroke-width="1.5"/>
+          <path d="M320,126 Q356,110 400,108 Q444,110 480,126" fill="none" stroke="url(#refGold)" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M300,150 Q340,172 400,174 Q460,172 500,150" fill="none" stroke="url(#refGold)" stroke-width="2.2"/>
+          <circle cx="300" cy="150" r="3.4" fill="url(#refGold)"/><circle cx="500" cy="150" r="3.4" fill="url(#refGold)"/>
+          <g stroke="#0e2236" stroke-width="1" opacity=".5"><path d="M340,150 Q352,134 372,124"/><path d="M372,156 Q384,138 400,128"/><path d="M428,156 Q416,138 400,128"/><path d="M460,150 Q448,134 428,124"/></g>
+          <g fill="none" stroke="url(#refGold)" stroke-width="3" stroke-linecap="round"><path d="M382,110 q10,-12 18,-4 q8,-8 18,2"/></g>
+          <circle cx="400" cy="104" r="7" fill="url(#refGold)" stroke="#7a5a12" stroke-width="1.5"/>
+          <path d="M395,96 l-3,-8 l6,3 z" fill="#7a5a12"/><path d="M405,96 l3,-8 l-6,3 z" fill="#7a5a12"/>
+          <circle cx="397" cy="103" r="1.6" fill="#3a2a08"/><circle cx="403" cy="103" r="1.6" fill="#3a2a08"/>
+          <rect x="358" y="174" width="84" height="220" fill="#0e2236" opacity=".18"/>
+        </g>
+      </svg>
+      <span class="gate-cloud"></span>
+    </div>
+    <div class="fish-jump" aria-hidden="true">
+      <svg class="fish-art" viewBox="-80 -35 145 70" role="img">
+        <defs><linearGradient id="refKoi" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffb24d"/><stop offset=".55" stop-color="#ff7a3d"/><stop offset="1" stop-color="#ff5e2b"/></linearGradient></defs>
+        <path class="tail" d="M-34,0 C-48,-12 -60,-14 -68,-8 C-60,-3 -60,3 -68,8 C-60,14 -48,12 -34,0 Z" fill="#ff7a3d" opacity=".95"/>
+        <path d="M2,-12 C10,-23 22,-21 27,-11 Z" fill="#ff6a33"/><path d="M14,7 C22,21 33,18 31,8 Z" fill="#ff8a4d"/>
+        <path d="M40,0 C34,-12 18,-16 -2,-12 C-18,-9 -28,-5 -36,-2 C-28,5 -18,9 -2,12 C18,16 34,12 40,0 Z" fill="url(#refKoi)"/>
+        <path d="M34,3 C26,-2 12,1 -4,4 C-18,7 -28,7 -34,5 C-28,11 -16,13 -2,13 C16,13 30,9 34,3 Z" fill="#fff3e6" opacity=".7"/>
+        <ellipse cx="10" cy="-3" rx="9" ry="6" fill="#d8441a" opacity=".55"/><ellipse cx="-16" cy="3" rx="7" ry="5" fill="#ffffff" opacity=".65"/>
+        <circle cx="30" cy="-4" r="3" fill="#15110d"/><circle cx="31" cy="-5" r="1" fill="#fff"/>
+        <path d="M40,0 q4,1 3,4" fill="none" stroke="#c43c12" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <span class="fish-splash" aria-hidden="true"></span>    <div class="sea">
+      <svg class="wave-svg w2" viewBox="0 0 1440 320" preserveAspectRatio="none">
+        <path d="M0,160 C180,100 360,240 540,170 C720,100 900,240 1080,170 C1260,100 1440,240 1440,170 L1440,320 L0,320 Z" fill="#2b7bb8"/>
+      </svg>
+      <svg class="wave-svg w1" viewBox="0 0 1440 320" preserveAspectRatio="none">
+        <path d="M0,190 C200,130 400,260 600,190 C800,120 1000,260 1200,190 C1320,150 1440,230 1440,190 L1440,320 L0,320 Z" fill="#1b5f96"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="scene scene-light" data-scene-id="light">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+    <span class="orb orb-c"></span>
+    <span class="thin-grid"></span>
+  </div>
+
+  <div class="scene scene-dark" data-scene-id="dark">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+    <span class="orb orb-c"></span>
+    <span class="thin-grid"></span>
+  </div>
+
+  <div class="scene-veil"></div>
+</div>
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.6 12 3.5l8.5 7.1"/><path d="M5.6 9.5V20.5h12.8V9.5"/><path d="M9.7 20.5v-6.1h4.6v6.1"/></symbol>
+  <symbol id="i-library" viewBox="0 0 24 24"><path d="M4.5 4.5h5v15h-5z"/><path d="M9.5 4.5h4.5v15H9.5z"/><path d="m15.2 5.6 3.9 1.1-3.1 13-3.9-1.1z"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3.5 13.5 6.5 5h11l3 8.5V19h-17z"/><path d="M3.5 13.5h4l1.5 2.5h6l1.5-2.5h4"/></symbol>
+  <symbol id="i-toolbox" viewBox="0 0 24 24"><path d="M3.5 8.5h17v10.5h-17z"/><path d="M9 8.5V6.2A2.2 2.2 0 0 1 11.2 4h1.6A2.2 2.2 0 0 1 15 6.2v2.3"/><path d="M3.5 13h17"/><path d="M10 13v2h4v-2"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="17" r="2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4.5 12h15"/><path d="m13.5 6 6 6-6 6"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5 9.5 17.5 19.5 6.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4.5v15"/><path d="M4.5 12h15"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m5.5 5.5 13 13"/><path d="m18.5 5.5-13 13"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4.8 17 5.2-5 3.2 3 2.6-2.4 4.4 4.4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 6.5h6l2 2h9v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4"/><path d="M9 12h6"/><path d="M9 15.5h6"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M5 3.5h10l4 4v13H5z"/><path d="M15 3.5v4h4"/><path d="M8.5 11h7"/><path d="M8.5 14.5h5"/><path d="M8.5 18h3"/></symbol>
+  <symbol id="i-tasks" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8"/><path d="M8 13h8"/><path d="M8 17h5"/><path d="m7 6.7 1.2 1.2L10.5 6"/></symbol>
+  <symbol id="i-tex" viewBox="0 0 24 24"><path d="m8 7-4 5 4 5"/><path d="m16 7 4 5-4 5"/><path d="m13.5 5-3 14"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4.5"/><path d="m7.5 9 4.5-4.5L16.5 9"/><path d="M4.5 15v3.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V15"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4.5V16"/><path d="m7.5 11.5 4.5 4.5 4.5-4.5"/><path d="M4.5 15.5V19h15v-3.5"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M13.5 4.5h6v6"/><path d="m19.5 4.5-8.2 8.2"/><path d="M18.5 14v5.5h-14v-14H10"/></symbol>
+  <symbol id="i-paper" viewBox="0 0 24 24"><path d="M5 3.5h10l4 4v13H5z"/><path d="M15 3.5v4h4"/><path d="M8.5 11h7"/><path d="M8.5 14.5h7"/><path d="M8.5 18h4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.2l3.3 2"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5 13.8 9l5.7 1.8-5.7 1.8L12 18.5l-1.8-5.9L4.5 10.8 10.2 9z"/><path d="m18.5 16 .7 2.1 2.3.7-2.3.7-.7 2.1-.7-2.1-2.3-.7 2.3-.7z"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="m5 19 9.5-9.5"/><path d="m13.5 4.5.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/><path d="m19 12 .6 1.6 1.6.6-1.6.6L19 17l-.6-1.6-1.6-.6 1.6-.6z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 8.5A8 8 0 1 0 20 14"/><path d="M19.5 4v4.5H15"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5.2 11 6.8-11 6.8z"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="m14.5 5 4.5 4.5L8.2 20.3 3.7 20.3l.1-4.6z"/><path d="m12.7 6.8 4.5 4.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l.9 13h9.2l.9-13"/><path d="M10 10.5v6"/><path d="M14 10.5v6"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></symbol>
+  <symbol id="i-atom" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(45 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-45 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="4"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3.5h6"/><path d="M10 3.5v5.8l-4.6 8.4A2 2 0 0 0 7.2 21h9.6a2 2 0 0 0 1.8-3.3L14 9.3V3.5"/><path d="M7.6 15.5h8.8"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/><path d="M9.5 3.5v3"/><path d="M14.5 3.5v3"/><path d="M9.5 17.5v3"/><path d="M14.5 17.5v3"/><path d="M3.5 9.5h3"/><path d="M3.5 14.5h3"/><path d="M17.5 9.5h3"/><path d="M17.5 14.5h3"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5L12 12.5 3.5 8z"/><path d="m4 12 8 4.3 8-4.3"/><path d="m4 16 8 4.3 8-4.3"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="m3.5 12 8.5-8.5h7.5v7.5L11 19.5z"/><circle cx="16.2" cy="7.8" r="1.2"/></symbol>
+  <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5.8" rx="7.5" ry="2.8"/><path d="M4.5 5.8v6c0 1.6 3.4 2.9 7.5 2.9s7.5-1.3 7.5-2.9v-6"/><path d="M4.5 11.8v6c0 1.6 3.4 2.9 7.5 2.9s7.5-1.3 7.5-2.9v-6"/></symbol>
+  <symbol id="i-command" viewBox="0 0 24 24"><path d="M9 6.5A2.5 2.5 0 1 0 6.5 9H9z"/><path d="M15 6.5A2.5 2.5 0 1 1 17.5 9H15z"/><path d="M9 17.5A2.5 2.5 0 1 1 6.5 15H9z"/><path d="M15 17.5A2.5 2.5 0 1 0 17.5 15H15z"/><rect x="9" y="9" width="6" height="6" rx="1.2"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.5 8.5 0 1 0 10.2 10.2Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2"/><path d="M12 19.5v2"/><path d="M2.5 12h2"/><path d="M19.5 12h2"/><path d="m5.3 5.3 1.4 1.4"/><path d="m17.3 17.3 1.4 1.4"/><path d="m18.7 5.3-1.4 1.4"/><path d="m6.7 17.3-1.4 1.4"/></symbol>
+</svg>
+
+<div class="app" id="app">
+  <header class="topbar">
+    <a class="brand" href="#/home" aria-label="物理题库 v3 首页">
+      <span class="brand-mark">物</span>
+      <span class="brand-text"><strong>物理题库</strong><small class="brand-copy"><span>© 2026</span> <span>Dong Jingyu</span></small></span>
+    </a>
+
+    <nav class="nav topbar-nav" aria-label="主导航">
+      <button class="nav-item is-active" type="button" data-space="home" aria-current="page">
+        <svg class="icon"><use href="#i-home"></use></svg><span>首页</span>
+      </button>
+      <button class="nav-item" type="button" data-space="manage">
+        <svg class="icon"><use href="#i-pen"></use></svg><span>入库</span>
+      </button>
+      <button class="nav-item" type="button" data-space="bank">
+        <svg class="icon"><use href="#i-library"></use></svg><span>题库/组卷</span><em id="nav-bank-count">—</em>
+      </button>
+      <button class="nav-item" type="button" data-space="papers">
+        <svg class="icon"><use href="#i-paper"></use></svg><span>精品卷</span><em id="nav-papers-count">—</em>
+      </button>
+      <button class="nav-item" type="button" data-space="exams">
+        <svg class="icon"><use href="#i-check"></use></svg><span>考试阅卷</span>
+      </button>
+    </nav>
+
+    <div class="topbar-actions">
+      <div class="topbar-favorites" id="topbar-favorites" hidden aria-label="常用工具"></div>
+      <button class="search" id="search-open" type="button" aria-label="打开命令面板">
+        <svg class="icon"><use href="#i-search"></use></svg><span>搜索</span><kbd>⌘ K</kbd>
+      </button>
+
+      <span class="status-chip" id="tex-status-chip" title="正在检测 TeX 环境"><i id="tex-status-dot"></i><span id="tex-status-text">TeX 检测中</span></span>
+
+      <div class="scene-switch" role="group" aria-label="背景主题">
+        <span class="scene-name" id="scene-name">大海蓝天</span>
+        <button class="scene-swatch is-active" type="button" data-scene-set="ocean" aria-label="大海蓝天" title="大海蓝天" aria-pressed="true"><span class="scene-dot scene-dot--ocean"></span></button>
+        <button class="scene-swatch" type="button" data-scene-set="rain" aria-label="窗外下雨" title="窗外下雨"><span class="scene-dot scene-dot--rain"></span></button>
+        <button class="scene-swatch" type="button" data-scene-set="fire" aria-label="星空篝火" title="星空篝火"><span class="scene-dot scene-dot--fire"></span></button>
+        <button class="scene-swatch" type="button" data-scene-set="forest" aria-label="深山森林" title="深山森林"><span class="scene-dot scene-dot--forest"></span></button>
+        <button class="scene-swatch" type="button" data-scene-set="light" aria-label="亮色" title="亮色"><span class="scene-dot scene-dot--light"></span></button>
+        <button class="scene-swatch" type="button" data-scene-set="dark" aria-label="暗色" title="暗色"><span class="scene-dot scene-dot--dark"></span></button>
+      </div>
+
+      <button class="model-chip" type="button" data-goto="settings" title="Ollama 统一管理">
+        <i id="topbar-model-dot"></i><span>Ollama</span><em id="topbar-model-name">glm-ocr</em>
+      </button>
+
+      <div class="topbar-more" id="topbar-more">
+        <button class="more-btn" id="more-toggle" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="more-menu" aria-label="更多入口">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>更多</span>
+        </button>
+        <div class="more-menu" id="more-menu" hidden role="menu" aria-label="更多入口">
+          <button class="nav-item" type="button" data-space="trash" role="menuitem">
+            <svg class="icon"><use href="#i-trash"></use></svg><span>回收站</span><em id="nav-trash-count">—</em>
+          </button>
+          <button class="nav-item" type="button" data-space="tools" role="menuitem">
+            <svg class="icon"><use href="#i-grid"></use></svg><span>工具箱</span><em class="nav-new">NEW</em>
+          </button>
+          <!-- 旧判卷页已从前端隐去（2026-12-27），入口保留但 hidden；待考试阅卷页完全跑通后再清后端接口 -->
+          <button class="nav-item" type="button" data-space="judge" hidden aria-hidden="true">
+            <svg class="icon"><use href="#i-check"></use></svg><span>判卷</span>
+          </button>
+          <button class="nav-item" type="button" data-space="settings" role="menuitem">
+            <svg class="icon"><use href="#i-settings"></use></svg><span>设置</span>
+          </button>
+          <div class="more-sep" role="separator"></div>
+          <button class="sidebar-storage-card" type="button" data-storage-open aria-label="查看存储管理">
+            <span class="sidebar-task-head"><strong>存储</strong><em id="storage-used">—</em></span>
+            <span class="sidebar-task-row"><i class="dot dot--mint"></i>题库 <b id="storage-bank">—</b></span>
+            <span class="sidebar-task-row"><i class="dot dot--gold"></i>任务 <b id="storage-jobs">—</b></span>
+            <span class="sidebar-task-row"><i class="dot dot--blue"></i>缓存/草稿 <b id="storage-other">—</b></span>
+            <span class="sidebar-task-row"><i class="dot dot--coral"></i>快照 <b id="storage-snapshots">—</b></span>
+          </button>
+          <button class="sidebar-task-card" type="button" data-jobs-open aria-label="查看工具箱任务">
+            <span class="sidebar-task-head"><strong>任务</strong><em id="sidebar-tasks-total">0</em></span>
+            <span class="sidebar-task-row"><i class="dot dot--gold"></i>进行中 <b id="sidebar-tasks-running">0</b></span>
+            <span class="sidebar-task-row"><i class="dot dot--mint"></i>已完成 <b id="sidebar-tasks-done">0</b></span>
+          </button>
+        </div>
+      </div>
+
+      <span class="avatar" title="Dong Jingyu">DJ</span>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="viewport" id="viewport">
+
+      <!-- 首页 -->
+      <section class="view" data-view="home">
+        <div class="home-single">
+
+          <!-- 顶部行：左侧问候语 + 词，右侧时钟（与左侧总高一致） -->
+          <header class="home-top">
+            <div class="home-lead">
+              <div class="home-greeting">
+                <h1><span id="greeting">晚上好</span>，Dagua。</h1>
+              </div>
+              <div class="home-poem" id="home-poem" aria-label="定风波 · 莫听穿林打叶声">
+                <div class="poem-title" id="poem-title">定风波 · 莫听穿林打叶声</div>
+                <p class="poem-line" id="poem-line-1">莫听穿林打叶声，何妨吟啸且徐行。</p>
+                <p class="poem-line" id="poem-line-2">竹杖芒鞋轻胜马，谁怕？一蓑烟雨任平生。</p>
+              </div>
+            </div>
+            <div class="home-clock" id="home-clock" role="button" tabindex="0" aria-label="当前时间，点击打开全屏时钟">
+              <div class="flip-clock flip-clock--home">
+                <div class="flip-digit" id="ch1"><div class="digit-center">0</div></div>
+                <div class="flip-digit" id="ch2"><div class="digit-center">0</div></div>
+                <span class="colon">:</span>
+                <div class="flip-digit" id="cm1"><div class="digit-center">0</div></div>
+                <div class="flip-digit" id="cm2"><div class="digit-center">0</div></div>
+              </div>
+              <div class="home-clock-date" id="home-clock-date"></div>
+            </div>
+          </header>
+
+          <!-- 指标卡：题库总量 + 精品卷（等宽） -->
+          <div class="dash-stats">
+            <article class="stat-card stat-card--hero stat-card--thu" data-goto="bank" role="link" tabindex="0" aria-label="查看题库">
+              <div class="stat-head"><span class="stat-label">题库总量</span><span class="stat-trend" id="stat-trend">+— <small>本周</small></span></div>
+              <div class="stat-value" id="stat-total">—<small>题</small></div>
+              <div class="stat-spark" aria-hidden="true">
+                <svg viewBox="0 0 320 74" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="var(--home-accent, var(--accent))" stop-opacity=".15"/>
+                      <stop offset="100%" stop-color="var(--home-accent, var(--accent))" stop-opacity="0"/>
+                    </linearGradient>
+                  </defs>
+                  <path class="spark-area" d="M0 62 L28 56 L56 58 L84 48 L112 52 L140 40 L168 43 L196 33 L224 37 L252 25 L280 29 L308 16 L320 18 L320 74 L0 74 Z"/>
+                  <path class="spark-line" d="M0 62 L28 56 L56 58 L84 48 L112 52 L140 40 L168 43 L196 33 L224 37 L252 25 L280 29 L308 16 L320 18"/>
+                  <circle class="spark-dot" cx="308" cy="16" r="2.4"/>
+                </svg>
+              </div>
+              <div class="stat-foot"><span><i class="dot dot--mint"></i>本地题库</span><span>索引已就绪</span></div>
+            </article>
+
+            <article class="stat-card stat-card--thu" data-goto="papers" role="link" tabindex="0" aria-label="查看精品卷">
+              <div class="stat-head"><span class="stat-label">精品卷</span><span class="stat-icon"><svg class="icon"><use href="#i-folder"></use></svg></span></div>
+              <div class="stat-value" id="stat-papers">—<small>卷</small></div>
+              <div class="stat-detail" id="stat-paper-detail">—</div>
+              <div class="stat-foot"><span><i class="dot dot--mint"></i>含题 <b id="stat-paper-questions">—</b></span><span>本地试卷</span></div>
+            </article>
+
+            <div class="dash-divider" aria-hidden="true"></div>
+
+            <article class="stat-card stat-card--review" id="review-card" aria-label="题目核对">
+              <div class="review-head">
+                <span class="stat-label review-title">题目核对</span>
+                <button type="button" class="review-btn" id="review-refresh" title="重新抽取 5 道未核对题目">刷新</button>
+              </div>
+              <button type="button" class="review-btn review-btn--primary review-run" id="review-open-all" title="将当前 5 道题全部载入编辑框">一键全部进入编辑框</button>
+              <ul class="review-list" id="review-list" aria-live="polite"><li class="review-empty">读取中…</li></ul>
+              <div class="review-foot">
+                <div class="review-progress-meta">
+                  <span id="review-progress-label">读取中…</span>
+                  <b id="review-progress-pct">—</b>
+                </div>
+                <div class="review-progress" id="review-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <i id="review-progress-bar"></i>
+                </div>
+              </div>
+            </article>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 题库浏览 -->
+      <section class="view" data-view="bank" hidden>
+        <header class="page-head">
+          <p class="eyebrow">LIBRARY / COMPOSE</p>
+          <h1>题库</h1>
+        </header>
+
+        <div class="bank-shell">
+          <div class="bank-toolbar">
+            <button class="btn btn--ghost bank-tree-toggle" type="button" id="bank-tree-toggle" aria-controls="bank-tree-aside" aria-expanded="false" title="打开知识点 / 章节目录"><svg class="icon"><use href="#i-library"></use></svg><span>目录</span></button>
+            <label class="bank-search">
+              <svg class="icon"><use href="#i-search"></use></svg>
+              <input id="bank-search" type="search" placeholder="搜索题干、编号或来源…" autocomplete="off">
+              <kbd title="按 / 快速聚焦搜索">/</kbd>
+            </label>
+            <button class="btn btn--ghost bank-filter-toggle" type="button" id="bank-filter-toggle" aria-controls="bank-filters" aria-expanded="false"><svg class="icon"><use href="#i-grid"></use></svg>筛选</button>
+
+              <div class="bank-filter-menus" id="bank-filter-menus" aria-label="筛选">
+                <div class="filter-drop" data-filter-drop="track">
+                  <button class="filter-drop-trigger" type="button" data-filter-trigger="track" aria-expanded="false"><span>轨道</span><b data-filter-summary="track">全部</b><i>▾</i></button>
+                  <div class="filter-drop-panel" data-filter-panel="track" hidden><div class="filter-drop-head"><strong>轨道</strong><button type="button" data-filter-clear="track">清空</button></div><div class="filter-list" id="filter-track"></div></div>
+                </div>
+                <div class="filter-drop" data-filter-drop="stage">
+                  <button class="filter-drop-trigger" type="button" data-filter-trigger="stage" aria-expanded="false"><span>阶段</span><b data-filter-summary="stage">全部</b><i>▾</i></button>
+                  <div class="filter-drop-panel" data-filter-panel="stage" hidden><div class="filter-drop-head"><strong>阶段</strong><button type="button" data-filter-clear="stage">清空</button></div><div class="filter-list" id="filter-stage"></div></div>
+                </div>
+                <div class="filter-drop" data-filter-drop="kind">
+                  <button class="filter-drop-trigger" type="button" data-filter-trigger="kind" aria-expanded="false"><span>种类</span><b data-filter-summary="kind">全部</b><i>▾</i></button>
+                  <div class="filter-drop-panel" data-filter-panel="kind" hidden><div class="filter-drop-head"><strong>种类</strong><button type="button" data-filter-clear="kind">清空</button></div><div class="filter-list" id="filter-kind"></div></div>
+                </div>
+                <div class="filter-drop filter-drop--type" data-filter-drop="type">
+                  <button class="filter-drop-trigger" type="button" data-filter-trigger="type" aria-expanded="false"><span>题型</span><b data-filter-summary="type">全部</b><i>▾</i></button>
+                  <div class="filter-drop-panel" data-filter-panel="type" hidden><div class="filter-drop-head"><strong>题型</strong><button type="button" data-filter-clear="type">清空</button></div><div class="filter-list filter-type-list"><div class="segmented segmented--sm" id="bank-type" role="tablist" aria-label="题型"><button class="is-active" type="button" data-type="all">全部</button><button type="button" data-type="选择题">选择题</button><button type="button" data-type="计算题">计算题</button><button type="button" data-type="实验题">实验题</button></div></div></div>
+                </div>
+              </div>
+            <div class="bank-toolbar-right">
+              <button class="btn btn--ghost btn--sm" type="button" id="bank-refresh"><svg class="icon"><use href="#i-refresh"></use></svg>刷新题库</button>
+              <button class="btn btn--ghost btn--sm bank-batch-edit" type="button" id="bank-batch-edit" title="编辑已加入试题栏的题目（支持多题逐一切换）" hidden>批量编辑</button>
+              <button class="btn btn--primary" type="button" id="drawer-open" title="打开试题栏与导出抽屉"><svg class="icon"><use href="#i-layers"></use></svg>试题栏 / 导出 <b id="cart-count">0</b></button>
+            </div>
+          </div>
+
+          <button class="bank-tree-scrim" id="bank-tree-scrim" type="button" aria-label="关闭目录" tabindex="-1" hidden></button>
+          <div class="bank-main">
+          <aside class="bank-tree-side" id="bank-tree-aside" aria-label="知识点与章节目录">
+          <div class="bank-tree-drawer-head">
+            <span class="bank-tree-drawer-title">目录</span>
+            <button class="bank-tree-close" type="button" id="bank-tree-close" aria-label="关闭目录"><svg class="icon"><use href="#i-x"></use></svg></button>
+          </div>
+          <section class="filter-tree-bar" id="bank-filters">
+            <div class="filter-tree-bar-head">
+              <div class="segmented segmented--sm" id="filter-tree-tabs" role="tablist">
+                <button class="is-active" type="button" data-filter-tree="knowledge">知识点树</button>
+                <button type="button" data-filter-tree="catalog">章节目录</button>
+              </div>
+              <div class="filter-tree-bar-actions">
+                <button class="filter-reset" type="button" id="filter-reset"><svg class="icon"><use href="#i-refresh"></use></svg>重置筛选</button>
+                <div class="filter-tree-bulk">
+                  <button class="btn btn--ghost btn--sm" type="button" data-tree-bulk="collapse" aria-label="折叠当前树全部层级" title="树数据读取中" disabled>⤡ 全部折叠</button>
+                  <button class="btn btn--ghost btn--sm" type="button" data-tree-bulk="expand" aria-label="展开当前树全部层级" title="树数据读取中" disabled>⤢ 全部展开</button>
+                </div>
+              </div>
+            </div>
+            <div class="filter-tree-body" id="filter-tree-body"><p class="filter-empty">读取中…</p></div>
+            <div class="filter-tree-selected" id="filter-tree-selected" hidden></div>
+          </section>
+
+          </aside>
+          <div class="bank-content">
+            <div class="bank-body">
+              <button class="bank-filter-scrim" type="button" id="bank-filter-scrim" aria-label="关闭筛选" hidden></button>
+
+            <div class="bank-list-wrap">
+              <div class="bank-active-filters" id="bank-active-filters" hidden></div>
+              <div class="bank-list-sticky">
+              <div class="bank-list-head">
+                <label class="filter-check filter-check--all" title="将本页全部题目加入试题栏"><input type="checkbox" id="select-all"><span class="box"></span>本页全部加入试题栏</label>
+                <label class="filter-check bank-answers" title="默认不显示答案与解析，避免剧透"><input type="checkbox" id="show-answers"><span class="box"></span>显示答案/解析</label>
+                <span id="bank-result">正在读取题库…</span>
+                <span class="bank-sort-label">按索引排序</span>
+              </div>
+              <div class="bank-filter-selection" id="bank-filter-selection" hidden></div>
+              </div>
+              <div class="bank-list" id="bank-list"></div>
+              <div class="bank-pager">
+                <span id="bank-pager-info">正在读取…</span>
+                <div class="pager-tools">
+                  <label>每页 <select id="bank-page-size"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label>
+                  <label>跳 <input id="bank-jump" type="number" min="1" placeholder="页码"></label>
+                  <button type="button" id="bank-jump-go">跳转</button>
+                </div>
+                <div class="pager-btns" id="bank-pager-btns"></div>
+              </div>
+            </div>
+          </div>
+          </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 精品卷：书架/列表双视图 + 文件夹树 + 试卷详情深链 -->
+      <section class="view" data-view="papers" hidden>
+        <div class="pg-page" id="pg-page-list">
+          <header class="page-head">
+            <p class="eyebrow">PAPER GALLERY · 精品卷</p>
+            <h1>精品卷</h1>
+          </header>
+
+          <div class="pg-shell">
+            <div class="pg-view pg-shelf" id="pg-view-list">
+              <div class="pg-bar">
+                <div class="pg-left-controls">
+                  <input id="pg-search" type="search" placeholder="搜索文件夹 / 试卷…" autocomplete="off" aria-label="搜索文件夹或试卷">
+                  <label class="pg-sort" title="排序"><select id="pg-sort" aria-label="排序">
+                    <option value="recommend" selected>推荐优先</option>
+                    <option value="updated">最近更新</option>
+                    <option value="created">最新创建</option>
+                    <option value="count">题量最多</option>
+                    <option value="name">名称</option>
+                  </select></label>
+                  <button class="pg-refresh-btn" type="button" data-pg-action="refresh" title="刷新" aria-label="刷新">↻</button>
+                </div>
+                <div class="pg-bar-actions">
+                  <button class="btn btn--primary btn--sm" type="button" data-pg-action="new-paper">＋ 新建试卷</button>
+                  <div class="pg-da-menu pg-da-menu--right">
+                    <button class="btn btn--ghost btn--sm pg-da-menu-btn" type="button" data-pg-menu-toggle="page" aria-haspopup="menu" aria-expanded="false">更多 <span aria-hidden="true">▾</span></button>
+                    <div class="pg-da-menu-panel" data-pg-menu-panel="page" role="menu" hidden>
+                      <button class="pg-da-menu-item" type="button" role="menuitem" data-pg-action="new-folder">新建文件夹</button>
+                      <button class="pg-da-menu-item" type="button" role="menuitem" data-pg-action="save-cart">从试题栏建卷<span class="pg-cart-badge is-zero">0 题</span></button>
+                      <button class="pg-da-menu-item" type="button" role="menuitem" data-pg-action="import">导入导出工程</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="pg-gallery-alert" id="pg-gallery-alert" role="alert" hidden></div>
+              <div class="pg-shelf-crumb">
+                <nav class="pg-breadcrumb" id="pg-breadcrumb" aria-label="当前位置"></nav>
+                <span class="pg-count" id="pg-count">文件夹 — · 试卷 — · 试题 —</span>
+              </div>
+              <section class="pg-shelf-section pg-shelf-section--folders" id="pg-folders-section" aria-label="子文件夹" hidden>
+                <header class="pg-shelf-sec-head"><strong>文件夹</strong><span id="pg-shelf-folders-count"></span></header>
+                <div class="pg-shelf-folders" id="pg-shelf-folders"></div>
+              </section>
+              <div class="pg-shelf-divider" aria-hidden="true"></div>
+              <div class="pg-main">
+                <section class="pg-shelf-section pg-shelf-section--papers" aria-label="当前文件夹的试卷">
+                  <header class="pg-shelf-sec-head"><strong>试卷</strong><span id="pg-papers-count"></span><span class="pg-selection" id="pg-selection" hidden></span></header>
+                  <div class="pg-folder-view pg-list" id="pg-list"><p class="pg-empty">读取中…</p></div>
+                </section>
+                <div class="bank-pager pg-pager" data-pager hidden>
+                  <span data-pager-info>共 — 卷</span>
+                  <div class="pager-tools">
+                    <label title="每页显示套数">每页 <select data-pager-size><option value="10">10</option><option value="18" selected>18</option><option value="36">36</option><option value="50">50</option></select></label>
+                    <label title="跳转到指定页">跳 <input data-pager-jump type="number" min="1" placeholder="页"></label>
+                    <button type="button" data-pager-go>跳转</button>
+                  </div>
+                  <div class="pager-btns" data-pager-btns></div>
+                </div>
+                <aside class="pg-detail-pane" id="pg-detail-pane" aria-label="试卷详情">
+                  <div class="pg-detail-pane-body" id="pg-detail-inline" hidden>
+                    <div class="pg-detail-bar">
+                      <div class="pg-detail-top">
+                        <button class="btn btn--ghost btn--sm" type="button" data-pg-action="back">← 收起详情页</button>
+                        <span class="pg-detail-crumb" id="pg-detail-inline-crumb"></span>
+                        <span class="pg-detail-compact-title" id="pg-detail-inline-compact" hidden></span>
+                      </div>
+                    </div>
+                    <div class="pg-detail-scroll" id="pg-detail-inline-scroll">
+                      <header class="pg-detail-head" id="pg-detail-inline-head"></header>
+                      <div class="pg-detail-actions" id="pg-detail-inline-actions"></div>
+                      <div class="pg-detail-list" id="pg-detail-inline-list"></div>
+                    </div>
+                  </div>
+                </aside>
+                <button class="pg-detail-scrim" id="pg-detail-scrim" type="button" aria-label="关闭试卷详情" tabindex="-1" hidden></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pg-page pg-detail" id="pg-page-detail" hidden>
+          <div class="pg-detail-bar">
+            <div class="pg-detail-top">
+              <button class="btn btn--ghost btn--sm" type="button" data-pg-action="back">← 返回列表</button>
+              <span class="pg-detail-crumb" id="pg-detail-crumb"></span>
+              <span class="pg-detail-compact-title" id="pg-detail-compact" hidden></span>
+            </div>
+          </div>
+          <div class="pg-detail-scroll" id="pg-detail-scroll">
+            <header class="pg-detail-head" id="pg-detail-head"></header>
+            <div class="pg-detail-actions" id="pg-detail-actions"></div>
+            <div class="pg-detail-list" id="pg-detail-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 入库 / 编辑 -->
+      <section class="view" data-view="manage" hidden>
+        <header class="page-head">
+          <p class="eyebrow">INTAKE</p>
+          <h1>入库</h1>
+        </header>
+
+        <div class="manage-panel manage-panel--intake manage-panel--entry" data-manage-panel="entry" hidden>
+          <div class="intake-entry" id="smart-intake-entry" data-smart-panel="entry">
+            <header class="intake-lead">
+              <h1>入库</h1>
+              <p>把 PDF、图片或 TeX 目录交给题库，识别、核对后写入正式题卡。</p>
+              <button class="btn btn--ghost intake-staging-toggle" type="button" id="staging-drawer-open" aria-controls="staging-drawer" aria-expanded="false" title="查看待确认暂存题（保留 24 小时）" disabled>
+                <svg class="icon"><use href="#i-inbox"></use></svg>
+                <span>待确认暂存</span>
+                <span class="tag" id="staging-drawer-count">0</span>
+              </button>
+            </header>
+            <section class="intake-entry-card" aria-labelledby="entry-smart-title">
+              <header class="intake-entry-head">
+                <span class="intake-entry-icon"><svg class="icon"><use href="#i-spark"></use></svg></span>
+                <h2 id="entry-smart-title">智能入库</h2>
+              </header>
+              <p class="intake-entry-desc">上传 PDF、图片，或直接粘贴截图；识别题干、选项与答案，再逐题核对入库。</p>
+              <div class="intake-entry-actions">
+                <button class="btn btn--primary" type="button" id="entry-pick-pdf"><svg class="icon"><use href="#i-file"></use></svg>PDF</button>
+                <button class="btn btn--ghost" type="button" id="entry-pick-image"><svg class="icon"><use href="#i-image"></use></svg>图片</button>
+                <button class="btn btn--ghost" type="button" id="entry-paste"><svg class="icon"><use href="#i-upload"></use></svg>粘贴图片</button>
+              </div>
+              <button class="intake-entry-resume" type="button" id="entry-resume-fast" hidden>继续上次智能入库 →</button>
+            </section>
+            <section class="intake-entry-card" aria-labelledby="entry-tex-title">
+              <header class="intake-entry-head">
+                <span class="intake-entry-icon"><svg class="icon"><use href="#i-tex"></use></svg></span>
+                <h2 id="entry-tex-title">文件夹扫描（TeX）</h2>
+              </header>
+              <p class="intake-entry-desc">指定本地目录，批量扫描其中的 .tex 文件，按题段预览并选择入库。</p>
+              <div class="intake-entry-actions">
+                <button class="btn btn--ghost" type="button" id="entry-pick-dir"><svg class="icon"><use href="#i-folder"></use></svg>选择文件夹</button>
+              </div>
+              <button class="intake-entry-resume" type="button" id="entry-resume-tex" hidden>继续上次 TeX 扫描 →</button>
+            </section>
+          </div>
+        </div>
+        <div class="manage-panel manage-panel--intake" data-manage-panel="tex" hidden>
+        <div class="intake-card-bar">
+          <button class="btn intake-back-btn" type="button" data-intake-back title="返回入库入口">← 返回入库</button>
+        </div>
+        <input id="tex-files" type="file" accept=".tex,image/*" multiple hidden>
+        <input id="tex-dir-files" type="file" webkitdirectory directory multiple hidden>
+        <div class="smart-subpanel" id="smart-intake-tex-panel" data-smart-panel="tex">
+        <div class="tex-work">
+          <aside class="panel tex-source-pane">
+            <header class="collect-pane-head">
+              <div><h3>TeX 来源</h3><p>目录或上传文件；会递归找 .tex</p></div>
+            </header>
+            <div class="tex-source-form">
+              <div class="collect-action-row">
+                <button class="btn btn--ghost btn--sm" type="button" id="tex-scan">扫描</button>
+                <button class="btn btn--ghost btn--sm" type="button" id="tex-clear-input" title="清除当前扫描结果与选段状态，不动已入库题目">清空当前输入</button>
+              </div>
+            </div>
+            <div class="tex-file-list" id="tex-file-list"></div>
+            <div class="tex-source-note" id="tex-source-note">还没有扫描</div>
+          </aside>
+
+          <section class="panel tex-segments-pane">
+            <header class="collect-pane-head">
+              <div><h3 id="tex-current-file">选择左侧一个 TeX 文件</h3><p id="tex-current-meta">扫描后按段预览；判重阈值 0.9</p></div>
+              <div class="collect-mini-actions">
+                <button class="text-btn" type="button" id="tex-select-all">全选</button>
+                <button class="btn btn--primary btn--sm" type="button" id="tex-auto-import" disabled>去入库</button>
+              </div>
+            </header>
+            <div class="tex-segment-list" id="tex-segment-list">
+              <p class="collect-empty-note">扫描一个目录或上传 .tex 文件后，这里显示每个题段。</p>
+            </div>
+            <div class="collect-notice" id="tex-notice" role="status" aria-live="polite" hidden></div>
+          </section>
+        </div>
+        </div>
+        </div>
+        <div class="manage-panel manage-panel--intake" data-manage-panel="crop" hidden>
+        <div class="intake-card-bar">
+          <button class="btn intake-back-btn" type="button" data-intake-back title="返回入库入口">← 返回入库</button>
+        </div>
+        <div class="fastintake-shell" id="smart-intake-crop-panel" data-smart-panel="crop">
+          <section class="panel fast-preview-panel">
+            <div class="fast-toolbar">
+              <label class="btn btn--ghost btn--sm file-button" title="选择 PDF 文件"><svg class="icon"><use href="#i-file"></use></svg>PDF<input id="fast-pdf-file" type="file" accept="application/pdf,.pdf" hidden></label>
+              <label class="btn btn--ghost btn--sm file-button" title="选择图片文件"><svg class="icon"><use href="#i-image"></use></svg>图片<input id="fast-image-file" type="file" accept="image/*" hidden></label>
+              <button class="btn btn--ghost btn--sm" type="button" id="fast-paste" title="从剪贴板粘贴图片">粘贴图片</button>
+              <div class="segmented segmented--sm" id="fast-mode"><button class="is-active" type="button" data-fast-mode="draw">框选</button><button type="button" data-fast-mode="pan">拖动</button></div>
+              <span class="fast-toolbar-sep"></span>
+              <label class="fast-inline">DPI <select id="fast-dpi"><option>200</option><option>300</option></select></label>
+              <label class="fast-inline">页码 <input id="fast-page" type="number" min="1" value="1"><span id="fast-page-total">/ 0</span></label>
+              <button class="btn btn--ghost btn--sm" type="button" id="fast-prev" aria-label="上一页">‹</button>
+              <button class="btn btn--ghost btn--sm" type="button" id="fast-next" aria-label="下一页">›</button>
+              <span class="fast-toolbar-sep"></span>
+              <button class="btn btn--ghost btn--sm" type="button" id="fast-zoom-out" aria-label="缩小">−</button><span class="fast-zoom-label" id="fast-zoom-label">100%</span><button class="btn btn--ghost btn--sm" type="button" id="fast-zoom-in" aria-label="放大">＋</button>
+              <button class="btn btn--ghost btn--sm" type="button" id="fast-zoom-fit">适应</button>
+            </div>
+            <div class="fast-stage-wrap" id="fast-stage-wrap">
+              <div class="fast-empty" id="fast-empty"><svg class="icon"><use href="#i-image"></use></svg><strong>选择 PDF 或图片开始</strong><p>PDF 会按所选 DPI 逐页转成高清 PNG；当前只显示单页。</p></div>
+              <div class="fast-stage" id="fast-stage" hidden><img id="fast-page-image" alt="当前页"><div class="fast-overlay" id="fast-overlay"></div></div>
+            </div>
+            <!-- 换图模态专用：候选框列表（仅 .fig-replace-modal 作用域内显示）。
+                 与右侧题目队列的 #fast-region-list 共用 fastState.questions[].regions 数据，
+                 支持查看 / 选中 / 删除；默认选中首框，删除后自动补选。 -->
+            <div class="fig-replace-regions" id="fig-replace-regions" hidden>
+              <div class="fig-replace-regions-head"><strong>候选框</strong><span id="fig-replace-regions-count">0 个</span><button class="btn btn--ghost btn--sm" type="button" id="fig-replace-clear-regions" disabled title="清空当前页全部候选框（无确认弹窗）">清除全部</button><span class="fineprint">点框选中，选中的框用于替换；跨页自动清空</span></div>
+              <div class="fig-replace-regions-list" id="fig-replace-regions-list"></div>
+            </div>
+            <div class="fast-pagebar"><span id="fast-page-state">未选择文件</span><span id="fast-region-hint">在当前页拖拽框选题干、题图或选项图</span></div>
+          </section>
+
+          <aside class="fast-sidebar fast-sidebar--single">
+            <section class="panel fast-queue-panel" id="fast-queue-panel">
+              <div class="fast-section-head"><strong>识别与框选</strong><span id="fast-queue-count">选择识别方式</span></div>
+              <div class="fast-recognize-modes" id="fast-recognize-modes" role="radiogroup" aria-label="识别任务类型">
+                <label class="fast-recognize-mode" data-recognize-mode="pdf_full" title="整份 PDF 识别">
+                  <input type="radio" name="fast-recognize-mode" value="pdf_full" disabled>
+                  <span><strong>整份 PDF</strong><small id="fast-mode-pdf-hint">先选择 PDF</small></span>
+                </label>
+                <label class="fast-recognize-mode" data-recognize-mode="image_full" title="整张图片识别">
+                  <input type="radio" name="fast-recognize-mode" value="image_full" disabled>
+                  <span><strong>整张图片</strong><small id="fast-mode-image-hint">先选择图片</small></span>
+                </label>
+                <label class="fast-recognize-mode" data-recognize-mode="selection" title="框选区域图片识别">
+                  <input type="radio" name="fast-recognize-mode" value="selection" disabled>
+                  <span><strong>框选区域</strong><small id="fast-mode-selection-hint">先框选区域</small></span>
+                </label>
+              </div>
+              <div class="fast-queue-tools">
+                <label class="fast-inline">框选类型
+                  <select id="fast-region-type"><option value="text">题干文本</option><option value="stem">题图</option><option value="option">选项图</option></select>
+                </label>
+                <button class="btn btn--ghost btn--sm" type="button" id="fast-clear-regions" disabled>清空框选</button>
+              </div>
+              <div class="fast-region-list" id="fast-region-list"></div>
+              <div class="fast-recognize-controls">
+                <label class="fast-inline fast-model-select">识别模型 <select id="fast-model"><option value="">读取中…</option></select></label>
+                <label class="switch-inline fast-solve-missing" title="源文没有答案时允许模型直接给出答案与解析；关闭则答案留空"><input type="checkbox" id="fast-solve-missing">缺答案时由 AI 解答</label>
+                <div class="fast-recognize-actions">
+                  <button class="btn btn--primary btn--sm" type="button" id="fast-submit" disabled>开始识别</button>
+                  <button class="btn btn--ghost btn--sm" type="button" id="fast-cancel" hidden>取消任务</button>
+                  <button class="btn btn--ghost btn--sm" type="button" id="fast-clear-input" title="清除当前导入的文件、框选与识别状态，不动已入库题目">清空当前输入</button>
+                </div>
+                <div class="fast-recognize-status" id="fast-recognize-status" role="status" aria-live="polite">先选择 PDF 或图片</div>
+              </div>
+            </section>
+          </aside>
+        </div>
+
+        </div>
+
+      </section>
+
+        <!-- 待确认暂存抽屉：识别完成或关闭编辑框后保留 24 小时，点击批次继续编辑 -->
+        <div class="staging-drawer-mask" id="staging-drawer" hidden>
+          <aside class="staging-drawer" role="dialog" aria-modal="true" aria-labelledby="staging-drawer-title">
+            <header class="staging-drawer-head">
+              <div class="staging-drawer-heading">
+                <strong id="staging-drawer-title">待确认暂存</strong>
+                <small>暂存题保留 24 小时，确认后才写入题库</small>
+              </div>
+              <div class="staging-drawer-actions">
+                <button class="btn btn--ghost btn--sm" type="button" id="stg-track-refresh">刷新</button>
+                <button class="icon-btn" type="button" id="staging-drawer-close" aria-label="关闭待确认暂存"><svg class="icon"><use href="#i-x"></use></svg></button>
+              </div>
+            </header>
+            <div class="staging-drawer-body" id="staging-track"></div>
+          </aside>
+        </div>
+
+      <!-- 独立编辑确认模态框：从入库页抽离，题库/试卷编辑、批量编辑、暂存确认统一复用 -->
+      <dialog class="edit-modal-mask" id="edit-modal" hidden aria-label="编辑题目">
+        <div class="edit-modal">
+          <header class="edit-modal-head">
+            <div class="edit-modal-heading">
+              <strong id="edit-modal-title">编辑题目</strong>
+              <small id="edit-modal-sub"></small>
+            </div>
+            <button class="icon-btn" type="button" id="edit-modal-close" aria-label="关闭编辑框">×</button>
+          </header>
+<div class="edit-modal-body">
+
+        <div class="edit-bar" hidden>
+          <div class="workbench-toolbar">
+            <label class="bank-search">
+              <svg class="icon"><use href="#i-search"></use></svg>
+              <input id="workbench-search" type="search" placeholder="搜索题目" autocomplete="off">
+            </label>
+            <div class="workbench-filters">
+              <label class="filter-drop-trigger filter-drop-trigger--select"><span>轨道</span><select id="workbench-track" aria-label="轨道筛选"><option value="">全部</option></select><i>▾</i></label>
+              <label class="filter-drop-trigger filter-drop-trigger--select"><span>阶段</span><select id="workbench-stage" aria-label="阶段筛选"><option value="">全部</option></select><i>▾</i></label>
+              <label class="filter-drop-trigger filter-drop-trigger--select"><span>种类</span><select id="workbench-kind" aria-label="种类筛选"><option value="">全部</option></select><i>▾</i></label>
+              <label class="filter-drop-trigger filter-drop-trigger--select"><span>复核</span><select id="workbench-review" aria-label="复核筛选"><option value="">全部</option></select><i>▾</i></label>
+              <label class="filter-drop-trigger filter-drop-trigger--select"><span>答案来源</span><select id="workbench-answer-source" aria-label="答案来源筛选"><option value="">全部</option><option value="__none__">未标</option><option value="human">人工</option><option value="ai">AI 求解</option><option value="mixed">AI + 人工</option></select><i>▾</i></label>
+              <label class="filter-drop-trigger filter-drop-trigger--select"><span>题型</span><select id="workbench-type" aria-label="题型筛选"><option value="all">全部</option></select><i>▾</i></label>
+            </div>
+            <button class="btn btn--ghost btn--sm" type="button" id="workbench-refresh"><svg class="icon"><use href="#i-refresh"></use></svg>刷新</button>
+          </div>
+          <div class="edit-bar-batch">
+            <label class="filter-check" title="选择当前页全部题目"><input id="workbench-select-all" type="checkbox"><span class="box"></span>全选本页</label>
+            <button class="btn btn--ghost btn--sm workbench-batch-delete" type="button" id="workbench-batch-delete" disabled>批量删除</button>
+            <span class="workbench-count" id="workbench-batch-count" hidden></span>
+            <span class="workbench-count" id="workbench-count">共 — 题</span>
+          </div>
+          <div class="edit-nav">
+            <button class="btn btn--ghost btn--sm" type="button" id="wb-prev" title="上一题">◀ 上一题</button>
+            <button class="btn btn--ghost btn--sm" type="button" id="wb-next" title="下一题">下一题 ▶</button>
+            <span class="edit-bar__pos" id="wb-pos">— / —</span>
+            <span class="edit-bar__dirty" id="wb-dirty" hidden>● 未保存</span>
+            <button class="btn btn--primary btn--sm" type="button" id="wb-save-all" disabled>保存全部</button>
+            <button class="btn btn--ghost btn--sm" type="button" id="wb-clear" title="清除当前选中的题目，返回未选择状态" disabled><svg class="icon"><use href="#i-x"></use></svg>清除选中</button>
+          </div>
+        </div>
+
+        <div class="edit-dup-banner" id="edit-dup-banner" hidden></div>
+
+        <div class="workbench-shell edit-shell">
+          <section class="panel workbench-browser">
+            <div class="workbench-list" id="workbench-list"><p class="bank-loading"><span></span><span></span><span></span><strong>正在读取题库…</strong></p></div>
+            <div class="workbench-pager"><span id="workbench-pager-info">正在读取…</span><div class="pager-btns" id="workbench-pager-btns"></div></div>
+          </section>
+
+          <aside class="panel workbench-inspector">
+            <div class="workbench-empty" id="workbench-empty"><svg class="icon"><use href="#i-pen"></use></svg><strong>从左侧选择一道题</strong></div>
+            <div id="workbench-editor" hidden>
+              <div class="workbench-tabs" id="workbench-tabs" role="tablist">
+                <button class="is-active" type="button" data-wb-tab="meta" aria-selected="true">基本信息</button>
+                <button type="button" data-wb-tab="answer" aria-selected="false">答案 / 解析</button>
+                <button type="button" data-wb-tab="knowledge" aria-selected="false">知识点</button>
+                <button type="button" data-wb-tab="tex" aria-selected="false">GuaTeX 源码</button>
+              </div>
+              <div class="workbench-panel" data-wb-panel="meta">
+                <input type="hidden" id="wb-type"><input type="hidden" id="wb-track"><input type="hidden" id="wb-stage"><input type="hidden" id="wb-kind"><input type="hidden" id="wb-difficulty"><input type="hidden" id="wb-review">
+                <section class="wb-form-group">
+                  <header class="wb-form-group-title">归属</header>
+                  <div class="meta-form-grid">
+                    <label class="field"><span>板块</span><input id="wb-board" type="text" placeholder="高中物理"></label>
+                    <label class="field"><span>标签</span><input id="wb-tags" type="text" placeholder="逗号分隔"></label>
+                  </div>
+                </section>
+                <section class="wb-form-group">
+                  <header class="wb-form-group-title">分类</header>
+                  <div class="meta-palette-group"><header>题型</header><div class="meta-value-list" data-wb-chip-field="type"></div></div>
+                  <div class="meta-palette-group"><header>轨道</header><div class="meta-value-list" data-wb-chip-field="track"></div></div>
+                  <div class="meta-palette-group"><header>阶段</header><div class="meta-value-list" data-wb-chip-field="stage"></div></div>
+                  <div class="meta-palette-group"><header>种类</header><div class="meta-value-list" data-wb-chip-field="kind"></div></div>
+                  <div class="meta-palette-group"><header>难度</header><div class="meta-value-list" data-wb-chip-field="difficulty"></div></div>
+                  <div class="meta-palette-group"><header>复核</header><div class="meta-value-list" data-wb-chip-field="review"></div></div>
+                </section>
+                <section class="wb-form-group">
+                  <header class="wb-form-group-title">来源与备注</header>
+                  <div class="meta-form-grid">
+                    <label class="field"><span>来源</span><input id="wb-source" type="text"></label>
+                    <label class="field"><span>复核备注</span><input id="wb-review-note" type="text"></label>
+                  </div>
+                </section>
+              </div>
+              <div class="workbench-panel" data-wb-panel="answer" hidden>
+                <div class="workbench-solve-box">
+                  <div class="workbench-solve-toolbar">
+                    <label class="field"><span>求解模型</span><select id="wb-provider"><option value="">读取中…</option></select></label>
+                    <button class="btn btn--primary btn--sm" type="button" id="wb-solve">模型求解</button>
+                    <button class="btn btn--ghost btn--sm" type="button" id="wb-solve-cancel" hidden>取消求解</button><button class="btn btn--ghost btn--sm" type="button" id="wb-solve-history-toggle">求解历史</button>
+                  </div>
+                  <div class="workbench-solve-status" id="wb-solve-status">未开始</div>
+                  <div class="workbench-solve-history" id="wb-solve-history" hidden></div>
+                  <div class="workbench-solve-result" id="wb-solve-result" hidden></div>
+                </div>
+                <label class="field"><span>答案</span><textarea id="wb-answer" rows="6"></textarea></label>
+                <label class="field"><span>解析</span><textarea id="wb-analysis" rows="12"></textarea></label>
+              </div>
+              <div class="workbench-panel" data-wb-panel="knowledge" hidden>
+                <div class="wb-kp-currents">
+                  <div class="meta-palette-group"><header>当前知识点</header><div class="kp-chips" id="wb-kp-chips"><span class="fineprint">暂无知识点</span></div></div>
+                  <div class="meta-palette-group"><header>当前章节</header><div class="kp-chips" id="wb-catalog-chips"></div></div>
+                </div>
+                <div class="wb-kp-trees">
+                  <div class="meta-palette-group"><header>知识点目录</header><input id="wb-kp-tree-search" type="search" placeholder="搜索知识点" autocomplete="off"><div class="meta-palette-tree" id="wb-kp-tree"></div></div>
+                  <div class="meta-palette-group"><header>章节目录</header><input id="wb-cat-tree-search" type="search" placeholder="搜索章节" autocomplete="off"><div class="meta-palette-tree" id="wb-cat-tree"></div></div>
+                </div>
+                <div class="wb-legacy-kp" hidden>
+                  <label class="field"><span>手动添加知识点</span><input id="wb-kp-search" type="search" placeholder="搜索知识点名称或路径…" autocomplete="off"></label>
+                  <div class="workbench-kp-results" id="wb-kp-results" hidden></div>
+                  <input id="wb-catalog-input" type="search"><div class="kp-list" id="wb-catalog-list" hidden></div>
+                </div>
+              </div>
+              <div class="workbench-panel workbench-panel--tex" data-wb-panel="tex" hidden>
+                <section class="workbench-tex-editor" aria-label="GuaTeX 源码">
+                  <header>
+                    <label class="filter-check"><input id="wb-auto-preview" type="checkbox"><span class="box"></span>自动预览</label>
+                    <button class="btn btn--ghost btn--sm" type="button" id="wb-preview">刷新预览</button>
+                  </header>
+                  <textarea id="wb-tex" spellcheck="false" wrap="soft" aria-label="GuaTeX 源码"></textarea>
+                  <footer><span id="wb-tex-status">未修改</span><button class="btn btn--primary btn--sm" type="button" id="wb-tex-save" disabled>保存题目修改</button></footer>
+                </section>
+              </div>
+              <footer class="workbench-foot"><div><button class="btn btn--ghost btn--sm" type="button" id="wb-revert">撤销修改</button><button class="btn btn--primary btn--sm" type="button" id="wb-save" disabled>保存</button></div></footer>
+            </div>
+          </aside>
+
+          <div class="panel edit-main" id="edit-main">
+            <div class="edit-preview-body">
+              <section class="edit-preview-pane" data-edit-pane-body="katex">
+                <div class="workbench-selected-card" id="workbench-selected-card"></div>
+                <div class="workbench-katex-preview" id="wb-katex-preview"></div>
+              </section>
+              <section class="edit-preview-pane" data-edit-pane-body="xelatex" hidden>
+                <div class="workbench-xelatex-preview" id="wb-xelatex-preview"></div>
+              </section>
+            </div>
+          </div>
+        </div>
+        </div>
+          <footer class="edit-modal-foot">
+            <div class="edit-modal-nav">
+              <button class="btn btn--ghost btn--sm" type="button" id="edit-modal-prev">‹ 上一题</button>
+              <span id="edit-modal-pos" class="edit-modal-pos">— / —</span>
+              <button class="btn btn--ghost btn--sm" type="button" id="edit-modal-next">下一题 ›</button>
+            </div>
+            <div class="edit-modal-actions">
+              <label class="filter-check workbench-answer-toggle edit-modal-answer-toggle" title="显示/隐藏题卡答案与解析"><input id="workbench-show-answers" type="checkbox"><span class="box"></span>显示答案</label>
+              <button class="btn btn--ghost btn--sm" type="button" id="edit-modal-delete-current" hidden title="删除当前已入库题目（移入回收站）">删除本题</button>
+              <button class="btn btn--ghost btn--sm" type="button" id="edit-modal-batch-delete" hidden disabled title="删除左侧已勾选的已入库题目">批量删除</button>
+              <span class="edit-modal-hint" id="edit-modal-hint">关闭后暂存批次保留 24 小时</span>
+              <button class="btn btn--ghost btn--sm" type="button" id="edit-modal-discard">放弃本题</button>
+              <button class="btn btn--ghost btn--sm" type="button" id="edit-modal-cancel">关闭</button>
+              <button class="btn btn--primary btn--sm" type="button" id="edit-modal-confirm">确认入库</button>
+            </div>
+          </footer>
+        </div>
+      </dialog>
+
+      <!-- 常驻编辑区（原全屏弹窗 DOM 原样搬入，ID 与事件绑定不变） -->
+
+      <!-- 判卷 -->
+      <section class="view exam-view" data-view="exams" hidden>
+        <div id="exam-root"></div>
+      </section>
+
+      <section class="view" data-view="judge" hidden>
+        <header class="page-head">
+          <p class="eyebrow">JUDGE · WORKFLOW</p>
+          <h1>判卷</h1>
+        </header>
+        <div class="judge-workflow" id="judge-workflow">
+          <div class="judge-workflow-bar">
+            <div class="judge-workflow-count" id="judge-workflow-count">批次 0</div>
+            <div class="judge-workflow-filters" id="judge-workflow-filters" role="group" aria-label="筛选批次">
+              <button type="button" class="is-active" data-judge-filter="all">全部</button>
+              <button type="button" data-judge-filter="active">进行中</button>
+              <button type="button" data-judge-filter="upload">待上传</button>
+              <button type="button" data-judge-filter="grade">待判分</button>
+              <button type="button" data-judge-filter="done">已完成</button>
+              <button type="button" data-judge-filter="error">有问题</button>
+            </div>
+            <label class="judge-workflow-search"><input id="judge-workflow-search" type="search" placeholder="批次号 / 题号" autocomplete="off"></label>
+            <button class="btn btn--ghost btn--sm" type="button" id="judge-workflow-refresh">刷新</button>
+            <button class="btn btn--primary btn--sm" type="button" data-judge-goto-bank>去题库出卡</button>
+          </div>
+          <div id="judge-cards-list" class="judge-workflow-list"><div class="judge-empty"><strong>还没有出卡批次</strong><p>在题库勾选题目，打开“导出”，选择“答题卡（PDF）”。</p></div></div>
+      <section class="judge-workflow-modal" id="judge-workflow-modal" aria-label="判卷批次详情" hidden>
+        <div class="judge-workflow-modal-box">
+            <div id="judge-workflow-detail" class="judge-workflow-detail" hidden>
+              <header class="judge-workflow-detail-head">
+                <button class="btn btn--ghost btn--sm" type="button" id="judge-workflow-collapse">‹ 返回列表</button>
+                <div class="judge-workflow-detail-title"><strong id="judge-workflow-detail-title"></strong><small id="judge-workflow-detail-meta"></small></div>
+                <div class="judge-step-rail" id="judge-step-rail" role="tablist" aria-label="判卷步骤"></div>
+              </header>
+              <div class="judge-step-host" id="judge-step-host">
+                <section class="judge-step-panel" data-workflow-panel="parse" hidden>
+                  <div class="judge-step-hint" id="judge-parse-hint"></div>
+                  <div class="judge-parse-layout">
+                    <div id="judge-keys-list" class="judge-qcards"></div>
+                    <aside class="judge-aside" aria-label="批次操作与基准状态">
+                      <div class="judge-batch-bar" id="judge-batch-bar"></div>
+                      <div class="judge-parse-actions">
+                        <button class="btn btn--primary btn--sm" type="button" id="judge-batch-solve">批量 AI解析</button>
+                        <button class="btn btn--ghost btn--sm" type="button" id="judge-batch-cart">全部加入试题栏</button>
+                        <span class="judge-batch-status" id="judge-batch-status"></span>
+                      </div>
+                      <p class="judge-aside-note">逐行复核在题卡内展开；冻结并回填后才会写入题库。</p>
+                    </aside>
+                  </div>
+                </section>
+                <section class="judge-step-panel" data-workflow-panel="upload" hidden>
+                  <div class="judge-step-hint" id="judge-upload-hint"></div>
+                  <div id="judge-upload-batch" class="judge-batch-bar"></div>
+                  <div id="judge-upload-empty" class="judge-empty"><strong>还没有选批次</strong><p>先冻结全部答案基准，再上传答题卡。</p></div>
+                  <div id="judge-upload-work" hidden></div>
+                </section>
+                <section class="judge-step-panel" data-workflow-panel="results" hidden>
+                  <div class="judge-results-toolbar">
+                    <button class="is-active" type="button" data-result-view="students">学生结果</button>
+                    <button type="button" data-result-view="stats">题目统计</button>
+                    <span class="judge-results-spacer"></span>
+                    <button class="btn btn--ghost btn--sm" type="button" id="judge-workflow-results-refresh">刷新</button>
+                    <button class="btn btn--ghost btn--sm" type="button" id="judge-workflow-results-upload">查看答题卡</button>
+                  </div>
+                  <div data-result-pane="students">
+                    <div id="judge-results-summary" class="judge-results-summary"></div>
+                    <div id="judge-results-list" class="judge-results-list"></div>
+                  </div>
+                  <div data-result-pane="stats" hidden>
+                    <div id="judge-stats-summary" class="judge-results-summary"></div>
+                    <div id="judge-stats-list" class="judge-stats-list"></div>
+                  </div>
+                </section>
+              </div>
+            </div>
+        </div>
+      </section>
+        </div>
+
+        <dialog class="judge-editor-modal" id="judge-editor-modal" hidden>
+          <div class="judge-editor-modal-box">
+            <header class="judge-editor-modal-head">
+              <div><strong>逐行复核</strong><small id="judge-editor-modal-meta"></small></div>
+              <button class="icon-btn" type="button" data-editor-close aria-label="收起编辑器"><svg class="icon"><use href="#i-x"></use></svg></button>
+            </header>
+            <iframe id="judge-editor-frame" class="judge-editor-frame" title="逐行复核编辑器"></iframe>
+          </div>
+        </dialog>
+
+        <div class="judge-legacy" id="judge-legacy" hidden>
+        <div class="judge-tabs" id="judge-tabs" role="tablist" hidden>
+          <button class="is-active" type="button" data-judge-tab="cards">出卡</button>
+          <button type="button" data-judge-tab="keys">答案基准</button>
+          <button type="button" data-judge-tab="upload">上传答题卡</button>
+          <button type="button" data-judge-tab="results">判分结果</button>
+          <button type="button" data-judge-tab="stats">统计</button>
+        </div>
+        <div class="judge-workspace">
+          <section class="panel judge-panel" data-judge-panel="cards" hidden>
+            <header class="judge-panel-head"><div><h2>出卡</h2><p>从题库选中题目生成一题一卡答题卡。</p></div><div style="display:flex;gap:6px"><button class="btn btn--ghost btn--sm" type="button" id="judge-cards-refresh">刷新</button><button class="btn btn--primary btn--sm" type="button" data-judge-goto-bank>去题库选题目</button></div></header>
+            <div id="legacy-judge-cards-list" class="judge-cards-list"><div class="judge-empty"><strong>还没有答题卡任务</strong><p>在题库勾选题目，打开“导出”，选择“答题卡（PDF）”。</p></div></div>
+            <div class="judge-card-pager" id="judge-cards-pager"></div>
+          </section>
+          <section class="panel judge-panel" data-judge-panel="keys" hidden>
+            <header class="judge-panel-head"><div><h2>答案基准</h2><p>所有出卡批次都在这里；双击进入逐题 AI解析 / 冻结，上传答题卡点右侧按钮。</p></div><button class="btn btn--ghost btn--sm" type="button" id="judge-keys-refresh">刷新</button></header>
+            <div id="judge-keys-batches" class="judge-cards-list"><div class="judge-empty"><strong>还没有出卡批次</strong><p>先在题库出卡；双击批次可进入逐题 AI解析 / 冻结。</p></div></div>
+            <div class="judge-card-pager" id="judge-keys-pager"></div>
+            <div id="judge-keys-detail" hidden>
+              <div class="judge-detail-bar"><button class="btn btn--ghost btn--sm" type="button" data-keys-back>‹ 返回批次列表</button><strong id="judge-detail-title"></strong></div>
+              <div class="judge-keys-actions"><button class="btn btn--ghost btn--sm" type="button" data-judge-cancel>取消并返回出卡</button><span class="judge-keys-tip">在题卡上点「逐行复核」，编辑器展开在那道题下面。</span></div>
+              <div id="legacy-judge-batch-bar" class="judge-batch-bar"></div>
+              <div id="legacy-judge-keys-list" class="judge-qcards"></div>
+            </div>
+          </section>
+          <section class="panel judge-panel" data-judge-panel="upload" hidden>
+            <header class="judge-panel-head"><div><h2>上传答题卡</h2><p>上传扫描/拍照合成的 PDF：检测定位块 → 解二维码 → 按题切出答题区。</p></div><button class="btn btn--ghost btn--sm" type="button" id="judge-upload-refresh">刷新</button></header>
+            <div id="legacy-judge-upload-batch" class="judge-batch-bar"></div>
+            <div id="legacy-judge-upload-empty" class="judge-empty"><strong>还没有选批次</strong><p>去「答案基准」选一个批次，点右侧「上传答题卡」。</p></div>
+            <div id="legacy-judge-upload-work" hidden>
+              <div class="judge-upload-head">
+                <div class="judge-upload-title"><strong id="judge-upload-title"></strong><small id="judge-upload-meta"></small></div>
+                <div class="judge-card-actions">
+                  <button class="btn btn--primary btn--sm" type="button" id="judge-upload-pick">选择 PDF</button>
+                  <button class="btn btn--ghost btn--sm" type="button" id="judge-upload-runtime" hidden>准备扫描环境</button>
+                  <button class="btn btn--primary btn--sm" type="button" id="judge-upload-grade" hidden>开始判分</button>
+                  <button class="btn btn--ghost btn--sm" type="button" id="judge-upload-results" hidden>查看判分结果</button>
+                  <button class="btn btn--ghost btn--sm" type="button" id="judge-upload-reupload" hidden>重新上传</button>
+                  <button class="btn btn--ghost btn--sm" type="button" id="judge-upload-source" hidden>下载原 PDF</button>
+                  <input id="judge-upload-file" type="file" accept="application/pdf,.pdf" hidden>
+                </div>
+              </div>
+              <div id="judge-upload-drop" class="judge-drop"><strong>拖入答题卡 PDF</strong><p>也可以点击「选择 PDF」。检测在本机完成；点「开始判分」时只把答题区图片发给已配置的模型。</p></div>
+              <div id="judge-upload-status" class="judge-upload-status"></div>
+              <div id="judge-upload-tabs" class="judge-upload-tabs" hidden><button type="button" data-upload-view="pages" class="is-active">原卷</button><button type="button" data-upload-view="cells">答题区切图</button></div>
+              <div id="judge-upload-viewer" class="judge-upload-viewer"></div>
+            </div>
+          </section>
+          <section class="panel judge-panel" data-judge-panel="results" hidden>
+            <header class="judge-panel-head"><div><h2>判分结果</h2><p>逐学生、逐小问；等权得分率 = correct 小问数 / 总小问数。</p></div><div class="judge-card-actions"><button class="btn btn--ghost btn--sm" type="button" id="judge-results-refresh">刷新</button><button class="btn btn--ghost btn--sm" type="button" id="judge-results-upload">查看答题卡</button></div></header>
+            <div id="judge-results-batch" class="judge-batch-bar"></div>
+            <div id="legacy-judge-results-summary" class="judge-results-summary"></div>
+            <div id="legacy-judge-results-list" class="judge-results-list"><div class="judge-empty"><strong>还没有判分结果</strong><p>先在「上传答题卡」完成检测，再点「开始判分」。</p></div></div>
+          </section>
+          <section class="panel judge-panel" data-judge-panel="stats" hidden>
+            <header class="judge-panel-head"><div><h2>统计</h2><p>L1 写批次 stats.json，L2 写 bank/&lt;id&gt;/_stats/judging.json，不碰 meta.yml。</p></div><button class="btn btn--ghost btn--sm" type="button" id="judge-stats-refresh">刷新</button></header>
+            <div id="judge-stats-batch" class="judge-batch-bar"></div>
+            <div id="legacy-judge-stats-summary" class="judge-results-summary"></div>
+            <div id="legacy-judge-stats-list" class="judge-stats-list"><div class="judge-empty"><strong>还没有批次统计</strong><p>判分完成后自动生成。</p></div></div>
+          </section>
+        </div>
+        </div>
+      </section>
+
+      <!-- 编辑页「换图」模态：临时借用整页框选面板（.fastintake-shell 搬家进来），
+           框选/矫正/裁边全部复用快速入库的同一套 DOM 与逻辑；确认才写回，取消关闭不动题库。 -->
+      <dialog class="fast-flow-modal-mask fig-replace-mask" id="fig-replace-modal" hidden>
+        <div class="fast-flow-modal fig-replace-modal">
+          <header class="fast-flow-modal-head">
+            <strong><span id="fig-replace-title-prefix">替换图片 · </span><span id="fig-replace-target">图 1</span></strong>
+            <span id="fig-replace-state">上传图片 / PDF 或粘贴后框选</span>
+            <button class="btn btn--ghost btn--sm" type="button" id="fig-replace-cancel">取消</button>
+          </header>
+          <div class="fig-replace-toolbar">
+            <label class="fast-inline" id="layout-test-engine-wrap" hidden>引擎 <select id="layout-test-engine" title="切换后自动重新分析当前页"><option value="split">最新算法（P0 + 拆分）</option><option value="current">原算法（v1）</option></select></label>
+            <button class="btn btn--ghost btn--sm" type="button" id="fig-replace-analyze" disabled title="用 gua-layout-probe 自动识别正文宽与题图候选框">自动分析版面</button>
+            <button class="btn btn--ghost btn--sm" type="button" id="fig-replace-restore" disabled title="一键回到导入原样（仅回退图像；候选框与裁边结果保留）">恢复原图</button>
+            <label class="fast-inline" id="fig-replace-denoise-wrap">降噪 <select id="fig-replace-denoise" title="扫描件背景黑色散点会干扰版面识别；PDF 导入时默认自动切到“轻”"><option value="off">关</option><option value="light">轻 · 去散点</option><option value="strong">强 · 增白</option></select></label>
+            <span class="fineprint" id="fig-replace-hint">可直接拖框；或点“自动分析版面”生成候选框，框可点选、拖动、缩放</span>
+          </div>
+          <div class="fast-flow-modal-body fig-replace-body" id="fig-replace-body"></div>
+          <footer class="fig-replace-foot">
+            <button class="btn btn--ghost btn--sm" type="button" id="layout-test-export" hidden disabled>导出 JSON</button>
+            <button class="btn btn--primary btn--sm" type="button" id="fig-replace-confirm" disabled>确认替换</button>
+            <span class="fineprint" id="fig-replace-foot-note">只有点“确认替换”才会覆盖原图；取消 / 关闭不改动题库</span>
+          </footer>
+        </div>
+      </dialog>
+
+      <!-- 回收站 -->
+      <section class="view" data-view="trash" hidden>
+        <header class="page-head">
+          <p class="eyebrow">TRASH / RECOVERY</p>
+          <h1>回收站</h1>
+        </header>
+
+        <div class="workbench-shell">
+          <section class="panel workbench-browser">
+            <div class="workbench-toolbar">
+              <label class="filter-check" title="选择当前回收站全部题目"><input id="trash-select-all" type="checkbox"><span class="box"></span>全选</label>
+              <button class="btn btn--ghost btn--sm" type="button" id="trash-refresh"><svg class="icon"><use href="#i-refresh"></use></svg>刷新</button>
+              <button class="btn btn--primary btn--sm" type="button" id="trash-restore" disabled>恢复选中</button>
+              <button class="btn btn--ghost btn--sm" type="button" id="trash-purge" disabled>彻底删除</button>
+              <span class="workbench-count" id="trash-count">正在读取…</span>
+            </div>
+            <div class="trash-list" id="trash-list"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- 设置 -->
+      <section class="view" data-view="tools" hidden>
+        <header class="page-head">
+          <div>
+            <p class="eyebrow">TOOLBOX / EXTENSIONS</p>
+            <h1>工具箱</h1>
+          </div>
+          <div class="page-actions">
+            <span class="pill pill--soft">扩展位 1 / 预留</span>
+          </div>
+        </header>
+
+        <div class="toolbox-grid">
+          <article class="panel tool-card" role="button" tabindex="0" data-quick-tool="docx" data-tool-id="quick:docx">
+            <button class="tool-fav" type="button" data-tool-fav="quick:docx" aria-label="加入常用工具" title="加入常用工具">☆</button>
+            <div class="tool-card-head"><span class="tool-icon"><svg class="icon"><use href="#i-doc"></use></svg></span><span class="tool-badge">可用</span></div>
+            <h3>docx 提图</h3>
+            <p>从 Word 正文提图，按 Word 显示宽度输出，并排除公式预览。</p>
+            <div class="tool-meta"><span>docx</span><span>image</span><span>width</span></div>
+          </article>
+
+          <article class="panel tool-card" role="button" tabindex="0" data-quick-tool="columns" data-tool-id="quick:columns">
+            <button class="tool-fav" type="button" data-tool-fav="quick:columns" aria-label="加入常用工具" title="加入常用工具">☆</button>
+            <div class="tool-card-head"><span class="tool-icon"><svg class="icon"><use href="#i-grid"></use></svg></span><span class="tool-badge">可用</span></div>
+            <h3>LaTeX 分栏</h3>
+            <p>空行分隔两段，按比例生成 minipage 左右分栏。</p>
+            <div class="tool-meta"><span>tex</span><span>minipage</span></div>
+          </article>
+
+          <article class="panel tool-card" role="button" tabindex="0" data-dagua-tool="format" data-tool-id="quick:format">
+            <button class="tool-fav" type="button" data-tool-fav="quick:format" aria-label="加入常用工具" title="加入常用工具">☆</button>
+            <div class="tool-card-head"><span class="tool-icon"><svg class="icon"><use href="#i-wand"></use></svg></span><span class="tool-badge">可用</span></div>
+            <h3>格式清洗</h3>
+            <p>整理物理量、单位和公式，并做保真校验。</p>
+            <div class="tool-meta"><span>qwen</span><span>units</span></div>
+          </article>
+
+          <article class="panel tool-card" role="button" tabindex="0" data-pdf2img-open data-tool-id="pdf">
+            <button class="tool-fav" type="button" data-tool-fav="pdf" aria-label="加入常用工具" title="加入常用工具">☆</button>
+            <div class="tool-card-head"><span class="tool-icon"><svg class="icon"><use href="#i-image"></use></svg></span><span class="tool-badge">可用</span></div>
+            <h3>PDF → 高清图</h3>
+            <p>完整 dsh-pdf2image 工作台：全页预览、任意选页、逐页 / 长图 / 纸张拼接。</p>
+            <div class="tool-meta"><span>pdf</span><span>png</span><span>gs</span></div>
+          </article>
+
+          <article class="panel tool-card" role="button" tabindex="0" data-dagua-tool="image" data-tool-id="quick:image">
+            <button class="tool-fav" type="button" data-tool-fav="quick:image" aria-label="加入常用工具" title="加入常用工具">☆</button>
+            <div class="tool-card-head"><span class="tool-icon"><svg class="icon"><use href="#i-image"></use></svg></span><span class="tool-badge">可用</span></div>
+            <h3>图片预处理</h3>
+            <p>裁白边、倾斜检查、题图框与背景处理。</p>
+            <div class="tool-meta"><span>crop</span><span>trim</span><span>deskew</span></div>
+          </article>
+
+          <article class="panel tool-card" role="button" tabindex="0" data-layout-test-open data-tool-id="layout-test">
+            <div class="tool-card-head"><span class="tool-icon"><svg class="icon"><use href="#i-image"></use></svg></span><span class="tool-badge">测试</span></div>
+            <h3>版面分析测试</h3>
+            <p>复用换图组件：上传 / PDF / 粘贴后，对比 P0+拆分、P0 与当前版；多联图/相邻图默认拆为独立图框。</p>
+            <div class="tool-meta"><span>layout_probe</span><span>split</span><span>只读</span></div>
+          </article>
+
+          <article class="panel tool-card" role="button" tabindex="0" data-dagua-tool="ocr" data-tool-id="quick:ocr">
+            <button class="tool-fav" type="button" data-tool-fav="quick:ocr" aria-label="加入常用工具" title="加入常用工具">☆</button>
+            <div class="tool-card-head"><span class="tool-icon"><svg class="icon"><use href="#i-search"></use></svg></span><span class="tool-badge">可用</span></div>
+            <h3>截图 OCR</h3>
+            <p>识别截图中的文字与公式，KaTeX 预览结果。</p>
+            <div class="tool-meta"><span>本机识别</span><span>KaTeX</span></div>
+          </article>
+
+          <article class="panel tool-card" role="button" tabindex="0" data-catalog-editor-open data-tool-id="catalog-editor">
+            <button class="tool-fav" type="button" data-tool-fav="catalog-editor" aria-label="加入常用工具" title="加入常用工具">☆</button>
+            <div class="tool-card-head"><span class="tool-icon"><svg class="icon"><use href="#i-tasks"></use></svg></span><span class="tool-badge">可用</span></div>
+            <h3>目录树编辑</h3>
+            <p>维护知识点树与高考章节目录；支持重命名、新增、删除。</p>
+            <div class="tool-meta"><span>tree</span><span>catalog</span></div>
+          </article>
+
+          <article class="panel tool-card" role="button" tabindex="0" data-jobs-open data-tool-id="jobs">
+            <button class="tool-fav" type="button" data-tool-fav="jobs" aria-label="加入常用工具" title="加入常用工具">☆</button>
+            <div class="tool-card-head"><span class="tool-icon"><svg class="icon"><use href="#i-tasks"></use></svg></span><span class="tool-badge">可用</span></div>
+            <h3>任务</h3>
+            <p>工具箱任务的进度、产物、取消和清理。</p>
+            <div class="tool-meta"><span>jobs</span><span>progress</span><span>cleanup</span></div>
+          </article>
+        </div>
+
+
+      </section>
+
+      <section class="view" data-view="settings" hidden>
+        <header class="page-head">
+          <p class="eyebrow">SETTINGS</p>
+          <h1>设置</h1>
+        </header>
+
+        <div class="settings-grid">
+          <article class="panel settings-card settings-card--wide">
+            <header class="panel-head">
+              <div><h3>Ollama 统一管理</h3><p>识别与整理各使用一个本机模型。</p></div>
+              <span class="status-pill status-pill--idle" id="ollama-service-pill"><i></i>检测中</span>
+            </header>
+
+            <div class="endpoint-row">
+              <label for="ollama-endpoint">服务端点</label>
+              <input id="ollama-endpoint" value="http://127.0.0.1:11434" spellcheck="false">
+              <button class="btn btn--ghost" type="button" id="ollama-test"><svg class="icon"><use href="#i-refresh"></use></svg>测试连接</button>
+              <button class="btn btn--ghost" type="button" id="ollama-refresh">刷新模型</button>
+              <button class="btn btn--ghost" type="button" id="ollama-start"><svg class="icon"><use href="#i-play"></use></svg>启动服务</button>
+              <button class="btn btn--ghost" type="button" id="ollama-stop"><svg class="icon"><use href="#i-x"></use></svg>停止服务</button>
+            </div>
+
+            <div class="model-table">
+              <div class="model-table-head"><span>用途</span><span>模型</span><span>状态</span><span></span></div>
+              <div class="model-row">
+                <span class="model-use"><i class="use-dot use-dot--mint"></i>识图 / 文本识别</span>
+                <span class="model-name" id="model-ocr-name">glm-ocr:latest</span>
+                <span class="status-pill status-pill--idle" id="model-ocr-status"><i></i>待检测</span>
+                <span></span>
+              </div>
+              <div class="model-row">
+                <span class="model-use"><i class="use-dot use-dot--gold"></i>清洗 / 单位整理</span>
+                <span class="model-name" id="model-clean-name">qwen3:1.7b</span>
+                <span class="status-pill status-pill--idle" id="model-clean-status"><i></i>待检测</span>
+                <span></span>
+              </div>
+            </div>
+            <p class="settings-hint">识别与整理使用本机模型；模型缺失时会在状态列标出。启动/停止使用本机 Ollama 应用或 <code>ollama serve</code>。</p>
+          </article>
+
+          <article class="panel settings-card settings-card--wide">
+            <header class="panel-head">
+              <div><h3>外部模型</h3><p>OpenAI 兼容接口。配置后可在智能入库识图、一键入库与格式清洗时直接调用，API Key 只保存在本机。</p></div>
+              <div class="panel-head-actions">
+                <span class="status-pill status-pill--idle" id="external-count-pill"><i></i>0 个</span>
+                <button class="btn btn--ghost" type="button" id="external-add"><svg class="icon"><use href="#i-plus"></use></svg>添加模型</button>
+              </div>
+            </header>
+
+            <div class="external-list" id="external-list">
+              <div class="external-empty" id="external-empty">
+                <span><svg class="icon"><use href="#i-cpu"></use></svg></span>
+                <strong>还没有外部模型</strong>
+                <p>添加一个 OpenAI 兼容端点后，就能在智能入库或格式清洗时选择它。</p>
+              </div>
+            </div>
+
+            <form class="external-form" id="external-form" hidden>
+              <input type="hidden" id="external-id">
+              <div class="external-form-grid">
+                <div class="field">
+                  <label for="external-name">显示名称</label>
+                  <input id="external-name" placeholder="例如：DeepSeek / 硅基流动">
+                </div>
+                <div class="field">
+                  <label for="external-base">Base URL</label>
+                  <input id="external-base" placeholder="https://api.example.com/v1" spellcheck="false">
+                </div>
+                <div class="field">
+                  <label for="external-model">模型名</label>
+                  <input id="external-model" placeholder="deepseek-chat" spellcheck="false">
+                </div>
+                <div class="field">
+                  <label for="external-key">API Key <small>留空沿用已保存</small></label>
+                  <input id="external-key" type="password" autocomplete="off" placeholder="sk-…">
+                </div>
+                <div class="field">
+                  <label for="external-role">用途</label>
+                  <select id="external-role">
+                    <option value="clean">清洗 / 单位整理</option>
+                    <option value="ocr">识图 / 文本识别</option>
+                    <option value="both">识图 + 清洗</option>
+                  </select>
+                </div>
+                <div class="field external-enabled-field">
+                  <span class="field-label">状态</span>
+                  <label class="switch-row">启用 <input type="checkbox" id="external-enabled" checked><span class="switch"></span></label>
+                </div>
+              </div>
+              <div class="external-form-foot">
+                <span class="external-test-result" id="external-test-result"></span>
+                <div class="external-form-actions">
+                  <button class="btn btn--ghost" type="button" id="external-test"><svg class="icon"><use href="#i-refresh"></use></svg>测试连接</button>
+                  <button class="btn btn--ghost" type="button" id="external-cancel">取消</button>
+                  <button class="btn btn--primary" type="submit" id="external-save"><svg class="icon"><use href="#i-check"></use></svg>保存</button>
+                </div>
+              </div>
+              <p class="settings-hint">配置存放在 <code>~/.physics-bank-v3/dsh/physics-bank-v2/external-models.json</code>，文件权限 0600；测试会读取 <code>/models</code>，没有该接口时回退到 <code>/chat/completions</code>。</p>
+            </form>
+          </article>
+
+          <article class="panel settings-card">
+            <header class="panel-head"><div><h3>工作台主题</h3><p>与 Dagua 工作台一致的六套背景。</p></div></header>
+            <div class="theme-list" role="group" aria-label="工作台主题">
+              <button class="theme-tile is-active" type="button" data-scene-set="ocean"><span class="theme-swatch theme-swatch--ocean"></span><span><strong>大海蓝天</strong><small>亮色 · 海浪</small></span><i></i></button>
+              <button class="theme-tile" type="button" data-scene-set="rain"><span class="theme-swatch theme-swatch--rain"></span><span><strong>窗外下雨</strong><small>雨声 · 冷灰</small></span><i></i></button>
+              <button class="theme-tile" type="button" data-scene-set="fire"><span class="theme-swatch theme-swatch--fire"></span><span><strong>星空篝火</strong><small>火光 · 深蓝</small></span><i></i></button>
+              <button class="theme-tile" type="button" data-scene-set="forest"><span class="theme-swatch theme-swatch--forest"></span><span><strong>深山森林</strong><small>林声 · 墨绿</small></span><i></i></button>
+              <button class="theme-tile" type="button" data-scene-set="light"><span class="theme-swatch theme-swatch--light"></span><span><strong>亮色</strong><small>干净 · 通透</small></span><i></i></button>
+              <button class="theme-tile" type="button" data-scene-set="dark"><span class="theme-swatch theme-swatch--dark"></span><span><strong>暗色</strong><small>沉静 · 低光</small></span><i></i></button>
+            </div>
+          </article>
+
+          <article class="panel settings-card">
+            <header class="panel-head">
+              <div><h3>编译与模板</h3><p>预览与导出依赖的真实环境，每次打开或点击重新检测。</p></div>
+              <div class="panel-head-actions">
+                <span class="status-pill status-pill--idle" id="tex-env-pill"><i></i>检测中</span>
+                <button class="icon-btn" type="button" id="tex-env-refresh" aria-label="重新检测 TeX 环境" title="重新检测"><svg class="icon"><use href="#i-refresh"></use></svg></button>
+              </div>
+            </header>
+            <dl class="kv-list">
+              <div><dt>xelatex</dt><dd id="tex-xelatex">检测中…</dd></div>
+              <div><dt>Ghostscript</dt><dd id="tex-gs">检测中…</dd></div>
+              <div><dt>模板</dt><dd id="tex-template">检测中…</dd></div>
+              <div><dt>默认纸张</dt><dd id="tex-paper">A4 · 页边距 2.2 cm</dd></div>
+            </dl>
+          </article>
+
+          <article class="panel settings-card">
+            <header class="panel-head"><div><h3>题库位置</h3><p>换电脑或迁移题库后在这里改根目录；题目本体不会被修改。</p></div></header>
+            <div class="bank-root-editor">
+              <input id="bank-root-input" type="text" spellcheck="false" autocomplete="off" placeholder="题库根目录（含 bank/ 子目录）" aria-label="题库根目录">
+              <button class="btn btn--ghost" type="button" id="bank-root-browse">浏览…</button>
+              <button class="btn btn--primary" type="button" id="bank-root-save">校验并保存</button>
+            </div>
+            <p class="bank-root-msg" id="bank-root-msg" hidden></p>
+            <dl class="kv-list">
+              <div><dt>题库根</dt><dd class="mono" id="data-root">检测中…</dd></div>
+              <div><dt>导出工程</dt><dd class="mono" id="data-builds">—</dd></div>
+              <div><dt>索引更新时间</dt><dd id="data-index">—</dd></div>
+            </dl>
+          </article>
+
+          <article class="panel settings-card about-card">
+            <div class="about-mark">物</div>
+            <div class="about-text">
+              <h3>物理题库 · v3</h3>
+              <p>本地网站形态的题库工作台；组卷、智能入库、导出与 TeX 环境检测均接真实宿主。</p>
+              <div class="about-meta"><span>版本 3.0.0</span><span>本地网站服务</span><span>© 2026 Dong Jingyu</span></div>
+            </div>
+            <button class="btn btn--ghost" type="button" id="about-check">检查更新</button>
+          </article>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- 试题栏 / 导出抽屉 -->
+<div class="drawer-scrim" id="drawer-scrim" hidden></div>
+<aside class="cart-drawer" id="cart-drawer" aria-hidden="true" aria-label="试题栏与导出">
+  <header class="drawer-head">
+    <div>
+      <p class="eyebrow">COMPOSE</p>
+      <h2 id="drawer-title">试题栏</h2>
+    </div>
+    <button class="icon-btn drawer-close" id="drawer-close" type="button" aria-label="收起抽屉"><svg class="icon"><use href="#i-x"></use></svg></button>
+  </header>
+
+  <div class="drawer-tabs" role="tablist" aria-label="试题栏与导出">
+    <button class="is-active" type="button" data-drawer-tab="cart" aria-selected="true">试题栏 <em id="drawer-cart-count">0</em></button>
+    <button type="button" data-drawer-tab="export" aria-selected="false">导出</button>
+  </div>
+
+  <div class="drawer-body">
+    <div class="drawer-panel" data-drawer-panel="cart">
+      <div class="cart-summary" id="cart-summary" hidden>
+        <div class="cart-summary-line">
+          <span>已选 <b id="cart-total-count">0</b> 题 · 顺序即导出顺序</span>
+          <button class="text-btn" type="button" id="cart-goto-export" title="切到导出面板">去导出 →</button>
+        </div>
+        <div class="tray-buttons">
+          <button class="text-btn" type="button" id="tray-sort-id" title="按题目编号重排">按编号</button>
+          <button class="text-btn" type="button" id="tray-reverse" title="把当前顺序倒过来">反序</button>
+          <button class="text-btn" type="button" id="cart-check-invalid" title="检查试题栏里是否还有已被删除的题目">检查失效题</button>
+          <button class="text-btn text-btn--danger" type="button" id="cart-clear" title="清空试题栏（不影响题库）">清空</button>
+          <button class="text-btn" type="button" id="cart-save-paper" title="把试题栏的题目 ID 存成一张卷子，放进题库工具箱/试卷"><svg class="icon"><use href="#i-file"></use></svg>存为试卷</button>
+        </div>
+      </div>
+      <div class="drawer-empty" id="cart-empty">
+        <span><svg class="icon"><use href="#i-layers"></use></svg></span>
+        <strong>试题栏还是空的</strong>
+        <p>在题库里勾选题目，再点「试题栏 / 导出」打开这里。</p>
+      </div>
+      <div class="cart-list" id="cart-list"></div>
+    </div>
+
+    <div class="drawer-panel" data-drawer-panel="export" hidden>
+      <div class="export-source" id="export-source"></div>
+      <div class="export-mode-switch" role="tablist" aria-label="导出类型">
+        <button class="is-active" type="button" data-export-mode="project" aria-selected="true">LaTeX 工程</button>
+        <button type="button" data-export-mode="cards" aria-selected="false">答题卡（PDF）</button>
+      </div>
+
+      <div class="export-mode-panel" data-export-mode-panel="project">
+        <section class="export-group">
+          <h3>基础</h3>
+          <div class="export-grid">
+            <div class="field"><label for="paper-template">导出模板</label>
+              <select id="paper-template">
+                <option value="guaExam">试卷 guaExam（默认）</option>
+                <option value="guaLearningPlan">学案 guaLearningPlan</option>
+              </select>
+            </div>
+            <div class="field"><label for="paper-title">试卷标题</label><input id="paper-title" value="物理题库导出"></div>
+            <div class="field"><label for="paper-info">试卷信息</label><input id="paper-info" maxlength="200" placeholder="卷头第 3 行：考试时间/时长，或学校、姓名等（留空用导出日期）"></div>
+            <div class="field"><label for="paper-group">分组方式</label>
+              <select id="paper-group">
+                <option value="none">不分组</option>
+                <option value="track">按轨道</option>
+                <option value="type">按题型</option>
+                <option value="board">按板块</option>
+                <option value="difficulty">按难度</option>
+                <option value="kind">按种类</option>
+                <option value="source">按来源</option>
+              </select>
+            </div>
+          </div>
+          <label class="switch-row">带答案版（printanswer） <input id="paper-answer" type="checkbox"><span class="switch"></span></label>
+        </section>
+
+        <section class="export-group">
+          <h3>生成</h3>
+          <div class="export-grid export-grid--switch">
+            <label class="switch-row">编译成 PDF <input id="paper-compile" type="checkbox" checked><span class="switch"></span></label>
+            <label class="switch-row">存为精品试卷 <input id="paper-save-as-paper" type="checkbox"><span class="switch"></span></label>
+          </div>
+        </section>
+
+        <details class="export-advanced">
+          <summary>高级选项</summary>
+          <label class="switch-row">保留编译中间文件（.aux / .log） <input id="paper-clean" type="checkbox"><span class="switch"></span></label>
+        </details>
+      </div>
+
+      <div class="export-mode-panel" data-export-mode-panel="cards" hidden>
+        <div class="card-source-panel" data-card-source-panel="cart">
+          <p class="fineprint">使用试题栏里已选的题目，勾选顺序即卡片顺序。</p>
+        </div>
+
+        <section class="export-group">
+          <h3>基础</h3>
+          <div class="export-grid">
+            <div class="field"><label for="card-title">答题卡标题</label><input id="card-title" placeholder="默认使用批次目录名"></div>
+            <div class="field"><label for="card-start">起始题号</label><input id="card-start" type="number" min="1" value="1"></div>
+          </div>
+        </section>
+
+        <section class="export-group">
+          <h3>分值与时长</h3>
+          <div class="export-grid">
+            <div class="field"><label for="card-points">每题分值</label><input id="card-points" placeholder="12,14,8，可空"></div>
+            <div class="field"><label for="card-minutes">建议时长</label><input id="card-minutes" placeholder="15,18,10，可空"></div>
+          </div>
+        </section>
+
+        <section class="export-group">
+          <h3>答区策略</h3>
+          <div class="export-grid">
+            <div class="field"><label for="card-min-answer">同页答区门槛（mm）</label><input id="card-min-answer" type="number" min="0" value="30"></div>
+            <div class="field"><label for="card-answer-pages">追加答题页</label><input id="card-answer-pages" placeholder="0，或 1,1,0 逐题"></div>
+          </div>
+          <label class="switch-row">强制另起整页答题区 <input id="card-force-next" type="checkbox"><span class="switch"></span></label>
+        </section>
+
+        <section class="export-group">
+          <h3>版式</h3>
+          <div class="export-grid">
+            <div class="field"><label for="card-id-grid">学号填涂区</label>
+              <select id="card-id-grid"><option value="first">仅第一张</option><option value="all">每题都印</option><option value="none">都不印</option></select>
+            </div>
+          </div>
+          <label class="switch-row">答案版（讲评用，自动不印学号区） <input id="card-answer" type="checkbox"><span class="switch"></span></label>
+          <p class="fineprint" id="card-answer-hint" hidden>答案版为讲评用，不排答题区、不印学号区</p>
+        </section>
+        <p class="fineprint export-card-hint" id="card-limit-hint" hidden></p>
+      </div>
+
+      <div class="export-summary">
+        <div><span id="export-count-label">已选题目</span><strong id="export-count">0 题</strong></div>
+        <div data-export-summary="project"><span>分组</span><strong id="export-group-label">不分组</strong></div>
+        <div><span>输出</span><strong>build/</strong></div>
+      </div>
+
+      <button class="btn btn--primary btn--block" type="button" id="export-run" disabled><svg class="icon"><use href="#i-download"></use></svg>导出工程</button>
+      <p class="fineprint" id="export-fineprint">工程自包含：cls / sty / 页眉 logo / 题图都会拷进 build/ 下的新目录。</p>
+      <div class="export-result" id="export-result" hidden></div>
+    </div>
+  </div>
+</aside>
+
+<div class="tray-preview" id="tray-preview" hidden></div>
+
+<dialog class="meta-modal-mask" id="quick-tool-modal" hidden>
+  <div class="meta-modal quick-tool-modal" role="dialog" aria-modal="true" aria-label="工具箱">
+    <header class="meta-modal-head">
+      <div><strong id="quick-tool-title">工具</strong><p id="quick-tool-subtitle">工具箱</p><span class="model-badge" id="quick-tool-model" hidden></span></div>
+      <button class="icon-btn" type="button" data-quick-tool-close aria-label="关闭"><svg class="icon"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="meta-modal-body">
+      <section class="quick-tool-section" data-quick-section="docx" hidden>
+        <div class="tool-split">
+          <div class="tool-col">
+            <label class="word-import-drop"><input id="quick-docx-file" type="file" accept=".docx" hidden><strong>选择或拖入 .docx</strong><small>只提取正文图片，排除公式预览</small></label>
+            <div class="word-import-actions">
+              <label class="field-inline">对齐 <select id="quick-docx-align"><option>center</option><option>right</option><option>none</option></select></label>
+              <label class="field-inline">最小宽度 <input id="quick-docx-min" type="number" min="0" step="0.1" value="0.2"></label>
+              <label class="field-inline"><input id="quick-docx-header" type="checkbox">页眉页脚</label>
+              <label class="field-inline"><input id="quick-docx-vector" type="checkbox">矢量图</label>
+            </div>
+            <div class="word-import-actions"><button class="btn btn--primary btn--sm" id="quick-docx-run" type="button" disabled>开始提图</button><span id="quick-docx-state">等待文件</span></div>
+            <div class="quick-tool-hint">提取结果会写入任务目录，不写入题库。</div>
+          </div>
+          <div class="tool-col">
+            <div class="word-import-actions"><button class="btn btn--ghost btn--sm" id="quick-docx-copy" type="button">复制全部片段</button><button class="btn btn--ghost btn--sm" id="quick-docx-preview" type="button">打开预览页</button><button class="btn btn--ghost btn--sm" id="quick-docx-zip" type="button">下载 ZIP</button></div>
+            <div class="quick-tool-gallery" id="quick-docx-gallery"></div>
+            <div class="quick-tool-hint" id="quick-docx-job"></div>
+          </div>
+        </div>
+      </section>
+      <section class="quick-tool-section" data-quick-section="pdf" hidden>
+        <label class="word-import-drop"><input id="quick-pdf-file" type="file" accept=".pdf" hidden><strong>选择或拖入 PDF</strong><small>Ghostscript 逐页渲染为 PNG</small></label>
+        <div class="word-import-actions"><label class="field-inline">DPI <input id="quick-pdf-dpi" type="number" min="72" max="400" value="200"></label><button class="btn btn--primary btn--sm" id="quick-pdf-run" type="button" disabled>开始渲染</button><span id="quick-pdf-state">等待文件</span></div>
+        <div class="quick-tool-gallery" id="quick-pdf-gallery"></div>
+      </section>
+      <section class="quick-tool-section" data-quick-section="columns" hidden>
+        <textarea class="ocr-text" id="quick-columns-input" rows="10" placeholder="第一段 (空行分隔)&#10;&#10;第二段"></textarea>
+        <div class="word-import-actions"><label class="field-inline">比例 <select id="quick-columns-ratio"><option>2:1</option><option>1:1</option><option>1:2</option><option>3:1</option><option>1:3</option></select></label><button class="btn btn--ghost btn--sm" id="quick-columns-paste" type="button">从剪贴板粘贴</button><button class="btn btn--ghost btn--sm" id="quick-columns-swap" type="button">左右互换</button><button class="btn btn--ghost btn--sm" id="quick-columns-clear" type="button">清空</button><button class="btn btn--ghost btn--sm" id="quick-columns-copy" type="button">复制结果</button></div>
+        <textarea class="ocr-text" id="quick-columns-output" rows="10"></textarea>
+      </section>
+      <section class="quick-tool-section" data-quick-section="ocr" hidden>
+        <div class="ocr-tool-grid">
+          <section class="ocr-source-panel">
+            <label class="word-import-drop ocr-drop"><input id="quick-ocr-file" type="file" accept="image/png,image/jpeg,image/webp" hidden><div id="quick-ocr-empty" class="ocr-empty"><strong>粘贴、拖入或点击选择截图</strong><small>⌘V / Ctrl+V 直接粘贴剪贴板图片</small></div><img id="quick-ocr-preview" alt="待识别截图" hidden></label>
+            <div class="word-import-actions"><button class="btn btn--ghost btn--sm" id="quick-ocr-paste" type="button">粘贴截图</button><button class="btn btn--primary btn--sm" id="quick-ocr-run" type="button" disabled>识别</button><button class="btn btn--ghost btn--sm" id="quick-ocr-clear" type="button">清空</button><label class="field-inline">长边 <select id="quick-ocr-max"><option value="1200">1200 快</option><option value="1600" selected>1600 平衡</option><option value="2000">2000 清晰</option></select></label></div>
+            <div class="ocr-runtime"><span class="ocr-model-name">识别模型</span><span id="quick-ocr-model-state">读取中…</span></div>
+            <p class="fineprint" id="quick-ocr-compress">大图会等比压缩到长边 1600px。</p>
+          </section>
+          <section class="ocr-preview-panel"><div class="ocr-preview-head">KaTeX 预览</div><div class="ocr-preview-card" id="quick-ocr-preview-card"><p class="ocr-preview-empty">识别结果会实时渲染在这里。</p></div></section>
+        </div>
+        <section class="ocr-result-panel"><div class="ocr-result-head"><strong>识别结果</strong><span id="quick-ocr-state">等待图片</span></div><textarea class="ocr-text" id="quick-ocr-output" rows="8" spellcheck="false" placeholder="识别结果会出现在这里，可继续编辑…"></textarea><div class="word-import-actions"><button class="btn btn--ghost btn--sm" id="quick-ocr-copy" type="button">复制文本</button><button class="btn btn--ghost btn--sm" id="quick-ocr-format" type="button">格式清洗</button><button class="btn btn--ghost btn--sm" id="quick-ocr-retry" type="button">重新识别</button><span id="quick-ocr-job" class="quick-tool-hint"></span></div></section>
+      </section>
+      <section class="quick-tool-section" data-quick-section="image" hidden>
+        <label class="word-import-drop"><input id="quick-image-file" type="file" accept="image/png,image/jpeg,image/webp" hidden><img id="quick-image-preview" class="quick-image-preview" alt="输入图片预览" hidden><strong>选择或拖入图片</strong><small>先分析倾斜/题图框，再裁切或去背景</small></label>
+        <div class="word-import-actions"><label class="field-inline"><input id="quick-image-deskew" type="checkbox" checked> 自动倾斜校正</label><button class="btn btn--primary btn--sm" id="quick-image-analyze" type="button" disabled>分析版面</button><span id="quick-image-state">等待图片</span></div>
+        <div id="quick-image-analysis" hidden>
+          <div class="quick-tool-gallery"><figure><img id="quick-image-overlay" alt="版面分析"><figcaption id="quick-image-summary"></figcaption></figure></div>
+          <label class="field-inline">处理范围 <select id="quick-image-scope"><option value="full">整图</option></select></label>
+        </div>
+        <div class="word-import-actions">
+          <label class="field-inline">背景 <select id="quick-image-bg"><option value="none">不去背景</option><option value="global">全局</option><option value="flood">边界连通</option></select></label>
+          <label class="field-inline">容差 <input id="quick-image-tolerance" type="number" min="0" max="255" value="50"></label>
+          <label class="field-inline"><input id="quick-image-trim" type="checkbox" checked> 裁白边</label>
+          <label class="field-inline">留白 <input id="quick-image-padding" type="number" min="0" max="80" value="0"></label>
+          <label class="field-inline">宽度 <select id="quick-image-width-mode"><option value="auto">自动 120DPI</option><option value="cm">指定 cm</option></select></label>
+          <label class="field-inline"><input id="quick-image-width" type="number" min="0.5" max="40" step="0.1" value="8"> cm</label>
+          <label class="field-inline">对齐 <select id="quick-image-align"><option value="center">居中</option><option value="right">右对齐</option><option value="none">纯命令</option></select></label>
+          <button class="btn btn--primary btn--sm" id="quick-image-run" type="button" disabled>开始处理</button>
+        </div>
+        <figure class="quick-tool-gallery" id="quick-image-gallery"></figure>
+        <div class="quick-tool-hint" id="quick-image-job"></div>
+      </section>
+      <section class="quick-tool-section" data-quick-section="format" hidden>
+        <div class="tool-split">
+          <div class="tool-col">
+            <label class="field-inline">输入文本</label>
+            <textarea class="ocr-text" id="quick-format-input" rows="14" placeholder="粘贴需要整理单位的文本"></textarea>
+            <div class="word-import-actions"><button class="btn btn--primary btn--sm" id="quick-format-run" type="button">整理单位</button><span id="quick-format-state">等待文本</span></div>
+          </div>
+          <div class="tool-col">
+            <label class="field-inline">整理结果</label>
+            <textarea class="ocr-text" id="quick-format-output" rows="14"></textarea>
+            <div class="format-problems" id="quick-format-problems"></div>
+            <div class="word-import-actions"><button class="btn btn--ghost btn--sm" id="quick-format-copy" type="button">复制结果</button><button class="btn btn--ghost btn--sm" id="quick-format-replace" type="button">替换输入</button></div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <footer class="meta-modal-foot"><span>所有工具均在本机运行；生成物写入任务目录，不写入题库。</span><div><button class="btn btn--ghost btn--sm" type="button" data-quick-tool-close>关闭</button></div></footer>
+  </div>
+</dialog>
+
+<dialog class="meta-modal-mask" id="jobs-modal" hidden>
+  <div class="meta-modal jobs-modal" role="dialog" aria-modal="true" aria-label="工具箱任务">
+    <header class="meta-modal-head"><div><strong>工具箱任务</strong><p>任务记录与产物保存在题库任务目录</p></div><button class="icon-btn" type="button" data-jobs-close aria-label="关闭"><svg class="icon"><use href="#i-x"></use></svg></button></header>
+    <div class="meta-modal-body">
+      <div class="jobs-filterbar">
+      <div class="jobs-toolbar">
+        <input id="jobs-search" type="search" placeholder="搜索任务名称或 ID">
+        <select id="jobs-tool-filter" aria-label="按工具筛选"><option value="all">全部工具</option><option value="docx-images">docx 提图</option><option value="ocr">截图 OCR</option><option value="image-analyze">图片分析</option><option value="image-prep">图片预处理</option><option value="format">格式清洗</option><option value="pdf-to-image">PDF → 高清图</option><option value="solve">题目精修</option><option value="judge">判卷任务</option><option value="cards">答题卡生成</option><option value="scans">答题卡扫描</option><option value="judge-keys">整卷解析</option><option value="intake">统一识别</option><option value="solve-draft">快速求解</option></select>
+      </div>
+      <div class="jobs-filters" role="group" aria-label="任务状态">
+        <button class="jobs-filter is-active" type="button" data-job-filter="all">全部</button>
+        <button class="jobs-filter" type="button" data-job-filter="active">进行中</button>
+        <button class="jobs-filter" type="button" data-job-filter="done">已完成</button>
+        <button class="jobs-filter" type="button" data-job-filter="failed">失败</button>
+        <button class="jobs-filter" type="button" data-job-filter="cancelled">已取消</button>
+      </div>
+      </div>
+      <p class="fineprint" id="jobs-status" hidden></p>
+      <div class="jobs-list" id="jobs-list"></div>
+      <div class="jobs-pagination" id="jobs-pagination"></div>
+    </div>
+    <footer class="meta-modal-foot"><span>运行中任务自动刷新；失败任务可重试。</span><div><button class="btn btn--ghost btn--sm" type="button" id="jobs-refresh">刷新</button><button class="btn btn--ghost btn--sm" type="button" data-jobs-close>关闭</button></div></footer>
+  </div>
+</dialog>
+
+<dialog class="meta-modal-mask" id="storage-modal" hidden>
+  <div class="meta-modal storage-modal" role="dialog" aria-modal="true" aria-label="存储管理">
+    <header class="meta-modal-head"><div><strong>存储管理</strong><p>题库数据、任务、缓存与快照</p></div><button class="icon-btn" type="button" data-storage-close aria-label="关闭"><svg class="icon"><use href="#i-x"></use></svg></button></header>
+    <div class="meta-modal-body">
+      <div class="storage-tabs" role="tablist" aria-label="存储分类">
+        <button class="storage-tab is-active" type="button" data-storage-tab="overview">概览</button>
+        <button class="storage-tab" type="button" data-storage-tab="bank">题库</button>
+        <button class="storage-tab" type="button" data-storage-tab="files">文件</button>
+        <button class="storage-tab" type="button" data-storage-tab="tasks">任务与缓存</button>
+        <button class="storage-tab" type="button" data-storage-tab="snapshots">快照</button>
+        <button class="storage-tab" type="button" data-storage-tab="rules">规则</button>
+      </div>
+      <section data-storage-panel="overview">
+        <div class="storage-summary"><strong id="storage-total-label">—</strong><span id="storage-free-label"></span><div class="storage-bar"><i id="storage-bar-fill"></i></div></div>
+        <div class="storage-grid" id="storage-categories"></div>
+        <div class="storage-actions">
+          <button class="btn btn--ghost btn--sm" type="button" id="storage-cleanup-preview">清理预览</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="storage-cleanup">执行清理</button>
+        </div>
+      </section>
+      <section data-storage-panel="bank" hidden>
+        <div class="storage-grid" id="storage-bank-categories"></div>
+        <p class="fineprint">题库正式数据不会自动删除；临时草稿、预览缓存和导出工程只提供手动清理。</p>
+        <div class="storage-zone">
+          <div class="storage-section-head"><strong>清理操作</strong></div>
+          <div class="storage-actions storage-clean-actions">
+            <button class="btn btn--ghost btn--sm" type="button" id="storage-clean-drafts">清理草稿箱</button>
+            <button class="btn btn--ghost btn--sm" type="button" id="storage-clean-preview">清理预览</button>
+            <button class="btn btn--ghost btn--sm" type="button" id="storage-clean-build">清理导出</button>
+          </div>
+          <div class="storage-actions"><select id="storage-manual-scope" aria-label="手动清理范围"><option value="build">导出工程</option><option value="cards">答题卡批次</option><option value="drafts">草稿</option><option value="preview">预览缓存</option></select><button class="btn btn--ghost btn--sm" type="button" id="storage-manual-clean">手动清理过期项</button></div>
+        </div>
+      </section>
+      <section data-storage-panel="files" hidden>
+        <div class="storage-files-bar">
+          <div class="storage-files-path" id="storage-files-path">题库 /</div>
+          <div class="storage-files-actions">
+            <button class="btn btn--ghost btn--sm" type="button" id="storage-files-up">上一级</button>
+            <button class="btn btn--ghost btn--sm" type="button" id="storage-files-reveal">在系统中打开</button>
+            <button class="btn btn--ghost btn--sm" type="button" id="storage-files-refresh">刷新</button>
+          </div>
+        </div>
+        <div class="storage-file-pager" id="storage-files-pager-top"></div>
+        <div class="storage-files-table" id="storage-files-table">
+          <div class="storage-file-head" id="storage-files-head"></div>
+          <div class="storage-files-list" id="storage-files-list"></div>
+        </div>
+        <div class="storage-file-pager" id="storage-files-pager-bottom"></div>
+        <div class="storage-section-head"><strong>文件回收站</strong><span id="storage-files-trash-count"></span></div>
+        <div class="storage-files-trash" id="storage-files-trash"></div>
+      </section>
+
+      <section data-storage-panel="tasks" hidden>
+        <div class="storage-actions"><button class="btn btn--ghost btn--sm" type="button" id="storage-cleanup-preview-tasks">清理预览</button><button class="btn btn--ghost btn--sm" type="button" id="storage-cleanup-tasks">执行任务清理</button></div>
+        <div id="storage-jobs-list" class="storage-job-list"></div>
+      </section>
+      <section data-storage-panel="snapshots" hidden>
+        <div class="storage-actions"><button class="btn btn--primary btn--sm" type="button" id="storage-snapshot">立即创建快照</button><span class="fineprint">最多保留 2 份，超出自动删除最旧。</span></div>
+        <div class="storage-snapshots"><div class="storage-section-head"><strong>快照</strong><span id="storage-snapshot-count"></span></div><div id="storage-snapshot-list"></div></div>
+      </section>
+      <section data-storage-panel="rules" hidden>
+        <div class="storage-rules">
+          <div class="storage-rule-card">
+            <div class="storage-section-head"><strong>自动维护</strong></div>
+            <div class="storage-rule-grid storage-rule-grid--checks">
+              <label class="field-inline"><input id="storage-auto-cleanup" type="checkbox"> 自动清理</label>
+              <label class="field-inline"><input id="storage-auto-snapshot" type="checkbox"> 自动快照</label>
+            </div>
+          </div>
+          <div class="storage-rule-card">
+            <div class="storage-section-head"><strong>保留周期</strong><span>单位：天</span></div>
+            <div class="storage-rule-grid">
+              <label class="field-inline">已完成保留 <input id="storage-retention-done" type="number" min="1" max="365"> 天</label>
+              <label class="field-inline">失败保留 <input id="storage-retention-failed" type="number" min="1" max="365"> 天</label>
+              <label class="field-inline">取消保留 <input id="storage-retention-cancelled" type="number" min="1" max="365"> 天</label>
+              <label class="field-inline">回收站 <input id="storage-retention-trash" type="number" min="1" max="365"> 天</label>
+              <label class="field-inline">导出工程保留 <input id="storage-retention-build" type="number" min="1" max="365" title="build/ 一级目录保留天数（到期先移入回收站，再由回收站天数清除）"> 天</label>
+              <label class="field-inline">答题卡保留 <input id="storage-retention-card" type="number" min="1" max="365" title="答题卡批次保留天数（到期先移入回收站，再由回收站天数清除）"> 天</label>
+            </div>
+          </div>
+          <div class="storage-rule-card storage-rule-card--footer">
+            <label class="field-inline">任务配额 <input id="storage-quota-gb" type="number" min="1" max="1000"> GB</label>
+            <button class="btn btn--primary btn--sm" type="button" id="storage-save-rules">保存规则</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <p class="fineprint" id="storage-hint">自动清理每天首次启动后 60 秒执行；快照每天首次打开 App 后台创建，最多保留 2 份。</p>
+    <footer class="meta-modal-foot"><span id="storage-foot">题库正式数据不会被自动删除</span><div><button class="btn btn--ghost btn--sm" type="button" data-storage-close>关闭</button></div></footer>
+  </div>
+</dialog>
+
+<dialog class="meta-modal-mask" id="job-detail-modal" hidden>
+  <div class="meta-modal job-detail-modal" role="dialog" aria-modal="true" aria-label="任务详情">
+    <header class="meta-modal-head"><div><strong>任务详情</strong><p id="job-detail-title"></p></div><button class="icon-btn" type="button" data-job-detail-close aria-label="关闭"><svg class="icon"><use href="#i-x"></use></svg></button></header>
+    <div class="meta-modal-body"><div id="job-detail-body"></div></div>
+    <footer class="meta-modal-foot"><span id="job-detail-foot"></span><div><button class="btn btn--ghost btn--sm" type="button" data-job-detail-close>关闭</button></div></footer>
+  </div>
+</dialog>
+
+<dialog class="meta-modal-mask" id="pdf2img-modal" hidden>
+  <div class="meta-modal pdf2img-modal" role="dialog" aria-modal="true" aria-label="PDF 转图片">
+    <header class="meta-modal-head"><div><strong>PDF → 高清图</strong><p>全页预览、任意选页、逐页 / 长图 / 纸张拼接</p></div><div class="pdf2img-head-actions"><span class="status-chip" id="pdf2img-task-state">就绪</span><button class="icon-btn" type="button" data-pdf2img-close aria-label="关闭"><svg class="icon"><use href="#i-x"></use></svg></button></div></header>
+    <div class="pdf2img-body"><iframe id="pdf2img-frame" class="pdf2img-frame" title="PDF 转图片工作台" allow="clipboard-read; clipboard-write"></iframe></div>
+  </div>
+</dialog>
+
+
+<dialog class="meta-modal-mask" id="catalog-editor-modal" hidden>
+  <div class="meta-modal catalog-editor-modal" role="dialog" aria-modal="true" aria-label="目录树编辑">
+    <header class="meta-modal-head">
+      <div><strong>目录树编辑</strong><p>知识点树与高考章节目录</p></div>
+      <button class="icon-btn" type="button" id="catalog-editor-close" aria-label="关闭"><svg class="icon"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="meta-modal-body catalog-editor-body">
+      <div class="segmented" id="catalog-editor-tabs">
+        <button class="is-active" type="button" data-catalog-editor-tab="knowledge">知识点树</button>
+        <button type="button" data-catalog-editor-tab="catalog">章节目录</button>
+      </div>
+      <div class="catalog-editor-toolbar">
+        <button class="btn btn--ghost btn--sm" type="button" id="catalog-editor-add">＋ 新增</button>
+        <span id="catalog-editor-state">读取中…</span>
+      </div>
+      <div class="catalog-editor-tree" id="catalog-editor-tree"></div>
+    </div>
+    <footer class="meta-modal-foot"><span>保存前会自动备份原文件。</span><div><button class="btn btn--ghost btn--sm" type="button" id="catalog-editor-cancel">取消</button><button class="btn btn--primary btn--sm" type="button" id="catalog-editor-save">保存</button></div></footer>
+  </div>
+</dialog>
+
+<dialog class="meta-modal-mask" id="meta-sheet-modal" hidden>
+  <div class="meta-modal meta-sheet-modal" role="dialog" aria-modal="true" aria-label="元数据表格">
+    <header class="meta-modal-head"><div><strong>元数据表格</strong><p>导出 Excel 批量改知识点 / 来源等；导入后先看差异，再应用。只改 meta.yml。</p></div><button class="icon-btn" type="button" id="meta-sheet-close" aria-label="关闭"><svg class="icon"><use href="#i-x"></use></svg></button></header>
+    <div class="meta-modal-body">
+      <div class="meta-sheet-actions">
+        <button class="btn btn--ghost btn--sm" type="button" id="meta-sheet-export-all">导出全部</button>
+        <button class="btn btn--ghost btn--sm" type="button" id="meta-sheet-export-filtered">导出当前筛选</button>
+        <button class="btn btn--ghost btn--sm" type="button" id="meta-sheet-export-selected" disabled>导出已选</button>
+        <button class="btn btn--primary btn--sm" type="button" id="meta-sheet-import">导入 Excel</button>
+        <input id="meta-sheet-file" type="file" accept=".xlsx" hidden>
+      </div>
+      <div class="meta-sheet-status" id="meta-sheet-status">导出 → 在 Excel 里改 → 导入。留空表示不修改，填 <code>-</code> 表示清空。</div>
+      <div class="meta-sheet-preview" id="meta-sheet-preview"></div>
+    </div>
+    <footer class="meta-modal-foot"><span>多值：标签用「、」；知识点用「；」；章节写完整路径</span><div><button class="btn btn--ghost btn--sm" type="button" id="meta-sheet-cancel">关闭</button><button class="btn btn--primary btn--sm" type="button" id="meta-sheet-apply" disabled>应用更改</button></div></footer>
+  </div>
+</dialog>
+
+<dialog class="meta-modal-mask" id="meta-batch-modal" hidden>
+  <div class="meta-modal meta-batch-modal" role="dialog" aria-modal="true" aria-label="批量编辑元数据">
+    <header class="meta-modal-head">
+      <div><strong>批量编辑元数据</strong><p id="meta-batch-summary">只写 meta.yml：题目片段与配图不会改动。</p></div>
+      <button class="icon-btn" type="button" id="meta-batch-close" aria-label="关闭"><svg class="icon"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="meta-modal-body">
+      <div class="meta-batch-note">未选择“不修改”的字段才会写入；空值会显式清空该字段。</div>
+      <div class="meta-form-grid">
+        <label class="field"><span>轨道 track</span><select id="meta-batch-track"></select></label>
+        <label class="field"><span>阶段 stage</span><select id="meta-batch-stage"></select></label>
+        <label class="field"><span>种类 kind</span><select id="meta-batch-kind"></select></label>
+        <label class="field"><span>复核 review</span><select id="meta-batch-review"></select></label>
+        <label class="field"><span>题型 type</span><select id="meta-batch-type"></select></label>
+        <label class="field"><span>难度 difficulty</span><select id="meta-batch-difficulty"></select></label>
+        <label class="field"><span>答案来源 answerSource</span><select id="meta-batch-answer-source"></select></label>
+        <label class="field"><span>来源 source</span><input id="meta-batch-source" type="text" placeholder="留空不修改"></label>
+        <label class="field"><span>复核备注</span><input id="meta-batch-review-note" type="text" placeholder="留空不修改"></label>
+        <label class="field field--wide"><span>标签 tags（替换，留空不修改）</span><input id="meta-batch-tags" type="text" placeholder="用逗号分隔"></label>
+        <div class="field field--wide catalog-field"><span>章节目录（替换）</span><input id="meta-batch-catalog-input" type="search" placeholder="搜索章节…" autocomplete="off"><div class="kp-chips" id="meta-batch-catalog-chips"></div><div class="kp-list" id="meta-batch-catalog-list" hidden></div></div>
+      </div>
+      <div class="meta-batch-preview" id="meta-batch-preview">未选择任何字段</div>
+      <div class="meta-modal-message" id="meta-batch-message"></div>
+    </div>
+    <footer class="meta-modal-foot">
+      <span>只修改元数据，不动 q.tex 与题图。</span>
+      <div>
+        <button class="btn btn--ghost btn--sm" type="button" id="meta-batch-cancel">取消</button>
+        <button class="btn btn--primary btn--sm" type="button" id="meta-batch-apply" disabled>应用到已选题目</button>
+      </div>
+    </footer>
+  </div>
+</dialog>
+
+<div class="workbench-solve-preview" id="workbench-solve-preview" hidden></div>
+
+<div class="meta-modal-mask" id="meta-modal" hidden></div>
+
+<button class="cart-launcher" id="cart-launcher" type="button" aria-label="打开试题栏">
+  <svg class="icon"><use href="#i-layers"></use></svg><span>试题栏</span><b id="cart-launcher-count">0</b>
+</button>
+
+<!-- 命令面板 -->
+<div class="palette-scrim" id="palette-scrim" hidden>
+  <div class="palette" role="dialog" aria-modal="true" aria-label="搜索与快捷操作">
+    <div class="palette-input">
+      <svg class="icon"><use href="#i-search"></use></svg>
+      <input id="palette-search" type="text" placeholder="搜索功能、任务、题目…" autocomplete="off">
+      <kbd>ESC</kbd>
+    </div>
+    <div class="palette-list" id="palette-list">
+      <p class="palette-group">前往</p>
+      <button class="palette-item" type="button" data-command="home"><svg class="icon"><use href="#i-home"></use></svg><span><strong>首页</strong><small>问候、时钟与仪表盘</small></span></button>
+      <button class="palette-item" type="button" data-command="bank"><svg class="icon"><use href="#i-library"></use></svg><span><strong>题库</strong><small>筛选、选题与导出</small></span></button>
+      <button class="palette-item" type="button" data-command="smart"><svg class="icon"><use href="#i-spark"></use></svg><span><strong>智能入库</strong><small>整页框选 / 一键入库 / TeX 导入</small></span></button>
+      <button class="palette-item" type="button" data-command="edit"><svg class="icon"><use href="#i-pen"></use></svg><span><strong>编辑题目</strong><small>已入库题的元数据与源码</small></span></button>
+      <button class="palette-item" type="button" data-command="settings"><svg class="icon"><use href="#i-settings"></use></svg><span><strong>设置</strong><small>Ollama、主题与路径</small></span></button>
+      <p class="palette-group">动作</p>
+      <button class="palette-item" type="button" data-command="new-smart"><svg class="icon"><use href="#i-image"></use></svg><span><strong>整页框选入库</strong><small>智能入库 · 导入图片或 PDF</small></span></button>
+      <button class="palette-item" type="button" data-command="new-tex"><svg class="icon"><use href="#i-tex"></use></svg><span><strong>导入 TeX</strong><small>智能入库 · TeX 导入</small></span></button>
+      <button class="palette-item" type="button" data-command="export"><svg class="icon"><use href="#i-export"></use></svg><span><strong>导出试卷</strong><small>打开试题栏的导出面板</small></span></button>
+      <p class="palette-group">工具</p>
+      <button class="palette-item" type="button" data-command="tool-docx"><svg class="icon"><use href="#i-doc"></use></svg><span><strong>docx 提图</strong><small>提取 Word 正文图片</small></span></button>
+      <button class="palette-item" type="button" data-command="tool-columns"><svg class="icon"><use href="#i-grid"></use></svg><span><strong>LaTeX 分栏</strong><small>minipage 左右分栏</small></span></button>
+      <button class="palette-item" type="button" data-command="tool-format"><svg class="icon"><use href="#i-wand"></use></svg><span><strong>格式清洗</strong><small>物理量、单位与公式整理</small></span></button>
+      <button class="palette-item" type="button" data-command="tool-pdf"><svg class="icon"><use href="#i-image"></use></svg><span><strong>PDF → 高清图</strong><small>预览、选页与导出</small></span></button>
+      <button class="palette-item" type="button" data-command="tool-ocr"><svg class="icon"><use href="#i-search"></use></svg><span><strong>截图 OCR</strong><small>识别文字与公式</small></span></button>
+      <button class="palette-item" type="button" data-command="tool-image"><svg class="icon"><use href="#i-image"></use></svg><span><strong>图片预处理</strong><small>分析版面、裁图与去背景</small></span></button>
+      <button class="palette-item" type="button" data-command="tool-jobs"><svg class="icon"><use href="#i-tasks"></use></svg><span><strong>工具任务</strong><small>进度、产物、重试与清理</small></span></button>
+      <button class="palette-item" type="button" data-command="tool-storage"><svg class="icon"><use href="#i-toolbox"></use></svg><span><strong>存储管理</strong><small>题库、缓存与快照</small></span></button>
+      <p class="palette-group" id="palette-dynamic-head" hidden>搜索</p>
+      <div id="palette-results"></div>
+    </div>
+    <div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>↵</kbd> 打开</span><span><kbd>esc</kbd> 关闭</span></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-icon"><svg class="icon"><use href="#i-check"></use></svg></span><span id="toast-text">已完成</span></div>
+
+
+<!-- 全屏时钟 -->
+<div class="clock-overlay" id="clock-overlay" hidden>
+  <div class="clock-overlay-inner">
+    <button class="clock-close" type="button" id="clock-close" aria-label="关闭全屏时钟">×</button>
+    <div class="clock-stage">
+      <p class="clock-eyebrow">PHYSICS / BANK · TIME</p>
+      <div class="big-clock" aria-label="当前时间">
+        <div class="big-digit" id="fh1">0</div>
+        <div class="big-digit" id="fh2">0</div>
+        <span class="big-colon">:</span>
+        <div class="big-digit" id="fm1">0</div>
+        <div class="big-digit" id="fm2">0</div>
+      </div>
+      <div class="clock-date" id="clock-date"></div>
+
+      <div class="clock-countdown" id="clock-countdown">
+        <span id="clock-countdown-label">倒计时</span>
+        <strong id="clock-countdown-value">未设置</strong>
+      </div>
+      <div class="clock-progress-wrap" id="clock-progress-wrap" hidden>
+        <div class="clock-progress-track" id="clock-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <i id="clock-progress-fill"></i>
+        </div>
+        <div class="clock-progress-meta"><span>已过去</span><b id="clock-progress-value">0%</b><span id="clock-total-hint"></span></div>
+      </div>
+
+      <div class="clock-calm">
+        <div class="clock-calm-title" id="clock-calm-title">定风波 · 莫听穿林打叶声</div>
+        <p id="clock-calm-line-1">莫听穿林打叶声，何妨吟啸且徐行。</p>
+        <p id="clock-calm-line-2">竹杖芒鞋轻胜马，谁怕？一蓑烟雨任平生。</p>
+      </div>
+
+      <p class="clock-quote" id="clock-quote">大瓜告诉你：慢一点，也是在向前。</p>
+
+      <div class="clock-actions">
+        <button class="btn btn--ghost btn--sm" type="button" id="clock-config-toggle">倒计时设置</button>
+        <span>按 ESC 或右上角关闭</span>
+      </div>
+
+      <div class="clock-config" id="clock-config" hidden>
+        <div class="clock-config-head"><strong>倒计时设置</strong><button class="icon-btn" type="button" id="clock-config-close" aria-label="关闭设置"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+        <label class="field"><span>事件名称</span><input id="clock-config-label" type="text" maxlength="40" placeholder="例如：决赛"></label>
+        <label class="field"><span>目标时间</span><input id="clock-config-target" type="datetime-local" step="1"></label>
+        <label class="field clock-config-template"><span>自定义语句（可选）</span><input id="clock-config-template" type="text" maxlength="160" placeholder="距离{label}结束还有{days}天{hours}小时{minutes}分{seconds}秒"></label>
+        <div class="clock-preset-block">
+          <span class="clock-preset-label">快速选择时长</span>
+          <div class="clock-presets">
+            <button type="button" data-clock-preset="5">5 分钟</button>
+            <button type="button" data-clock-preset="10">10 分钟</button>
+            <button type="button" data-clock-preset="15">15 分钟</button>
+            <button type="button" data-clock-preset="30">30 分钟</button>
+            <button type="button" data-clock-preset="60">1 小时</button>
+            <button type="button" data-clock-preset="120">2 小时</button>
+            <button type="button" data-clock-preset="1440">1 天</button>
+            <button type="button" data-clock-preset="10080">7 天</button>
+          </div>
+          <div class="clock-custom-row"><input id="clock-custom-minutes" type="number" min="1" max="525600" placeholder="自定义分钟"><button class="btn btn--ghost btn--sm" type="button" id="clock-custom-apply">应用</button></div>
+        </div>
+        <div class="clock-config-actions">
+          <button class="btn btn--primary btn--sm" type="button" id="clock-config-save">设定</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="clock-config-clear">重置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- 首次启动强制向导：不设置题库根目录就不能进主界面 -->
+<section class="setup-gate" id="setup-gate" hidden aria-modal="true" role="dialog">
+  <div class="setup-card">
+    <div class="setup-mark">物</div>
+    <h2>先设置题库根目录</h2>
+    <p class="setup-lead">第一次使用（或刚换电脑），请指定题库放在哪里。目录里要有 <code>bank/</code> 子目录和题目，设置好后才能进入题库。</p>
+    <label class="setup-label" for="setup-root-input">题库根目录</label>
+    <div class="setup-row">
+      <input id="setup-root-input" type="text" spellcheck="false" autocomplete="off" placeholder="/Users/你的名字/Documents/物理题库/physics-bank">
+      <button class="btn btn--ghost" type="button" id="setup-browse">浏览…</button>
+    </div>
+    <p class="setup-msg" id="setup-msg" hidden></p>
+    <div class="setup-actions">
+      <button class="btn btn--primary" type="button" id="setup-save">校验并进入</button>
+    </div>
+    <p class="setup-foot">配置保存在用户目录 <code>~/.physics-bank-v3/settings.json</code>，以后可在「设置 → 题库位置」修改。</p>
+  </div>
+</section>
+<div class="pg-pick-sheet" id="pg-pick-sheet" hidden aria-hidden="true" aria-label="从题库选题加入试卷">
+  <header class="pg-pick-head">
+    <div class="pg-pick-head-text">
+      <strong>从题库选题加入试卷</strong>
+      <span class="pg-pick-sub" id="pg-pick-sub"></span>
+    </div>
+    <button class="icon-btn" type="button" data-pick-close aria-label="关闭选题面板">×</button>
+  </header>
+  <div class="pg-pick-bar">
+    <input id="pg-pick-search" type="search" placeholder="搜索题干、编号或来源…" autocomplete="off" aria-label="搜索题目">
+    <select id="pg-pick-type" aria-label="题型筛选">
+      <option value="all">全部题型</option>
+      <option value="选择题">选择题</option>
+      <option value="计算题">计算题</option>
+      <option value="实验题">实验题</option>
+    </select>
+  </div>
+  <div class="pg-pick-status">
+    <span id="pg-pick-info">共 — 题</span>
+    <span class="pg-pick-hint">点「加入试卷」追加到卷尾</span>
+  </div>
+  <div class="pg-pick-list" id="pg-pick-list"></div>
+  <footer class="pg-pick-foot">
+    <div class="pg-pick-pager" id="pg-pick-pager">
+      <button type="button" data-pick-page="first" title="首页" aria-label="首页">首页</button>
+      <button type="button" data-pick-page="prev" title="上一页" aria-label="上一页">上一页</button>
+      <span class="pg-pick-pagenums" id="pg-pick-pagenums"></span>
+      <button type="button" data-pick-page="next" title="下一页" aria-label="下一页">下一页</button>
+      <button type="button" data-pick-page="last" title="末页" aria-label="末页">末页</button>
+    </div>
+    <div class="pg-pick-footrow">
+      <span class="pg-pick-pageinfo" id="pg-pick-pageinfo">共 0 题 · 共 1 页 · 第 1 页</span>
+      <span class="pg-pick-jump">
+        <label for="pg-pick-jump">跳至</label>
+        <input id="pg-pick-jump" type="text" inputmode="numeric" autocomplete="off" placeholder="页码" aria-label="跳转页码">
+        <span>页</span>
+        <button type="button" class="pg-pick-jump-btn" data-pick-jump>跳转</button>
+      </span>
+      <button class="btn btn--primary btn--sm pg-pick-done" type="button" data-pick-close>完成</button>
+    </div>
+    <div class="pg-pick-jump-err" id="pg-pick-jump-err" role="alert" hidden></div>
+  </footer>
+</div>
+
+<noscript><p style="position:fixed;inset:auto 24px 24px 24px;padding:14px 18px;border-radius:14px;background:#101b27;color:#e9eff5;z-index:999">物理题库 v3 需要启用 JavaScript 才能使用。</p></noscript>
+<script src="./vendor/katex/katex.min.js"></script>
+<script src="./assets/gua-markdown.js"></script>
+<script src="./assets/tikz-figure.js"></script>
+<script src="./assets/figures.js"></script>
+<script src="./assets/crop.js"></script>
+<script src="./assets/split.js"></script>
+<script src="./assets/toolbox.js"></script>
+<script src="./vendor/knowledge-suggest.js"></script>
+<script src="./assets/tool-ui.js"></script>
+<script src="./assets/app.js"></script>
+<script src="./assets/review-card.js"></script>
+<script src="./assets/dagua-skin.js"></script>
+<script type="module" src="./assets/exam.js"></script>
+</body>
+</html>

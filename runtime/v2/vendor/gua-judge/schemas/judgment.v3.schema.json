@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://keyanke.local/schemas/judgment.v3.schema.json",
+  "title": "KC Judgment v3 —— 一题一人（v2 判定字段 + meta 审计字段）",
+  "description": "v3 只在外层增加 meta（学生、模型、用量、耗时、基准版本）；verdict / matched_refs / break_at / error_tag 等判分字段与 v2 完全一致。",
+  "type": "object",
+  "required": [
+    "schema",
+    "bank_id",
+    "no",
+    "attempt",
+    "legibility",
+    "confidence",
+    "needs_human",
+    "subs"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "kc.judgment/3"
+    },
+    "bank_id": {
+      "type": "string",
+      "minLength": 3
+    },
+    "no": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "attempt": {
+      "enum": [
+        "none",
+        "transcribe",
+        "partial",
+        "full"
+      ],
+      "description": "整题作答程度：none=全空；transcribe=只抄题干/结论名；partial=有推导但残缺；full=完整"
+    },
+    "legibility": {
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "needs_human": {
+      "type": "boolean",
+      "description": "confidence<0.7、字迹难辨、公式读不全 → true。宁可交人，不要猜"
+    },
+    "flags": {
+      "type": "array",
+      "description": "题级标记。E.carry_wrong 这类「写对了但值是前问错的」不进 error_tag，记在这里",
+      "items": {
+        "enum": [
+          "carry_forward",
+          "out_of_area",
+          "extra_solution",
+          "answer_key_suspect"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "subs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "sub",
+          "verdict",
+          "student_answer",
+          "matched_refs",
+          "break_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sub": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "verdict": {
+            "enum": [
+              "correct",
+              "wrong",
+              "blank"
+            ],
+            "description": "三级判定。没有 partial：中间态用 matched_refs + break_at 表达"
+          },
+          "student_answer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "必填字段。从图上实际读到的该问最终结果（含单位）。没写最终结果 / 该问空白 / 字迹读不出 → null，其中只有第三种要置 needs_human=true"
+          },
+          "matched_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "description": "命中的白名单 ref（字符串，与 answer_key 一致）。correct 与 blank 时必须为 []"
+          },
+          "break_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "断在哪一步（ref 字符串）。仅当 matched_refs 非空且确有缺失式时给；不得出现在 matched_refs 里"
+          },
+          "error_tag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "仅当 matched_refs 为空时非空，取值必须来自 schemas/error_tags.json"
+          },
+          "error_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "equiv_guess": {
+            "type": "boolean",
+            "description": "判 correct 但结果与标准答案并非字面一致（等价换算/等价解法）"
+          }
+        }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "group_id",
+        "student",
+        "student_raw",
+        "model",
+        "prompt_version",
+        "usage",
+        "elapsed_ms",
+        "created_at",
+        "answer_key_version",
+        "answer_key_sha256",
+        "judge_version"
+      ],
+      "properties": {
+        "group_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "student": {
+          "type": "string",
+          "minLength": 1
+        },
+        "student_raw": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "脱敏后的学号；只保留首尾少量字符，不允许原始学号"
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "prompt_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "usage": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "elapsed_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "created_at": {
+          "type": "string",
+          "minLength": 10
+        },
+        "answer_key_version": {
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ]
+        },
+        "answer_key_sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "judge_version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

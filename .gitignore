@@ -1,0 +1,30 @@
+node_modules/
+deps/python/site-packages/
+deps/python/bin/
+standalone/release/
+*.log
+.DS_Store
+原始文件备份/
+
+# ===== 开源边界（2026-12-29）=====
+# 本机私有配置（含管理员密码 / 默认密钥，禁止入库）
+solver-web/config.local.js
+
+# 真实题目答案、判卷回归数据（含学生学号与本机路径）
+runtime/v2/vendor/gua-judge/data/
+
+# 个人工作区资料：研究文档、备份、日志、海报、临时文件
+docs/
+poster/
+.workbuddy/
+*.miora
+undefined
+undefined.tmp-*
+
+# 测试脚本（含本机环境路径，与发布包边界一致，暂不随开源发布）
+runtime/test/
+runtime/host.test.mjs
+
+# Python 缓存
+__pycache__/
+*.pyc

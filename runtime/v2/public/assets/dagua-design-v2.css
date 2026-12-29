@@ -1,0 +1,4311 @@
+/* ============================================================================
+   DaGua 物理题库 v3 · 设计规范 v2.0 视觉裁决层
+   ----------------------------------------------------------------------------
+   依据 docs/design/dagua-design-system.html（2026-12-09 定稿）
+
+   定位：本文件在 dagua-skin.css 之后加载，是"最终视觉层"。
+   作用域 html[data-skin="dagua"]，只做视觉，不碰 DOM / 事件 / 路由 / 数据。
+
+   策略：
+   1) 重定义令牌 → 让皮肤层 19 轮累积的几百条规则自动继承规范视觉
+      （圆角、阴影、字体、分隔线、强调色一次到位，无需逐条改旧规则）
+   2) 精准覆盖顶栏 / 字体角色 / 控件 / 卡片 / Tab / 交互反馈等规范要点
+   3) 保留 dagua-skin.css 中全部功能性布局规则（三栏、满高、滚动、各页面板）
+
+   回退：删除 index.html 中本文件的一行 <link> 即可完全恢复旧皮肤。
+
+   三校色语义不变：清华紫=结构 / 二中蓝=内容 / 北大红=答案。
+   ============================================================================ */
+
+html[data-skin="dagua"] {
+
+  /* ---------- 1. 三校色（VI 原值，语义骨架不动） ---------- */
+  --thu:#660874; --thu-l:#7A1B87; --thu-d:#4A0556; --thu-wash:#F7F0F9;
+  --pku:#8B0012; --pku-l:#A30018;       --pku-wash:#FCF0F2;
+  --sjz:#1D50A2; --sjz-l:#3A68B8;       --sjz-wash:#EFF4FC;
+  --gold:#C9A961; --gold-t:#87601A;
+
+  /* ---------- 2. 苹果式中性分层（表达语言） ---------- */
+  --ink:#1D1D1F; --ink-2:#6E6E73; --ink-3:#A1A1A6;
+  --sep:rgba(60,60,67,.12); --sep-strong:rgba(60,60,67,.2);
+
+  /* ---------- 3. 圆角层级 6 / 10 / 14 / 18 / 24 / 胶囊 ---------- */
+  --r-xs:6px; --r-sm:10px; --r:14px; --r-lg:18px; --r-xl:24px; --r-pill:999px;
+  --radius:14px;        /* 皮肤层卡片令牌 → 规范卡片 14px */
+  --radius-sm:10px;     /* 皮肤层控件令牌 → 规范控件 10px */
+  --unit:8px;
+
+  /* ---------- 4. 字体三角色：系统字管操作，宋体管题目，楷体管人 ---------- */
+  --f-ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --f-text:"Songti SC","Source Han Serif SC","思源宋体","STSong",serif;
+  --f-hand:"LXGW WenKai","霞鹜文楷","Kaiti SC","STKaiti",serif;
+  --f-mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+  --mono:var(--f-mono);
+  --font:var(--f-ui);
+  --serif:var(--f-text);
+
+  /* ---------- 5. 统一缓动：弹簧用于状态切换，柔和退出用于消失 ---------- */
+  --ease-spring:cubic-bezier(.32,.72,0,1);
+  --ease-out:cubic-bezier(.22,.61,.36,1);
+  --ease:var(--ease-out);
+}
+
+/* 亮色：系统灰底 + 白表面 + 柔和分层阴影 */
+html[data-skin="dagua"][data-tone="light"] {
+  --bg:#F5F5F7; --bg-2:#EBEBEF;
+  --paper:#F5F5F7; --paper-2:#EBEBEF; --grid:transparent;
+  --surface:#FFFFFF; --surface-2:#FAFAFC;
+  --glass:rgba(255,255,255,.72); --glass-strong:rgba(255,255,255,.9);
+  --glass-soft:rgba(255,255,255,.52); --glass-tint:rgba(255,255,255,.42);
+  --text:var(--ink); --text-2:var(--ink-2); --text-3:var(--ink-3);
+  --stroke:var(--sep); --stroke-strong:var(--sep-strong); --hairline:var(--sep);
+  --line:var(--sep);
+  --shadow:0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.05);
+  --shadow-soft:0 1px 2px rgba(0,0,0,.04), 0 1px 3px rgba(0,0,0,.03);
+  --sh-1:0 1px 2px rgba(0,0,0,.04), 0 1px 3px rgba(0,0,0,.03);
+  --sh-2:0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.05);
+  --sh-3:0 2px 6px rgba(0,0,0,.05), 0 12px 32px rgba(0,0,0,.08);
+  --sh-pop:0 8px 24px rgba(0,0,0,.12), 0 24px 64px rgba(0,0,0,.14);
+  --scrim:rgba(0,0,0,.28);
+}
+
+/* 暗色：纯黑底 + 分层碳灰表面 */
+html[data-skin="dagua"][data-tone="dark"] {
+  --bg:#000000; --bg-2:#1C1C1E;
+  --paper:#000000; --paper-2:#1C1C1E; --grid:transparent;
+  --surface:#1C1C1E; --surface-2:#2C2C2E;
+  --glass:rgba(28,28,30,.72); --glass-strong:rgba(28,28,30,.92);
+  --glass-soft:rgba(44,44,46,.62); --glass-tint:rgba(44,44,46,.45);
+  --text:#F5F5F7; --text-2:#A1A1A6; --text-3:#6E6E73;
+  --stroke:rgba(84,84,88,.55); --stroke-strong:rgba(84,84,88,.8); --hairline:rgba(84,84,88,.55);
+  --line:var(--stroke);
+  --shadow:0 2px 8px rgba(0,0,0,.45), 0 12px 32px rgba(0,0,0,.6);
+  --shadow-soft:0 1px 2px rgba(0,0,0,.5);
+  --sh-1:0 1px 2px rgba(0,0,0,.5);
+  --sh-2:0 2px 8px rgba(0,0,0,.45);
+  --sh-3:0 8px 32px rgba(0,0,0,.6);
+  --sh-pop:0 12px 48px rgba(0,0,0,.75);
+  --thu-wash:#2A1530; --pku-wash:#2C1116; --sjz-wash:#152238;
+}
+
+/* ============================================================================
+   6. 背景：干净柔光层，取代试卷方格纸
+   ============================================================================ */
+html[data-skin="dagua"] .scene-layer {
+  background-color:var(--bg) !important;
+  background-image:
+    radial-gradient(1100px 420px at 50% -8%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 70%) !important;
+  background-size:auto !important;
+}
+html[data-skin="dagua"] .viewport { background:transparent; }
+
+/* 主题切换时让表面一起过渡，不闪白 */
+html[data-skin="dagua"] .panel,
+html[data-skin="dagua"] .q-card,
+html[data-skin="dagua"] .quick,
+html[data-skin="dagua"] .stat-card,
+html[data-skin="dagua"] .settings-card,
+html[data-skin="dagua"] .tool-card,
+html[data-skin="dagua"] .topbar,
+html[data-skin="dagua"] .sidebar,
+html[data-skin="dagua"] .modal,
+html[data-skin="dagua"] .meta-modal {
+  transition:background-color .32s ease, color .32s ease, border-color .32s ease, box-shadow .32s ease;
+}
+
+/* ============================================================================
+   7. 字体角色落地：UI 系统字 / 题干宋体 / 答案楷体 / 元数据等宽
+   ============================================================================ */
+html[data-skin="dagua"] body,
+html[data-skin="dagua"] button,
+html[data-skin="dagua"] input,
+html[data-skin="dagua"] select,
+html[data-skin="dagua"] textarea { font-family:var(--f-ui); }
+
+/* UI 界面标题一律系统字（旧皮肤把 h1~h3 全设成宋体，这里纠正） */
+html[data-skin="dagua"] h1,
+html[data-skin="dagua"] h2,
+html[data-skin="dagua"] h3,
+html[data-skin="dagua"] h4,
+html[data-skin="dagua"] .home-head h1,
+html[data-skin="dagua"] .page-head h1,
+html[data-skin="dagua"] .panel-head h2,
+html[data-skin="dagua"] .pg-detail-head h1 {
+  font-family:var(--f-ui) !important;
+  font-weight:700;
+  letter-spacing:-.025em;
+}
+
+/* 规范"刻意不做全大写 eyebrow / 中点拼接"：隐藏装饰性全大写小标题 */
+html[data-skin="dagua"] .eyebrow { display:none !important; }
+
+/* 题干 / 解析 / 选项：宋体，行高 1.8 */
+html[data-skin="dagua"] .q-card-body,
+html[data-skin="dagua"] .q-card-p,
+html[data-skin="dagua"] .q-card-excerpt,
+html[data-skin="dagua"] .q-card-option,
+html[data-skin="dagua"] .pg-detail-list .q-card-body {
+  font-family:var(--f-text) !important;
+  font-size:16px;
+  line-height:1.8;
+}
+/* 答案 / 解析正文：霞鹜文楷 */
+html[data-skin="dagua"] .answer,
+html[data-skin="dagua"] .judge-answer,
+html[data-skin="dagua"] .solution,
+html[data-skin="dagua"] .analysis { font-family:var(--f-hand) !important; }
+/* 元数据 / 题号 / 数字：等宽 */
+html[data-skin="dagua"] .q-card-id,
+html[data-skin="dagua"] .q-card-li-no,
+html[data-skin="dagua"] .num,
+html[data-skin="dagua"] .table .num,
+html[data-skin="dagua"] .flip-digit,
+html[data-skin="dagua"] .clock-countdown strong {
+  font-family:var(--f-mono) !important;
+  font-variant-numeric:tabular-nums;
+}
+
+/* ============================================================================
+   8. 顶栏：毛玻璃胶囊工具条，解决文字竖排与拥挤
+   ============================================================================ */
+html[data-skin="dagua"] .topbar {
+  background:var(--glass) !important;
+  backdrop-filter:saturate(180%) blur(20px) !important;
+  -webkit-backdrop-filter:saturate(180%) blur(20px) !important;
+  gap:14px;
+  padding:0 18px;
+}
+html[data-skin="dagua"] .crumbs { flex:0 1 auto; }
+html[data-skin="dagua"] .crumb-brand,
+html[data-skin="dagua"] .crumbs strong {
+  white-space:nowrap;
+  flex:0 0 auto;
+  font-family:var(--f-ui);
+  letter-spacing:0;
+}
+html[data-skin="dagua"] .topbar-actions {
+  flex:0 0 auto;
+  gap:8px;
+  white-space:nowrap;
+}
+html[data-skin="dagua"] .topbar-actions > * { flex:0 0 auto; }
+
+/* 快捷工具入口属 v2 遗留且挤压顶栏；命令面板（⌘K）已覆盖其功能 */
+@media (max-width:1560px){ html[data-skin="dagua"] .topbar-favorites { display:none !important; } }
+@media (max-width:1240px){
+  html[data-skin="dagua"] #tex-status-chip { display:none !important; }
+  html[data-skin="dagua"] .model-chip { display:none !important; }
+}
+/* 搜索框在窄屏只留图标与快捷键，避免"搜索"二字竖排 */
+@media (max-width:1080px){
+  html[data-skin="dagua"] .search span { display:none; }
+  html[data-skin="dagua"] .search { padding:0 8px; }
+}
+html[data-skin="dagua"] .search,
+html[data-skin="dagua"] .status-chip,
+html[data-skin="dagua"] .scene-switch,
+html[data-skin="dagua"] .model-chip,
+html[data-skin="dagua"] .dagua-accent-bar {
+  height:32px;
+  border-radius:var(--r-sm);
+  box-shadow:var(--sh-1) !important;
+}
+/* 场景名只保留明暗语义文字 */
+html[data-skin="dagua"] .scene-name { font-family:var(--f-ui); }
+/* 主色条：胶囊分组，与主色圆点同组 */
+html[data-skin="dagua"] .dagua-accent-bar {
+  gap:6px;
+  padding:0 8px;
+  background:var(--glass-soft) !important;
+  border:1px solid var(--stroke) !important;
+}
+html[data-skin="dagua"] .dagua-accent-bar__label { font-size:11px; white-space:nowrap; }
+html[data-skin="dagua"] .dagua-dot {
+  width:16px; height:16px;
+  transition:transform .3s var(--ease-spring), box-shadow .2s;
+}
+html[data-skin="dagua"] .dagua-dot:hover { transform:scale(1.16); }
+html[data-skin="dagua"] .dagua-dot:active { transform:scale(.92); }
+html[data-skin="dagua"] .dagua-dot.is-active {
+  box-shadow:0 0 0 2px var(--surface), 0 0 0 4px var(--accent-t,var(--accent)) !important;
+}
+
+/* ============================================================================
+   9. 侧栏：结构紫语义，选中态浅底 + 字重（不靠彩色竖线）
+   ============================================================================ */
+html[data-skin="dagua"] .sidebar {
+  background:var(--surface-2) !important;
+  border-right:1px solid var(--sep) !important;
+  backdrop-filter:none !important;
+}
+html[data-skin="dagua"] .brand-mark {
+  border-radius:var(--r-sm) !important;
+  box-shadow:var(--sh-1) !important;
+}
+html[data-skin="dagua"] .nav-item {
+  border-radius:var(--r-sm) !important;
+  transition:background-color .2s, color .2s, transform .2s var(--ease-spring);
+}
+html[data-skin="dagua"] .nav-item:hover { transform:translateX(2px); }
+html[data-skin="dagua"] .nav-item:active { transform:scale(.98); }
+html[data-skin="dagua"] .nav-item.is-active {
+  background:var(--accent-soft) !important;
+  color:var(--accent) !important;
+  font-weight:600;
+}
+html[data-skin="dagua"] .nav-divider { background:var(--sep) !important; }
+
+/* ============================================================================
+   10. 按钮：5 变体 3 尺寸，按下缩放 0.96，主色跟随，尺寸统一
+   ============================================================================ */
+html[data-skin="dagua"] .btn {
+  height:40px;
+  padding:0 18px;
+  border-radius:var(--r-sm) !important;
+  font-size:13px;
+  font-weight:500;
+  transition:transform .22s var(--ease-spring), background-color .18s, border-color .18s, color .18s, box-shadow .18s;
+}
+html[data-skin="dagua"] .btn:active:not(:disabled) { transform:scale(.96); }
+html[data-skin="dagua"] .btn--sm { height:32px; padding:0 13px; font-size:12px; }
+html[data-skin="dagua"] .btn--primary {
+  background:var(--accent) !important;
+  color:var(--on-accent) !important;
+  border:1px solid var(--accent) !important;
+  box-shadow:0 1px 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+html[data-skin="dagua"] .btn--primary:hover { background:var(--accent-bright) !important; }
+html[data-skin="dagua"] .btn--secondary {
+  background:var(--surface) !important;
+  border:1px solid var(--stroke) !important;
+  color:var(--text) !important;
+  box-shadow:var(--sh-1) !important;
+}
+html[data-skin="dagua"] .btn--secondary:hover {
+  background:var(--surface-2) !important;
+  border-color:var(--stroke-strong) !important;
+}
+html[data-skin="dagua"] .btn--ghost {
+  background:transparent !important;
+  color:var(--sjz) !important;
+  border:1px solid transparent !important;
+  box-shadow:none !important;
+}
+html[data-skin="dagua"] .btn--ghost:hover { background:var(--sjz-wash) !important; }
+html[data-skin="dagua"][data-tone="dark"] .btn--ghost { color:var(--sjz-l) !important; }
+html[data-skin="dagua"] .btn:disabled,
+html[data-skin="dagua"] .btn[aria-disabled="true"] { opacity:.42; cursor:not-allowed; }
+html[data-skin="dagua"] .text-btn,
+html[data-skin="dagua"] .icon-btn {
+  border-radius:var(--r-xs);
+  transition:background-color .18s, color .18s, transform .2s var(--ease-spring);
+}
+html[data-skin="dagua"] .text-btn:active,
+html[data-skin="dagua"] .icon-btn:active { transform:scale(.94); }
+
+/* ============================================================================
+   11. 表单控件：高 40 / 圆角 10 / 聚焦 4px 主色柔光 / 弹簧反馈
+   ============================================================================ */
+html[data-skin="dagua"] input,
+html[data-skin="dagua"] select,
+html[data-skin="dagua"] textarea {
+  border-radius:var(--r-sm) !important;
+  border:1px solid var(--stroke) !important;
+  background:var(--surface) !important;
+  color:var(--text) !important;
+  transition:border-color .2s, box-shadow .25s var(--ease-out), background-color .32s ease;
+}
+html[data-skin="dagua"] input:focus,
+html[data-skin="dagua"] select:focus,
+html[data-skin="dagua"] textarea:focus {
+  outline:none !important;
+  border-color:var(--accent) !important;
+  box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent) !important;
+}
+html[data-skin="dagua"] input::placeholder,
+html[data-skin="dagua"] textarea::placeholder { color:var(--ink-3); }
+/* 搜索框单层化保持，框体加柔光 */
+html[data-skin="dagua"] label.bank-search,
+html[data-skin="dagua"] .filter-tree-search {
+  border-radius:var(--r-sm) !important;
+  box-shadow:var(--sh-1) !important;
+  transition:border-color .2s, box-shadow .25s var(--ease-out);
+}
+html[data-skin="dagua"] label.bank-search:focus-within,
+html[data-skin="dagua"] .filter-tree-search:focus-within {
+  border-color:var(--accent) !important;
+  box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent) !important;
+}
+
+/* 复选 / 单选：勾选态主色，弹簧回弹 */
+html[data-skin="dagua"] input[type="checkbox"],
+html[data-skin="dagua"] input[type="radio"] {
+  accent-color:var(--accent);
+  transition:transform .2s var(--ease-spring);
+}
+html[data-skin="dagua"] input[type="checkbox"]:active,
+html[data-skin="dagua"] input[type="radio"]:active { transform:scale(.88); }
+
+/* 开关：40×24，弹簧过渡 */
+html[data-skin="dagua"] .switch input:checked + .switch__track,
+html[data-skin="dagua"] .switch.is-on { background:var(--accent) !important; }
+html[data-skin="dagua"] .switch__track { transition:background-color .3s var(--ease-spring); }
+html[data-skin="dagua"] .switch__track::after { transition:transform .34s var(--ease-spring), box-shadow .2s; }
+
+/* 分段控制器：选中态主色柔光 + 字重 */
+html[data-skin="dagua"] .segmented {
+  border-radius:var(--r-sm);
+  background:var(--bg-2);
+  border:1px solid var(--sep);
+}
+html[data-skin="dagua"] .segmented button {
+  border-radius:var(--r-xs);
+  transition:color .2s, background-color .28s var(--ease-spring), transform .2s var(--ease-spring);
+}
+html[data-skin="dagua"] .segmented button:active { transform:scale(.96); }
+html[data-skin="dagua"] .segmented button.is-active,
+html[data-skin="dagua"] .segmented button[aria-selected="true"] {
+  color:var(--accent-t,var(--accent)) !important;
+  background:color-mix(in srgb, var(--accent) 12%, var(--surface)) !important;
+}
+
+/* ============================================================================
+   12. 标签 / Chip：知识点蓝 / 结构紫 / 答案红 / 中性灰 / 品牌金
+   ============================================================================ */
+html[data-skin="dagua"] .kp-chip,
+html[data-skin="dagua"] .tag--type {
+  background:var(--sjz-wash) !important;
+  color:var(--sjz) !important;
+  border:1px solid color-mix(in srgb, var(--sjz) 18%, transparent) !important;
+  border-radius:var(--r-xs) !important;
+}
+html[data-skin="dagua"][data-tone="dark"] .kp-chip,
+html[data-skin="dagua"][data-tone="dark"] .tag--type { color:var(--sjz-l) !important; }
+html[data-skin="dagua"] .tag { border-radius:var(--r-xs) !important; }
+html[data-skin="dagua"] .tag--diff { background:var(--thu-wash); color:var(--thu); border:1px solid color-mix(in srgb,var(--thu) 16%,transparent); }
+html[data-skin="dagua"] .tag--source { background:var(--bg-2); color:var(--ink-2); border:1px solid var(--sep); }
+html[data-skin="dagua"] .tag--soft { background:var(--sjz-wash); color:var(--sjz); }
+html[data-skin="dagua"] .chip {
+  border-radius:var(--r-sm);
+  box-shadow:var(--sh-1);
+  transition:transform .2s var(--ease-spring), border-color .2s, color .2s;
+}
+html[data-skin="dagua"] .chip:active { transform:scale(.96); }
+html[data-skin="dagua"] .chip--on,
+html[data-skin="dagua"] .chip--ok {
+  background:color-mix(in srgb, var(--accent) 12%, var(--surface)) !important;
+  border-color:color-mix(in srgb, var(--accent) 32%, transparent) !important;
+  color:var(--accent-t,var(--accent)) !important;
+}
+
+/* ============================================================================
+   13. 卡片 / 面板：分层表面 + 柔和阴影（不用 1px 硬边线堆叠）
+   ============================================================================ */
+html[data-skin="dagua"] .panel,
+html[data-skin="dagua"] .settings-card,
+html[data-skin="dagua"] .tool-card,
+html[data-skin="dagua"] .quick,
+html[data-skin="dagua"] .stat-card,
+html[data-skin="dagua"] .stat-card--hero,
+html[data-skin="dagua"] .drop-card,
+html[data-skin="dagua"] .compile-preview,
+html[data-skin="dagua"] .pg-card,
+html[data-skin="dagua"] .pg-side,
+html[data-skin="dagua"] .pg-pager {
+  background:var(--surface) !important;
+  border:1px solid var(--sep) !important;
+  border-radius:var(--r) !important;
+  box-shadow:var(--sh-2) !important;
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
+}
+/* 主卡 / 模态用更大圆角与更深阴影 */
+html[data-skin="dagua"] .modal,
+html[data-skin="dagua"] .meta-modal,
+html[data-skin="dagua"] .pg-modal,
+html[data-skin="dagua"] .setup-card { border-radius:var(--r-xl) !important; box-shadow:var(--sh-pop) !important; }
+html[data-skin="dagua"] .panel,
+html[data-skin="dagua"] .workbench-inspector,
+html[data-skin="dagua"] .judge-workflow-detail { border-radius:var(--r-lg) !important; }
+
+/* 卡片 hover 只做极轻抬升（规范：不做全局 hover 抬升，仅可点卡片） */
+html[data-skin="dagua"] .q-card {
+  border:1px solid var(--sep) !important;
+  border-radius:var(--r) !important;
+  box-shadow:var(--sh-1) !important;
+  transition:transform .28s var(--ease-spring), border-color .2s, box-shadow .28s, background-color .32s ease;
+}
+html[data-skin="dagua"] .q-card:hover {
+  border-color:color-mix(in srgb, var(--accent) 32%, var(--sep)) !important;
+  box-shadow:var(--sh-2) !important;
+  transform:translateY(-1px);
+}
+html[data-skin="dagua"] .q-card:active { transform:scale(.995); }
+html[data-skin="dagua"] .q-card.is-selected {
+  border-color:var(--accent) !important;
+  box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent), var(--sh-2) !important;
+  background:color-mix(in srgb, var(--accent) 6%, var(--surface)) !important;
+}
+
+/* 可点快捷卡：hover 微抬 + 阴影加深（取代旧版光斑） */
+html[data-skin="dagua"] .quick[data-goto],
+html[data-skin="dagua"] .stat-card[data-goto] {
+  transition:transform .28s var(--ease-spring), box-shadow .28s, border-color .2s;
+}
+html[data-skin="dagua"] .quick[data-goto]:hover,
+html[data-skin="dagua"] .stat-card[data-goto]:hover {
+  transform:translateY(-2px);
+  box-shadow:var(--sh-3) !important;
+  border-color:color-mix(in srgb, var(--accent) 28%, var(--sep)) !important;
+}
+
+/* 面板标题：靠字重与间距建立层级，不用彩色竖线 */
+html[data-skin="dagua"] .panel-head { border-left:0 !important; padding-left:0; }
+html[data-skin="dagua"] .fineprint,
+html[data-skin="dagua"] .hint,
+html[data-skin="dagua"] .field__label { font-family:var(--f-ui); }
+
+/* ============================================================================
+   14. 题卡细节：题号方块 / 题干宋体 / 答案北大红浅底
+   ============================================================================ */
+html[data-skin="dagua"] .q-card-id {
+  display:inline-flex; align-items:center;
+  background:var(--accent); color:var(--on-accent);
+  padding:4px 8px; border-radius:var(--r-xs);
+  font-weight:600;
+}
+html[data-skin="dagua"] .q-chip--rate,
+html[data-skin="dagua"] .meta-sheet-status.is-done,
+html[data-skin="dagua"] .judge-verdict--correct { color:var(--sjz) !important; }
+html[data-skin="dagua"] .answer,
+html[data-skin="dagua"] .judge-answer,
+html[data-skin="dagua"] .solution,
+html[data-skin="dagua"] .analysis {
+  background:var(--pku-wash);
+  border:1px solid color-mix(in srgb, var(--pku) 13%, transparent) !important;
+  border-radius:var(--r-sm);
+  color:var(--text);
+}
+
+/* ============================================================================
+   15. 表格 / Tabs / 分页：表头 10px、细分隔、主色 2px 下划线、页码 34px
+   ============================================================================ */
+html[data-skin="dagua"] .table,
+html[data-skin="dagua"] .scale { font-family:var(--f-ui); }
+html[data-skin="dagua"] .table thead th,
+html[data-skin="dagua"] .scale th { font-size:10px; color:var(--ink-3); font-weight:500; }
+html[data-skin="dagua"] .table tbody td { padding:12px 14px; }
+html[data-skin="dagua"] .stem-cell { font-family:var(--f-text); font-size:13px; }
+
+/* 管理页四个入口是「卡片式 Chip」而非下划线 Tab：
+   保留柔光浅底 + 主色描边，避免被下面的下划线 Tab 规则抹成透明 */
+html[data-skin="dagua"] [data-view="manage"] .manage-tabs button.is-active {
+  background:color-mix(in srgb, var(--accent) 12%, var(--surface)) !important;
+  border:1px solid var(--accent) !important;
+  border-radius:var(--r-sm) !important;
+  box-shadow:var(--sh-1) !important;
+  color:var(--accent-t,var(--accent)) !important;
+}
+
+/* Tab 选中态：主色 2px 下边框 + 加粗（规范明确"不用填充色块"） */
+html[data-skin="dagua"] .tab,
+html[data-skin="dagua"] .tree-tab,
+html[data-skin="dagua"] .kp-tab,
+html[data-skin="dagua"] [data-tree-tab] {
+  transition:color .2s, border-color .25s var(--ease-out);
+}
+html[data-skin="dagua"] .tab[aria-selected="true"],
+html[data-skin="dagua"] .tree-tab.is-active,
+html[data-skin="dagua"] .kp-tab.is-active,
+html[data-skin="dagua"] [data-tree-tab].is-active {
+  background:transparent !important;
+  border-bottom:2px solid var(--accent) !important;
+  color:var(--accent-t,var(--accent)) !important;
+  font-weight:600;
+  box-shadow:none !important;
+}
+/* 分页按钮：34×34，选中主色填充 */
+html[data-skin="dagua"] .bank-pager button,
+html[data-skin="dagua"] .pager-btns button,
+html[data-skin="dagua"] .workbench-pager button {
+  min-width:34px; height:34px;
+  border-radius:var(--r-sm);
+  transition:transform .2s var(--ease-spring), border-color .2s, color .2s, background-color .2s;
+}
+html[data-skin="dagua"] .bank-pager button:active,
+html[data-skin="dagua"] .pager-btns button:active { transform:scale(.92); }
+html[data-skin="dagua"] .bank-pager button.is-active,
+html[data-skin="dagua"] .pager-btns button.is-active {
+  background:var(--accent) !important; color:var(--on-accent) !important; border-color:var(--accent) !important;
+}
+
+/* ---------- 15b. 精品卷卡片操作：按钮化 + 主次分层 ----------
+   原实现是一排无差别蓝色文字链接，删除与主操作同样显眼。
+   这里只改视觉：给每个操作补胶囊轮廓，主操作填主色，删除改危险色。 */
+html[data-skin="dagua"] .pg-card-actions .btn,
+html[data-skin="dagua"] .pg-card-actions button {
+  height:30px;
+  padding:0 11px;
+  border-radius:var(--r-sm);
+  font-size:11.5px;
+  border:1px solid var(--stroke) !important;
+  background:var(--surface) !important;
+  color:var(--text-2) !important;
+  box-shadow:var(--sh-1);
+  transition:transform .2s var(--ease-spring), border-color .18s, color .18s, background-color .18s;
+}
+html[data-skin="dagua"] .pg-card-actions .btn:hover,
+html[data-skin="dagua"] .pg-card-actions button:hover {
+  border-color:var(--sjz) !important;
+  color:var(--sjz) !important;
+  background:var(--sjz-wash) !important;
+}
+html[data-skin="dagua"] .pg-card-actions .btn:active,
+html[data-skin="dagua"] .pg-card-actions button:active { transform:scale(.96); }
+/* 第一个操作（查看详情）作为主操作 */
+html[data-skin="dagua"] .pg-card-actions .btn:first-child,
+html[data-skin="dagua"] .pg-card-actions button:first-child {
+  background:var(--accent) !important;
+  color:var(--on-accent) !important;
+  border-color:var(--accent) !important;
+}
+html[data-skin="dagua"] .pg-card-actions .btn:first-child:hover,
+html[data-skin="dagua"] .pg-card-actions button:first-child:hover {
+  background:var(--accent-bright) !important;
+  color:var(--on-accent) !important;
+}
+/* 末尾的删除（✕）改危险描边，降低误触权重 */
+html[data-skin="dagua"] .pg-card-actions .btn:last-child,
+html[data-skin="dagua"] .pg-card-actions button:last-child {
+  color:var(--pku) !important;
+  border-color:color-mix(in srgb, var(--pku) 30%, transparent) !important;
+}
+html[data-skin="dagua"] .pg-card-actions .btn:last-child:hover,
+html[data-skin="dagua"] .pg-card-actions button:last-child:hover {
+  background:var(--pku-wash) !important;
+  color:var(--pku) !important;
+}
+html[data-skin="dagua"] .pg-card-actions .btn:disabled {
+  opacity:.38 !important;
+  background:var(--surface) !important;
+  color:var(--text-3) !important;
+  border-color:var(--stroke) !important;
+  box-shadow:none !important;
+}
+html[data-skin="dagua"] .pg-card-actions { border-top:1px solid var(--sep) !important; gap:8px; }
+/* 书架试卷卡：操作区移到右侧与信息横排（仅布局调整，按钮视觉不变） */
+html[data-skin="dagua"] .pg-shelf-papers .pg-card-actions {
+  border-top:0 !important;
+  border-left:1px solid var(--sep) !important;
+  gap:4px;
+  margin:0;
+  padding:0 0 0 12px;
+  flex:0 0 52%;
+  max-width:52%;
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  align-content:center;
+}
+html[data-skin="dagua"] .pg-shelf-papers .pg-card-actions .btn {
+  height:27px;
+  min-height:27px;
+  padding:0 6px;
+  white-space:nowrap;
+}
+@media (max-width:560px){
+  html[data-skin="dagua"] .pg-shelf-papers .pg-card-actions {
+    flex:auto;
+    max-width:none;
+    margin-top:10px;
+    padding:9px 0 0;
+    border-top:1px solid var(--sep) !important;
+    border-left:0 !important;
+    justify-content:flex-start;
+    gap:8px;
+  }
+  html[data-skin="dagua"] .pg-shelf-papers .pg-card-actions .btn {
+    height:30px;
+    min-height:30px;
+    padding:0 11px;
+  }
+}
+
+/* ============================================================================
+   16. Toast / Modal / Tooltip：弹入弹簧、遮罩毛玻璃、焦点可见
+   ============================================================================ */
+html[data-skin="dagua"] .toast {
+  border:1px solid var(--sep) !important;
+  border-radius:var(--r) !important;
+  box-shadow:var(--sh-pop) !important;
+  background:var(--glass-strong) !important;
+  backdrop-filter:blur(20px) !important;
+  -webkit-backdrop-filter:blur(20px) !important;
+  animation:ds-toast-in .5s var(--ease-spring);
+}
+@keyframes ds-toast-in { from{opacity:0; transform:translateY(24px) scale(.96)} to{opacity:1; transform:none} }
+html[data-skin="dagua"] .modal-mask,
+html[data-skin="dagua"] .pg-modal-overlay,
+html[data-skin="dagua"] .meta-palette-scrim,
+html[data-skin="dagua"] .paper-move-overlay {
+  backdrop-filter:blur(10px) saturate(1.3) !important;
+  -webkit-backdrop-filter:blur(10px) saturate(1.3) !important;
+}
+
+/* 聚焦态统一：2px 主色描边 + 3px 偏移（不用 outline:none 裸奔） */
+html[data-skin="dagua"] :focus-visible {
+  outline:2px solid var(--accent) !important;
+  outline-offset:3px !important;
+}
+
+/* 工具提示 */
+html[data-skin="dagua"] .tip { border-bottom:1px dotted var(--ink-3); cursor:help; }
+
+/* ============================================================================
+   17. 进度 / 骨架 / 空态
+   ============================================================================ */
+html[data-skin="dagua"] .progress,
+html[data-skin="dagua"] .clock-progress-track {
+  height:7px; border-radius:var(--r-pill); background:var(--bg-2); overflow:hidden;
+}
+html[data-skin="dagua"] .progress__bar,
+html[data-skin="dagua"] .clock-progress-track i {
+  background:var(--accent) !important;
+  border-radius:var(--r-pill);
+  box-shadow:0 0 12px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+html[data-skin="dagua"] .skeleton {
+  border-radius:var(--r-xs);
+  background:linear-gradient(90deg, var(--bg-2) 25%, var(--surface-2) 37%, var(--bg-2) 63%);
+  background-size:400% 100%;
+  animation:ds-shimmer 1.4s ease infinite;
+}
+@keyframes ds-shimmer { 0%{background-position:100% 0} 100%{background-position:0 0} }
+html[data-skin="dagua"] .empty,
+html[data-skin="dagua"] .pg-empty {
+  border:1px dashed var(--stroke-strong);
+  border-radius:var(--r);
+  background:var(--surface-2);
+  padding:36px 20px;
+  text-align:center;
+}
+
+/* ============================================================================
+   18. 首页精简版：左上「问候 + 词」等宽左对齐 → 居中时钟 → 两张等宽指标卡（与时钟牌同高）
+   —— 取消分栏与明细面板；卡片与关键元素按规范使用主题色
+   ============================================================================ */
+html[data-skin="dagua"] .viewport:has(.view[data-view="home"]:not([hidden])) { overflow:hidden; }
+html[data-skin="dagua"] .view[data-view="home"] {
+  height:100%;
+  padding:8px 28px 16px;
+  overflow:hidden;
+  --home-accent:var(--accent);
+  --home-tint:var(--accent);
+  --home-wash:color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --home-poem-fs:clamp(11.5px, 1vw, 14px);              /* 词正文统一字号 */
+  --home-greet-fs:clamp(30px, 3.56vw, 51px);            /* 问候语固定字号（1440 下 ≈51px），不随词长度变化 */
+  --home-date-fs:clamp(12px, 0.9vw, 13.5px);            /* 日期字号 */
+  --home-clock-gap:clamp(4px, 0.8vh, 8px);              /* 翻牌与日期间距 */
+  --home-lead-h:154px;                                  /* 左侧问候+词总高，由 JS 实测写入（兜底） */
+}
+/* 暗色下主色取提亮值，随 data-accent 同步（紫/红/蓝各自动派生） */
+html[data-skin="dagua"][data-tone="dark"] .view[data-view="home"] {
+  --home-accent:color-mix(in srgb, var(--accent) 48%, #fff);
+  --home-wash:color-mix(in srgb, var(--accent) 20%, var(--surface));
+}
+
+/* 纵向分配：顶部行（问候+词 ｜ 时钟） + 剩余空间中居中的两卡 */
+html[data-skin="dagua"] .home-single {
+  container-type:size;
+  display:flex;
+  flex-direction:column;
+  height:100%;
+  min-height:0;
+  width:100%;
+}
+
+/* --- 顶部行：左侧问候语 + 词（同宽左对齐），右侧时钟与日期 --- */
+html[data-skin="dagua"] .home-top {
+  grid-row:1;
+  flex:none;
+  display:flex;
+  align-items:stretch;
+  justify-content:space-between;
+  gap:clamp(16px, 2.4vw, 40px);
+  width:100%;
+  min-width:0;
+}
+html[data-skin="dagua"] .home-lead {
+  display:flex; flex-direction:column; align-items:flex-start;
+  gap:clamp(8px, 1.3vh, 12px);
+  min-width:0;
+}
+html[data-skin="dagua"] .home-greeting { min-width:0; text-align:left; }
+html[data-skin="dagua"] .home-greeting h1 {
+  margin:0;
+  font-family:var(--f-ui) !important;
+  font-size:var(--home-greet-fs) !important;
+  font-weight:600 !important;
+  letter-spacing:-.015em;
+  line-height:1.15;
+  white-space:nowrap;
+  color:var(--text) !important;
+}
+html[data-skin="dagua"] .home-greeting #greeting { color:var(--home-accent) !important; }
+html[data-skin="dagua"] .home-top .home-poem {
+  align-self:flex-start;
+  width:auto;
+  max-width:none;
+  text-align:left;
+}
+html[data-skin="dagua"] .home-poem .poem-title {
+  margin-bottom:clamp(3px, 0.55vh, 6px);
+  font-size:clamp(13px, 1.15vw, 17px) !important;
+  font-weight:600 !important;
+  letter-spacing:.14em !important;
+  color:var(--home-accent) !important;
+  text-shadow:none !important;
+}
+html[data-skin="dagua"] .home-poem .poem-line {
+  margin:0;
+  font-size:var(--home-poem-fs) !important;
+  line-height:1.85 !important;
+  letter-spacing:.02em !important;
+  color:var(--text) !important;
+  text-shadow:none !important;
+}
+
+/* --- 时钟：居顶部行右侧，整体高度 = 左侧问候语 + 词的总高 --- */
+html[data-skin="dagua"] .home-clock {
+  flex:none;
+  align-self:stretch;
+  display:flex; flex-direction:column; align-items:flex-end; justify-content:flex-start;
+  gap:var(--home-clock-gap);
+  min-height:0;
+  text-align:right;
+  --hc-h:calc(var(--home-lead-h) - var(--home-date-fs) * 1.3 - var(--home-clock-gap));  /* 翻牌高度 */
+  --hc-w:calc(var(--hc-h) * 0.74);
+}
+html[data-skin="dagua"] .home-clock .flip-clock {
+  flex:none;
+  height:var(--hc-h);
+  gap:calc(var(--hc-h) * 0.085);
+}
+html[data-skin="dagua"] .home-clock .flip-digit {
+  width:var(--hc-w);
+  height:var(--hc-h);
+  border-radius:clamp(10px, calc(var(--hc-h) * 0.13), 20px);
+  border:1px solid color-mix(in srgb, var(--home-tint) 22%, var(--sep));
+  background:linear-gradient(180deg, color-mix(in srgb, var(--home-tint) 5%, var(--surface)), var(--surface) 70%);
+  box-shadow:0 2px 4px rgba(0,0,0,.04), 0 22px 44px -20px color-mix(in srgb, var(--home-tint) 52%, transparent);
+  backdrop-filter:none;
+}
+html[data-skin="dagua"] .home-clock .flip-digit::after {
+  left:8px; right:8px; height:1px;
+  background:color-mix(in srgb, var(--home-tint) 12%, transparent);
+  box-shadow:none;
+}
+html[data-skin="dagua"] .home-clock .digit-center {
+  font-size:calc(var(--hc-h) * 0.68) !important;
+  font-weight:650 !important;
+  letter-spacing:-.02em;
+  color:var(--home-accent) !important;
+}
+html[data-skin="dagua"] .home-clock .colon {
+  font-size:calc(var(--hc-h) * 0.46) !important;
+  font-weight:500 !important;
+  color:var(--home-accent) !important;
+}
+html[data-skin="dagua"] .home-clock-date {
+  flex:none;
+  margin-top:0;
+  font-size:var(--home-date-fs) !important;
+  line-height:1.3;
+  letter-spacing:.08em !important;
+  color:var(--text-3) !important;
+  text-shadow:none !important;
+  white-space:nowrap;
+}
+
+/* --- 指标卡：题库总量 + 精品卷 + 题目核对，三卡并排、宽高比 1.414:1（核对卡同高），整体居中于页面 --- */
+html[data-skin="dagua"] .dash-stats {
+  --home-gap:clamp(10px, 1.1vw, 16px);
+  --home-cards-w:min(1152px, 100cqw);                    /* 卡片组总宽：两指标卡 + 分隔线 + 核对卡 */
+  --home-divider-w:1px;
+  --home-card-w:calc((var(--home-cards-w) - var(--home-gap) * 3 - var(--home-divider-w)) / 2.62);
+  --home-card-h:calc(var(--home-card-w) / 1.414);        /* 指标卡高 = 宽 / 1.414；核对卡同高 */
+  --home-lead:var(--home-lead-h, 154px);
+  /* 居中于整页；上方空间不足时下压，保证与顶部行至少留 16px */
+  --home-shift:min(calc(var(--home-lead) / 2), max(0px, calc((100cqh - var(--home-lead) - var(--home-card-h)) / 2 - 16px)));
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) var(--home-divider-w) minmax(0, 0.62fr);
+  align-items:start;
+  gap:var(--home-gap);
+  width:var(--home-cards-w);
+  flex:none;
+  margin:auto;
+  transform:translateY(calc(-1 * var(--home-shift)));
+}
+html[data-skin="dagua"] .home-single .stat-card {
+  --tint:var(--home-tint);
+  --tint-accent:var(--home-accent);
+  position:relative;
+  display:flex; flex-direction:column;
+  min-width:0; min-height:0;
+  aspect-ratio:1.414 / 1;
+  padding:clamp(14px, 2.4vh, 26px) clamp(18px, 2vw, 28px);
+  overflow:hidden;
+  border-radius:var(--r) !important;
+  border:1px solid color-mix(in srgb, var(--tint) 26%, var(--sep)) !important;
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--tint) 12%, transparent), transparent 62%),
+    linear-gradient(160deg, color-mix(in srgb, var(--tint) 5%, var(--surface)), var(--surface) 72%) !important;
+  box-shadow:0 1px 2px color-mix(in srgb, var(--tint) 10%, transparent), 0 12px 26px -16px color-mix(in srgb, var(--tint) 48%, transparent) !important;
+  backdrop-filter:none !important;
+  transition:transform .28s var(--ease-spring), box-shadow .28s, border-color .2s !important;
+}
+html[data-skin="dagua"] .home-single .stat-card--hero {
+  background:
+    radial-gradient(125% 150% at 0% 0%, color-mix(in srgb, var(--home-tint) 18%, transparent), transparent 64%),
+    linear-gradient(158deg, color-mix(in srgb, var(--home-tint) 8%, var(--surface)), var(--surface) 76%) !important;
+  border-color:color-mix(in srgb, var(--home-tint) 32%, var(--sep)) !important;
+  box-shadow:0 1px 2px color-mix(in srgb, var(--home-tint) 12%, transparent), 0 14px 30px -16px color-mix(in srgb, var(--home-tint) 55%, transparent) !important;
+}
+html[data-skin="dagua"] .home-single .stat-card[data-goto]:hover {
+  transform:translateY(-2px);
+  border-color:color-mix(in srgb, var(--tint) 46%, var(--sep)) !important;
+  box-shadow:0 2px 4px color-mix(in srgb, var(--tint) 12%, transparent), 0 16px 30px -16px color-mix(in srgb, var(--tint) 52%, transparent) !important;
+}
+html[data-skin="dagua"] .home-single .stat-card[data-goto]:active { transform:translateY(0) scale(.996); }
+html[data-skin="dagua"] .home-single .stat-head { order:1; flex:none; align-items:center; gap:10px; }
+html[data-skin="dagua"] .home-single .stat-label {
+  font-size:clamp(13px, 1.05vw, 15.5px) !important; font-weight:600 !important;
+  letter-spacing:.03em !important;
+  color:var(--tint-accent) !important;
+}
+html[data-skin="dagua"] .home-single .stat-icon {
+  display:grid !important; place-items:center;
+  width:clamp(26px, 3.4vh, 36px); height:clamp(26px, 3.4vh, 36px);
+  border-radius:10px;
+  border:1px solid color-mix(in srgb, var(--tint) 24%, transparent) !important;
+  background:color-mix(in srgb, var(--tint) 11%, var(--surface)) !important;
+  color:var(--tint-accent) !important;
+}
+html[data-skin="dagua"] .home-single .stat-icon .icon { width:17px; height:17px; }
+html[data-skin="dagua"] .home-single .stat-trend {
+  display:inline-flex; align-items:baseline; gap:3px;
+  padding:2px 10px !important;
+  border:1px solid color-mix(in srgb, var(--home-tint) 24%, transparent) !important;
+  border-radius:999px !important;
+  background:var(--home-wash) !important;
+  color:var(--home-accent) !important;
+  font-family:var(--f-mono) !important;
+  font-size:clamp(12px, 0.9vw, 13.5px) !important; font-weight:600 !important; line-height:1.5;
+}
+html[data-skin="dagua"] .home-single .stat-trend small { font-size:clamp(11px, 0.82vw, 12.5px) !important; color:color-mix(in srgb, var(--home-accent) 74%, var(--text-3)) !important; }
+html[data-skin="dagua"] .home-single .stat-value {
+  order:2; flex:none;
+  margin-top:auto;
+  font-size:clamp(34px, 4.2vw, 58px) !important;
+  font-weight:650 !important;
+  letter-spacing:-.03em !important;
+  line-height:1;
+  color:var(--tint-accent) !important;
+  font-variant-numeric:tabular-nums;
+}
+html[data-skin="dagua"] .home-single .stat-value small {
+  margin-left:5px;
+  font-size:clamp(13px, 1vw, 16px) !important; font-weight:500 !important;
+  color:color-mix(in srgb, var(--tint-accent) 62%, var(--text-3)) !important;
+  letter-spacing:0 !important;
+}
+html[data-skin="dagua"] .home-single .stat-detail {
+  order:3; position:static; flex:0 0 auto;
+  margin-top:clamp(4px, 0.8vh, 8px);
+  font-size:clamp(12px, 0.95vw, 14px) !important; line-height:1.45;
+  color:var(--text-3) !important;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+html[data-skin="dagua"] .home-single .stat-spark {
+  order:3; position:static !important;
+  flex:none;
+  height:clamp(30px, 5vh, 52px);
+  margin-top:clamp(6px, 1.2vh, 12px);
+  opacity:1 !important;
+  pointer-events:none;
+}
+html[data-skin="dagua"] .home-single .stat-spark[hidden] { display:none !important; }
+html[data-skin="dagua"] .home-single .stat-spark svg { overflow:visible; }
+html[data-skin="dagua"] .home-single .spark-line { stroke:var(--tint-accent) !important; stroke-width:1.8; }
+html[data-skin="dagua"] .home-single .spark-area { fill:var(--tint-accent) !important; fill-opacity:.12 !important; }
+html[data-skin="dagua"] .home-single .spark-dot { fill:var(--tint-accent) !important; }
+html[data-skin="dagua"] .home-single .stat-foot {
+  order:4; position:static !important; flex:none;
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  margin-top:auto; padding-top:clamp(4px, 0.6vh, 8px);
+  font-size:clamp(12px, 0.9vw, 13.5px) !important; line-height:1.4;
+  color:var(--text-3) !important;
+}
+html[data-skin="dagua"] .home-single .stat-foot span { display:inline-flex; align-items:center; gap:5px; min-width:0; }
+html[data-skin="dagua"] .home-single .stat-foot .dot {
+  display:inline-block !important; width:6px; height:6px; flex:none;
+  background:var(--tint-accent) !important;
+  box-shadow:none !important;
+}
+html[data-skin="dagua"] .home-single .stat-foot b { font-size:inherit !important; font-weight:600 !important; color:var(--tint-accent) !important; font-family:var(--f-mono); }
+
+html[data-skin="dagua"] .stat-grid { gap:16px; }
+html[data-skin="dagua"] .pg-layout { gap:10px; }
+html[data-skin="dagua"] .pg-list { gap:12px; }
+
+/* 矮视口 / 窄屏：卡片内排版收紧 */
+@media(max-height:720px), (max-width:980px){
+  html[data-skin="dagua"] .home-single .stat-card { padding:12px 18px; }
+  html[data-skin="dagua"] .home-single .stat-value { font-size:clamp(28px, 4vw, 36px) !important; }
+  html[data-skin="dagua"] .home-single .stat-spark { height:22px; margin-top:4px; }
+}
+/* 矮视口：保持一屏无滚动，顶部文字收紧（时钟高度随之自动收紧） */
+@media(max-height:620px){
+  html[data-skin="dagua"] .view[data-view="home"] {
+    --home-poem-fs:11.5px;
+    --home-date-fs:11.5px;
+  }
+  html[data-skin="dagua"] .home-poem .poem-title { font-size:14px !important; margin-bottom:3px; }
+}
+@media(max-width:760px){
+  html[data-skin="dagua"] .viewport:has(.view[data-view="home"]:not([hidden])) { overflow:auto; }
+  html[data-skin="dagua"] .view[data-view="home"] {
+    --home-poem-fs:12px;
+    height:auto; min-height:100%; padding:8px 16px 16px; overflow:visible;
+  }
+  html[data-skin="dagua"] .home-single {
+    display:flex; flex-direction:column; align-items:stretch;
+    height:auto; min-height:calc(100vh - var(--topbar, 60px) - 24px);
+    container-type:normal;
+    gap:18px;
+  }
+  html[data-skin="dagua"] .home-top { flex-direction:column; align-items:flex-start; gap:14px; }
+  html[data-skin="dagua"] .home-clock {
+    align-self:auto; align-items:flex-start; text-align:left;
+    --hc-h:64px; --hc-w:47px;
+  }
+  html[data-skin="dagua"] .home-poem .poem-title { font-size:14px !important; }
+  html[data-skin="dagua"] .dash-stats {
+    width:100%; grid-template-columns:minmax(0, 1fr); margin:0 auto; transform:none;
+  }
+  html[data-skin="dagua"] .home-single .stat-card { aspect-ratio:auto; min-height:150px; }
+}
+
+/* ============================================================================
+   19. 减少动效：系统开启后关闭全部动画与过渡
+   ============================================================================ */
+@media (prefers-reduced-motion:reduce) {
+  html[data-skin="dagua"] *,
+  html[data-skin="dagua"] *::before,
+  html[data-skin="dagua"] *::after {
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+    scroll-behavior:auto !important;
+  }
+}
+
+/* ============================================================================
+   20. 题库知识树 / 章节目录：可读性与批量折叠入口
+   ----------------------------------------------------------------------------
+   正文 13px / 行高 32px；顶层 13px·600 + 主色竖条；
+   group 与 leaf 用字重+色彩区分；缩进仍沿用 styles.css 的 16px/级。
+   头部动作行复用原 reset 行高，不增加垂直占用。
+   ============================================================================ */
+html[data-skin="dagua"] .filter-tree-row {
+  font-size:13px;
+  line-height:1.5;
+  min-height:32px;
+}
+html[data-skin="dagua"] .filter-tree-label {
+  min-height:28px;
+}
+html[data-skin="dagua"] .tree-toggle {
+  height:30px;
+  font-size:15px;
+}
+html[data-skin="dagua"] .filter-tree-library.filter-tree-top {
+  font-size:13px;
+  font-weight:600;
+  border-left:3px solid color-mix(in srgb, var(--accent) 72%, transparent);
+  border-radius:0 var(--r-xs) var(--r-xs) 0;
+  padding-left:6px;
+}
+html[data-skin="dagua"] .filter-tree-top-label {
+  font-size:13px;
+}
+html[data-skin="dagua"] .filter-tree-count {
+  font-size:11px;
+  font-family:var(--f-mono);
+}
+/* 层级编码：分组更重更深，叶子更轻更灰 */
+html[data-skin="dagua"] .filter-tree-row.filter-tree-group .filter-tree-label {
+  font-weight:550;
+  color:var(--text);
+}
+html[data-skin="dagua"] .filter-tree-row.filter-tree-leaf .filter-tree-label {
+  font-weight:400;
+  color:var(--text-2);
+}
+/* 头部动作行：reset 左 / bulk 右 */
+html[data-skin="dagua"] .filter-tree-bar-actions {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+html[data-skin="dagua"] .filter-tree-bar-actions .filter-reset {
+  width:auto;
+  flex:0 0 auto;
+  margin:0;
+  padding:6px;
+  border-top:0;
+  border-radius:var(--r-xs);
+  white-space:nowrap;
+}
+html[data-skin="dagua"] .filter-tree-bulk {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  flex:0 0 auto;
+}
+html[data-skin="dagua"] .filter-tree-bulk .btn {
+  height:28px;
+  padding:0 7px;
+  font-size:11.5px;
+  white-space:nowrap;
+}
+html[data-skin="dagua"] .filter-tree-bulk .btn:disabled {
+  opacity:.42;
+  cursor:not-allowed;
+}
+@media (max-width:920px) {
+  html[data-skin="dagua"] .filter-tree-bar-actions { flex-wrap:wrap; }
+  html[data-skin="dagua"] .filter-tree-bulk { margin-left:auto; }
+}
+
+/* ============================================================================
+   21. 五页内边距统一 / papers 内部滚动 / 页头隐藏 / 小字号归一
+   ----------------------------------------------------------------------------
+   纯视觉层覆盖：零 DOM、零 JS 改动；沿用裁决层可整体回退特性。
+   ============================================================================ */
+/* 21.1 papers / trash 并入紧凑基准（bank / manage / judge 已在皮肤层） */
+html[data-skin="dagua"] .view[data-view="papers"],
+html[data-skin="dagua"] .view[data-view="trash"] {
+  padding:8px 14px 10px;
+}
+
+/* 21.2 页头统一隐藏：覆盖 papers 嵌在 .pg-page 内的 page-head（首页保留） */
+html[data-skin="dagua"] .view:not([data-view="home"]) .page-head { display:none !important; }
+
+/* 21.3 papers 满高骨架：列表区内部滚动，分页器固定可见，整页不滚动 */
+html[data-skin="dagua"] .view[data-view="papers"] {
+  display:flex;
+  flex-direction:column;
+  height:calc(100vh - var(--topbar,60px));
+  min-height:0;
+  overflow:hidden;
+}
+html[data-skin="dagua"] .view[data-view="papers"] > #pg-page-list:not([hidden]) {
+  flex:1 1 auto;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+}
+html[data-skin="dagua"] #pg-page-list .pg-shell {
+  flex:1 1 auto;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+}
+/* 视图容器（书架 / 列表）占满剩余高度，内部各自滚动 */
+html[data-skin="dagua"] #pg-page-list .pg-toolbar { flex:none; }
+html[data-skin="dagua"] #pg-page-list .pg-view:not([hidden]) {
+  flex:1 1 auto;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+}
+html[data-skin="dagua"] #pg-page-list .pg-layout {
+  flex:1 1 auto;
+  min-height:0;
+  align-items:stretch;
+}
+html[data-skin="dagua"] #pg-page-list .pg-side {
+  position:static;
+  height:100%;
+  min-height:0;
+  overflow:auto;
+}
+html[data-skin="dagua"] #pg-page-list .pg-tree { max-height:none; overflow:visible; }
+html[data-skin="dagua"] #pg-page-list .pg-main {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  overflow:hidden;
+}
+html[data-skin="dagua"] #pg-page-list .pg-list {
+  flex:1 1 auto;
+  min-height:0;
+  overflow:auto;
+  padding-right:4px;
+}
+/* 试卷详情改为右侧列表区域内的抽屉：默认隐藏，宽度与右侧列表等宽，左缘滑入/滑出 */
+html[data-skin="dagua"] #pg-page-list .pg-detail-pane {
+  position:absolute;
+  inset:0;
+  z-index:8;
+  width:100%;
+  height:100%;
+  min-height:0;
+  margin:0;
+  overflow:hidden;
+  transform:translateX(100%);
+  visibility:hidden;
+  pointer-events:none;
+  transition:transform .2s ease, visibility 0s linear .2s;
+  box-shadow:inset 8px 0 18px -10px rgba(0,0,0,.18);
+}
+html[data-skin="dagua"] #pg-page-list .pg-detail-pane.is-open {
+  transform:translateX(0);
+  visibility:visible;
+  pointer-events:auto;
+  transition:transform .2s cubic-bezier(.22,.7,.3,1);
+}
+html[data-skin="dagua"] #pg-page-list .pg-pager {
+  flex:none;
+  margin-top:8px;
+}
+/* ≤960 两栏纵向堆叠：详情抽屉覆盖整个内容区（宽度仍等于全宽列表区域） */
+@media (max-width:960px) {
+  html[data-skin="dagua"] #pg-page-list .pg-main {
+    position:static;
+    overflow:visible;
+  }
+  html[data-skin="dagua"] #pg-page-list #pg-view-list { position:relative; }
+  html[data-skin="dagua"] #pg-page-list .pg-detail-pane {
+    position:absolute;
+    inset:0;
+    width:auto;
+    height:auto;
+    border-radius:var(--radius,6px);
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-skin="dagua"] #pg-page-list .pg-detail-pane { transition:none; }
+}
+html[data-skin="dagua"] .view[data-view="papers"] > #pg-page-detail:not([hidden]) {
+  flex:1 1 auto;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+
+/* 21.4 小字号归一到最小 11px（Caption 下限；1px 装饰线与纯图标不变） */
+html[data-skin="dagua"] .q-ai-badge,
+html[data-skin="dagua"] .filter-drop-head,
+html[data-skin="dagua"] .filter-drop-trigger,
+html[data-skin="dagua"] .pg-tree-group,
+html[data-skin="dagua"] .pg-chip,
+html[data-skin="dagua"] .pg-card-meta,
+html[data-skin="dagua"] .workbench-item-time,
+html[data-skin="dagua"] .workbench-item-type,
+html[data-skin="dagua"] .workbench-item-id,
+html[data-skin="dagua"] .workbench-item-meta,
+html[data-skin="dagua"] .workbench-pager,
+html[data-skin="dagua"] .workbench-foot,
+html[data-skin="dagua"] .meta-palette-group,
+html[data-skin="dagua"] .meta-value-chip,
+html[data-skin="dagua"] .tex-source-hint,
+html[data-skin="dagua"] .fast-zoom-label,
+html[data-skin="dagua"] .fast-fragment-title,
+html[data-skin="dagua"] .fast-pagebar,
+html[data-skin="dagua"] .fast-text-tabs,
+html[data-skin="dagua"] .onestep-file-name,
+html[data-skin="dagua"] .onestep-actions,
+html[data-skin="dagua"] .collect-empty,
+html[data-skin="dagua"] .edit-preview-tabs button,
+html[data-skin="dagua"] .judge-status,
+html[data-skin="dagua"] .judge-batch-meta,
+html[data-skin="dagua"] .judge-batch-chips,
+html[data-skin="dagua"] .judge-aside-note,
+html[data-skin="dagua"] .trash-item-meta,
+html[data-skin="dagua"] .trash-item-id { font-size:11px !important; }
+html[data-skin="dagua"] .pg-card-meta span { font-size:11px !important; }
+/* 题库顶部筛选（轨道 / 阶段 / 种类 / 题型）：字号上调一档（13px），压过上方 11px 下限 */
+html[data-skin="dagua"] [data-view="bank"] .bank-toolbar .filter-drop-trigger { font-size:13px !important; }
+/* 嵌套子元素自带字号（下拉箭头 i 为图标，保留） */
+html[data-skin="dagua"] .workbench-item-meta span,
+html[data-skin="dagua"] .workbench-item-meta small,
+html[data-skin="dagua"] .meta-palette-group header,
+html[data-skin="dagua"] .field span,
+html[data-skin="dagua"] .judge-batch-chips span,
+html[data-skin="dagua"] .workbench-foot span,
+html[data-skin="dagua"] .edit-preview-tabs small,
+html[data-skin="dagua"] .workbench-tex-editor footer span { font-size:11px !important; }
+
+/* 21.6 判卷批次题目编号：解除 styles.css 的 nowrap+ellipsis，按分隔符自然折行 */
+html[data-skin="dagua"] [data-view="judge"] .judge-batch-ids {
+  white-space:normal !important;
+  overflow:visible !important;
+  text-overflow:clip !important;
+  word-break:normal;
+  overflow-wrap:anywhere;
+}
+
+/* 21.5 bulk 按钮窄屏防截断：≤1440px 文案缩为「折叠 / 展开」，不增加头部高度 */
+@media (max-width:1440px) {
+  html[data-skin="dagua"] .filter-tree-bulk { gap:2px; }
+  html[data-skin="dagua"] .filter-tree-bulk .btn { padding:0 5px; }
+  html[data-skin="dagua"] .filter-tree-bulk .btn[data-tree-bulk] { font-size:0 !important; }
+  html[data-skin="dagua"] .filter-tree-bulk .btn[data-tree-bulk="collapse"]::before { content:"⤡ 折叠"; font-size:11px; }
+  html[data-skin="dagua"] .filter-tree-bulk .btn[data-tree-bulk="expand"]::before { content:"⤢ 展开"; font-size:11px; }
+}
+
+/* ============================================================================
+   22. 主题色贯通修正 + 字号阶梯（2026-12-27 样式审查第一批）
+   ----------------------------------------------------------------------------
+   22.1 语义色：成功/可用/就绪固定二中蓝；回收站恢复固定内容蓝，彻底删除固定北大红
+   22.2 首页（§18）改为 --accent 派生；侧栏选中、精品卷/入库/编辑层统一改 var(--accent)
+   22.3 字号：pt 令牌 → px 规范刻度 11/13/15/16/21/28；全站下限 11px
+   ============================================================================ */
+
+/* 22.1 成功 / 可用 / 就绪 = 内容蓝（二中蓝），主色切红时不再变红 */
+html[data-skin="dagua"] .status-pill--ok,
+html[data-skin="dagua"] .tool-badge,
+html[data-skin="dagua"] .chip--ok {
+  --accent: var(--sjz);
+  --accent-soft: color-mix(in srgb, var(--sjz) 12%, transparent);
+  --accent-line: color-mix(in srgb, var(--sjz) 30%, transparent);
+  --accent-bright: var(--sjz-l);
+}
+html[data-skin="dagua"][data-tone="dark"] .status-pill--ok,
+html[data-skin="dagua"][data-tone="dark"] .tool-badge,
+html[data-skin="dagua"][data-tone="dark"] .chip--ok {
+  --accent: var(--sjz-l);
+}
+
+/* 22.2 回收站：恢复固定内容蓝；彻底删除固定北大红描边 */
+html[data-skin="dagua"] #trash-restore {
+  background: var(--sjz) !important;
+  border-color: var(--sjz) !important;
+  color: #fff !important;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--sjz) 35%, transparent) !important;
+}
+html[data-skin="dagua"] #trash-restore:hover:not(:disabled) {
+  background: var(--sjz-l) !important;
+  border-color: var(--sjz-l) !important;
+}
+html[data-skin="dagua"] #trash-purge,
+html[data-skin="dagua"] .trash-item-actions [data-trash-purge],
+html[data-skin="dagua"] .storage-trash-row [data-file-trash-purge] {
+  background: transparent !important;
+  color: var(--pku) !important;
+  border: 1px solid color-mix(in srgb, var(--pku) 36%, transparent) !important;
+  box-shadow: none !important;
+}
+html[data-skin="dagua"] #trash-purge:hover:not(:disabled),
+html[data-skin="dagua"] .trash-item-actions [data-trash-purge]:hover,
+html[data-skin="dagua"] .storage-trash-row [data-file-trash-purge]:hover {
+  background: var(--pku-wash) !important;
+  border-color: var(--pku) !important;
+}
+html[data-skin="dagua"][data-tone="dark"] #trash-purge,
+html[data-skin="dagua"][data-tone="dark"] .trash-item-actions [data-trash-purge],
+html[data-skin="dagua"][data-tone="dark"] .storage-trash-row [data-file-trash-purge] {
+  color: var(--pku-l) !important;
+  border-color: color-mix(in srgb, var(--pku-l) 40%, transparent) !important;
+}
+
+/* 22.3 字号阶梯：pt 令牌 → px 规范刻度（11 / 13 / 15 / 16 / 21 / 28） */
+html[data-skin="dagua"] {
+  --fs-hint: 13px;
+  --fs-caption: 11px;
+  --fs-control: 15px;
+  --fs-body: 16px;
+  --fs-lead: 16px;
+  --fs-h3: 21px;
+  --fs-h2: 21px;
+  --fs-h1: 28px;
+}
+
+/* 22.4 字号下限：全站不小于 11px（Caption 下限） */
+html[data-skin="dagua"] .filter-drop-trigger i,
+html[data-skin="dagua"] .pg-left-title--shelf,
+html[data-skin="dagua"] .pg-left-stats .pg-count,
+html[data-skin="dagua"] .pg-card-actions .btn,
+html[data-skin="dagua"] .pg-cart-badge,
+html[data-skin="dagua"] .pg-card-seq,
+html[data-skin="dagua"] .pg-shelf-drag-hint,
+html[data-skin="dagua"] .pg-shelf-sec-head span,
+html[data-skin="dagua"] .pg-book-actions button,
+html[data-skin="dagua"] .pg-modal-hint {
+  font-size: 11px !important;
+}
+
+/* ============================================================================
+   23. 精品卷书架书封（2026-12-27 去重与字号层级）
+   ----------------------------------------------------------------------------
+   保持皮肤层 3:4 书封比例与「信息在顶 / 题数居中 / 备注在底」的绝对定位
+   版式不变，只按确认方案去重与分层：
+     - 删除重复的右下「套试卷」徽标与 meta 中的「K 题」，0 个文件夹不渲染
+     - 书名 12px / 700（L2）；中央题数 22px / 700（L1 主焦点）
+     - meta 10px（N 个文件夹可选 + M 套试卷）、备注 10px、单位 10px、序号 9px
+   仅做必要的防重叠留白（标题右侧给序号留位、题数块与信息块间距），不改几何比例。
+   ============================================================================ */
+html[data-skin="dagua"] .pg-book-title {
+  font-size:12px !important;
+  font-weight:700;
+  line-height:1.25;
+  height:auto; max-height:calc(1.25em * 2);
+  padding-right:13px;            /* 给右上角两位序号留位（9px × 2 位 + 间距） */
+  overflow-wrap:anywhere;
+}
+html[data-skin="dagua"] .pg-book-meta {
+  font-size:10px !important;
+  font-weight:400;
+  line-height:1.25;
+  gap:0 5px;
+  color:rgba(255,255,255,.78);
+}
+html[data-skin="dagua"] .pg-book-info { gap:2px; }
+html[data-skin="dagua"] .pg-book-initial { margin-top:15px; }
+html[data-skin="dagua"] .pg-book-num { font-size:22px; }
+html[data-skin="dagua"] .pg-book-unit {
+  font-size:10px !important;
+  font-weight:500;
+  color:rgba(255,255,255,.88);
+}
+html[data-skin="dagua"] .pg-book-note {
+  bottom:26px;
+  font-size:10px !important;
+  line-height:1.3;
+  color:rgba(255,255,255,.88);
+}
+html[data-skin="dagua"] .pg-book-seq { font-size:9px !important; }
+
+/* ============================================================================
+   23.1 书封紧凑适配（左栏 1/3 + 固定 4 列后书封变窄；不改 3:4 比例、书脊与内框）
+   按书封自身宽度（容器查询）收紧内部留白与字号，保证 1440/1280/1024/390 文字不重叠
+   ============================================================================ */
+html[data-skin="dagua"] .pg-book { container-type: inline-size; }
+@container (max-width: 104px) {
+  html[data-skin="dagua"] .pg-book-info { left:15px; right:4px; top:5px; gap:1px; }
+  html[data-skin="dagua"] .pg-book-title {
+    font-size:10px !important; line-height:1.2; max-height:calc(1.2em * 2); padding-right:12px;
+  }
+  html[data-skin="dagua"] .pg-book-meta { font-size:8px !important; line-height:1.25; gap:0 2px; }
+  html[data-skin="dagua"] .pg-book-note {
+    left:15px; right:4px; bottom:4px; font-size:8px !important; line-height:1.2; max-height:calc(1.2em * 2);
+  }
+  html[data-skin="dagua"] .pg-book-seq { top:3px; right:4px; font-size:8px !important; }
+  html[data-skin="dagua"] .pg-book-initial { margin-top:18px; gap:1px; }
+  html[data-skin="dagua"] .pg-book-num { font-size:16px; }
+  html[data-skin="dagua"] .pg-book-unit { font-size:8px !important; }
+}
+@container (max-width: 78px) {
+  html[data-skin="dagua"] .pg-book-info { top:4px; }
+  html[data-skin="dagua"] .pg-book-title {
+    font-size:9px !important; line-height:1.2; max-height:calc(1.2em * 2); padding-right:10px;
+  }
+  html[data-skin="dagua"] .pg-book-meta { font-size:7px !important; line-height:1.25; gap:0 2px; }
+  html[data-skin="dagua"] .pg-book-note {
+    bottom:4px; font-size:7px !important; line-height:1.2; -webkit-line-clamp:1; max-height:1.2em;
+  }
+  html[data-skin="dagua"] .pg-book-seq { top:2px; right:3px; font-size:7px !important; }
+  html[data-skin="dagua"] .pg-book-initial { margin-top:24px; gap:1px; }
+  html[data-skin="dagua"] .pg-book-num { font-size:14px; }
+  html[data-skin="dagua"] .pg-book-unit { font-size:7px !important; }
+}
+
+/* ============================================================================
+   24. 首页「题目核对」卡片（最右侧，与两指标卡横向并排，分隔线区分）
+   —— 中部仅题号 + 题型；底部进度条：已核对 / 总数 / 百分比 / 全部完成
+   ============================================================================ */
+html[data-skin="dagua"] .dash-stats .dash-divider {
+  align-self:center;
+  width:var(--home-divider-w);
+  height:var(--home-card-h);
+  background:linear-gradient(to bottom,
+    transparent,
+    color-mix(in srgb, var(--home-tint) 34%, var(--sep)) 12%,
+    color-mix(in srgb, var(--home-tint) 34%, var(--sep)) 88%,
+    transparent);
+  pointer-events:none;
+}
+html[data-skin="dagua"] .home-single .stat-card--review {
+  aspect-ratio:auto;
+  height:var(--home-card-h);
+  padding:clamp(11px, 1.7vh, 18px) clamp(12px, 1.35vw, 20px);
+  cursor:default;
+  gap:0;
+}
+html[data-skin="dagua"] .review-head {
+  flex:none;
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  min-width:0;
+}
+html[data-skin="dagua"] .review-title { white-space:nowrap; }
+html[data-skin="dagua"] .review-btn {
+  appearance:none; -webkit-appearance:none;
+  display:inline-flex; align-items:center; justify-content:center;
+  margin:0; padding:2px 9px;
+  font-family:var(--f-ui) !important;
+  font-size:11px !important; font-weight:600 !important; line-height:1.5;
+  color:var(--home-accent) !important;
+  background:var(--home-wash) !important;
+  border:1px solid color-mix(in srgb, var(--home-tint) 26%, transparent) !important;
+  border-radius:999px !important;
+  white-space:nowrap;
+  cursor:pointer;
+  transition:background .18s, border-color .18s, opacity .18s;
+}
+html[data-skin="dagua"] .review-btn:hover:not(:disabled) {
+  border-color:color-mix(in srgb, var(--home-tint) 50%, transparent) !important;
+  background:color-mix(in srgb, var(--home-tint) 14%, var(--surface)) !important;
+}
+html[data-skin="dagua"] .review-btn:disabled { opacity:.42; cursor:not-allowed; }
+html[data-skin="dagua"] .review-btn--primary {
+  border-color:color-mix(in srgb, var(--home-tint) 40%, transparent) !important;
+  background:color-mix(in srgb, var(--home-tint) 9%, var(--surface)) !important;
+}
+html[data-skin="dagua"] .review-run {
+  flex:none; display:flex; width:100%;
+  margin-top:clamp(5px, .9vh, 9px); padding:3px 8px;
+  border-radius:8px !important;
+}
+html[data-skin="dagua"] .review-list {
+  flex:1 1 auto; min-height:0;
+  margin:clamp(5px, .9vh, 9px) 0 0; padding:0; list-style:none;
+  display:flex; flex-direction:column;
+  overflow:hidden;
+}
+html[data-skin="dagua"] .review-row {
+  flex:0 0 20%; min-height:0; max-height:42px;
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  min-width:0;
+  border-bottom:1px dashed color-mix(in srgb, var(--home-tint) 18%, var(--sep));
+}
+html[data-skin="dagua"] .review-row:last-child { border-bottom:0; }
+html[data-skin="dagua"] .review-id {
+  min-width:0;
+  font-family:var(--f-mono) !important;
+  font-size:clamp(11px, 0.86vw, 12.5px) !important; font-weight:600;
+  letter-spacing:.01em; line-height:1.35;
+  color:var(--text) !important;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+html[data-skin="dagua"] .review-type {
+  flex:none;
+  font-size:11px !important; line-height:1.35;
+  color:color-mix(in srgb, var(--text-3) 84%, var(--text)) !important;
+  white-space:nowrap;
+}
+html[data-skin="dagua"] .review-empty {
+  flex:1 1 auto;
+  display:flex; align-items:center; justify-content:center; text-align:center;
+  padding:6px 2px;
+  font-size:11.5px !important; line-height:1.5;
+  color:var(--text-3) !important;
+}
+html[data-skin="dagua"] .review-foot {
+  flex:none; margin-top:auto;
+  padding-top:clamp(5px, .9vh, 9px);
+  display:flex; flex-direction:column; gap:5px;
+}
+html[data-skin="dagua"] .review-progress-meta {
+  display:flex; align-items:baseline; justify-content:space-between; gap:8px;
+  font-size:11px !important; line-height:1.4;
+  color:var(--text-3) !important;
+  font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+html[data-skin="dagua"] .review-progress-meta b {
+  font-family:var(--f-mono) !important; font-weight:600 !important;
+  color:var(--home-accent) !important;
+}
+html[data-skin="dagua"] .review-progress {
+  height:6px; border-radius:999px; overflow:hidden;
+  background:color-mix(in srgb, var(--home-tint) 12%, var(--sep));
+}
+html[data-skin="dagua"] .review-progress > i {
+  display:block; height:100%; width:0%; border-radius:inherit;
+  background:linear-gradient(90deg, color-mix(in srgb, var(--home-accent) 72%, #fff), var(--home-accent));
+  transition:width .35s ease;
+}
+html[data-skin="dagua"] .stat-card--review.is-complete .review-progress > i { background:var(--sjz); }
+html[data-skin="dagua"] .stat-card--review.is-complete .review-progress-meta b { color:var(--sjz) !important; }
+html[data-skin="dagua"][data-tone="dark"] .stat-card--review.is-complete .review-progress > i { background:var(--sjz-l); }
+html[data-skin="dagua"][data-tone="dark"] .stat-card--review.is-complete .review-progress-meta b { color:var(--sjz-l) !important; }
+
+/* 矮视口 / 中窄屏：核对卡内排版再收紧一点，保证 900/1024 宽也放得下 5 行 */
+@media(max-height:720px), (max-width:1020px){
+  html[data-skin="dagua"] .home-single .stat-card--review { padding:9px 11px; }
+  html[data-skin="dagua"] .review-run { margin-top:3px; padding:1px 6px; }
+  html[data-skin="dagua"] .review-list { margin-top:3px; }
+  html[data-skin="dagua"] .review-foot { padding-top:3px; gap:3px; }
+  html[data-skin="dagua"] .review-id { font-size:11px !important; }
+}
+@media(max-width:760px){
+  html[data-skin="dagua"] .dash-stats { grid-template-columns:minmax(0, 1fr); }
+  html[data-skin="dagua"] .dash-stats .dash-divider {
+    width:100%; height:1px;
+    background:linear-gradient(to right, transparent, color-mix(in srgb, var(--home-tint) 34%, var(--sep)) 12%, color-mix(in srgb, var(--home-tint) 34%, var(--sep)) 88%, transparent);
+  }
+  html[data-skin="dagua"] .home-single .stat-card--review { height:auto; min-height:190px; }
+  html[data-skin="dagua"] .review-row { flex:0 0 30px; }
+}
+
+/* ============================================================================
+   25. 去侧栏 · 顶栏一体化（方案 A）· 全视图 1160 版心
+   ----------------------------------------------------------------------------
+   依据 docs/design/题库前端改版规范-去侧栏.html（2026-12-28 定稿）。
+   只在裁决层新写覆盖：不改 dagua-skin.css / styles.css / app.js 既有逻辑；
+   旧皮肤与底层规则全部保留，仅由本节的更高特异性选择器接管视觉。
+   ============================================================================ */
+
+/* 25.1 外壳：单列纵向，取消 --sidebar 栅格列；全宽给正文 */
+html[data-skin="dagua"] .app {
+  display:flex !important;
+  flex-direction:column;
+  grid-template-columns:none !important;
+  width:100%;
+  height:100vh;
+  min-height:0;
+  padding-bottom:0 !important;
+}
+html[data-skin="dagua"] .sidebar { display:none !important; }
+html[data-skin="dagua"] .main {
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  width:100%;
+  min-width:0;
+  min-height:0;
+}
+
+/* 25.2 顶栏：品牌 + 胶囊主导航 + 工具区同排置顶 */
+html[data-skin="dagua"] .topbar {
+  flex:none;
+  gap:12px;
+  padding:0 16px;
+  justify-content:flex-start;
+}
+html[data-skin="dagua"] .topbar > .brand {
+  flex:0 0 auto;
+  justify-content:flex-start;
+  gap:8px;
+  padding:0;
+}
+html[data-skin="dagua"] .topbar > .brand .brand-mark {
+  width:32px;
+  height:32px;
+  border-radius:10px !important;
+  font-size:17px;
+}
+html[data-skin="dagua"] .topbar > .brand .brand-text {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  gap:2px;
+  line-height:1.1;
+}
+/* 品牌名放大一号（17px）；版权收成单行小字（10.5px），两行总高 32px 与 brand-mark 齐平 */
+html[data-skin="dagua"] .topbar > .brand .brand-text strong {
+  font-size:17px !important;
+  font-weight:700;
+  line-height:1.1;
+  letter-spacing:-.015em;
+}
+html[data-skin="dagua"] .topbar > .brand .brand-text .brand-copy {
+  display:block;
+  margin-top:0;
+  font-family:var(--f-ui);
+  font-size:10.5px !important;
+  font-weight:400;
+  line-height:1.15;
+  letter-spacing:.015em;
+  color:var(--text-3);
+  white-space:nowrap;
+}
+
+html[data-skin="dagua"] .topbar-nav {
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:row !important;
+  align-items:center;
+  gap:2px;
+  min-width:0;
+  margin:0;
+  padding:2px;
+  overflow-x:auto;
+  overflow-y:hidden;
+  scrollbar-width:none;
+}
+html[data-skin="dagua"] .topbar-nav::-webkit-scrollbar { display:none; }
+html[data-skin="dagua"] .topbar-nav .nav-item {
+  flex:0 0 auto;
+  flex-direction:row;
+  width:auto;
+  height:32px;
+  padding:0 11px;
+  gap:6px;
+  border-radius:var(--r-pill) !important;
+  font-size:13px;
+  text-align:left;
+  white-space:nowrap;
+}
+html[data-skin="dagua"] .topbar-nav .nav-item:hover { transform:none; }
+html[data-skin="dagua"] .topbar-nav .nav-item > span { flex:0 0 auto; display:inline-block; font-size:13px; }
+html[data-skin="dagua"] .topbar-nav .nav-item .icon { width:15px; height:15px; }
+html[data-skin="dagua"] .topbar-nav .nav-item em { display:inline-block; min-width:0; padding:0 5px; font-size:10.5px; line-height:1.6; }
+html[data-skin="dagua"] .topbar-nav .nav-item.is-active { box-shadow:var(--sh-1); }
+html[data-skin="dagua"] .topbar-nav .nav-item.is-active::before { display:none; }
+
+html[data-skin="dagua"] .topbar-actions {
+  flex:0 0 auto;
+  margin-left:auto;
+  gap:8px;
+}
+
+/* 25.3 「更多」弹出菜单：收纳次要入口 + 存储/任务 */
+html[data-skin="dagua"] .topbar-more { position:relative; flex:0 0 auto; }
+html[data-skin="dagua"] .more-btn {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  height:32px;
+  padding:0 11px;
+  border:1px solid var(--stroke);
+  border-radius:var(--r-sm);
+  background:var(--glass-soft);
+  color:var(--text-2);
+  font-size:12.5px;
+  white-space:nowrap;
+  box-shadow:var(--sh-1);
+  transition:background-color .18s ease, color .18s ease, border-color .18s ease;
+}
+html[data-skin="dagua"] .more-btn:hover,
+html[data-skin="dagua"] .more-btn.is-open {
+  color:var(--accent);
+  border-color:color-mix(in srgb, var(--accent) 34%, var(--stroke));
+  background:var(--accent-soft);
+}
+html[data-skin="dagua"] .more-btn .icon { width:16px; height:16px; fill:currentColor; }
+html[data-skin="dagua"] .topbar-more:has(.more-menu .nav-item.is-active) .more-btn {
+  color:var(--accent);
+  border-color:color-mix(in srgb, var(--accent) 34%, var(--stroke));
+}
+
+html[data-skin="dagua"] .more-menu {
+  position:absolute;
+  top:calc(100% + 8px);
+  right:0;
+  z-index:60;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  width:236px;
+  padding:7px;
+  border:1px solid var(--stroke);
+  border-radius:var(--r);
+  background:var(--surface);
+  box-shadow:var(--sh-pop);
+  animation:more-in .18s var(--ease-out) both;
+}
+html[data-skin="dagua"] .more-menu[hidden] { display:none !important; }
+@keyframes more-in {
+  from { opacity:0; transform:translateY(-4px) scale(.98); }
+  to   { opacity:1; transform:none; }
+}
+html[data-skin="dagua"] .more-menu .nav-item {
+  flex-direction:row;
+  width:100%;
+  height:34px;
+  padding:0 9px;
+  gap:8px;
+  justify-content:flex-start;
+  border-radius:var(--r-sm) !important;
+  font-size:13px;
+  white-space:nowrap;
+}
+html[data-skin="dagua"] .more-menu .nav-item:hover { transform:none; }
+html[data-skin="dagua"] .more-menu .nav-item > span { flex:1 1 auto; display:block; font-size:13px; text-align:left; }
+html[data-skin="dagua"] .more-menu .nav-item .icon { width:16px; height:16px; }
+html[data-skin="dagua"] .more-menu .nav-item em { display:inline-block; min-width:0; padding:0 5px; font-size:10.5px; line-height:1.6; }
+html[data-skin="dagua"] .more-menu .nav-item.is-active::before { display:none; }
+html[data-skin="dagua"] .more-sep { height:1px; margin:5px 4px; background:var(--sep); }
+
+/* 存储 / 任务卡：菜单内变整行入口（class 与 id 原样保留，JS 不动） */
+html[data-skin="dagua"] .more-menu .sidebar-storage-card,
+html[data-skin="dagua"] .more-menu .sidebar-task-card {
+  width:100%;
+  min-height:34px;
+  margin:0 !important;
+  padding:6px 9px !important;
+  flex-direction:row !important;
+  align-items:center;
+  border:1px solid transparent !important;
+  border-radius:var(--r-sm) !important;
+  background:transparent !important;
+  box-shadow:none !important;
+}
+html[data-skin="dagua"] .more-menu .sidebar-storage-card:hover,
+html[data-skin="dagua"] .more-menu .sidebar-task-card:hover {
+  background:var(--sjz-wash) !important;
+  border-color:transparent !important;
+}
+html[data-skin="dagua"] .more-menu .sidebar-task-head {
+  width:100%;
+  gap:8px;
+  font-size:13px;
+  font-weight:500;
+}
+html[data-skin="dagua"] .more-menu .sidebar-task-head strong { font-size:13px; font-weight:500; color:var(--text); }
+html[data-skin="dagua"] .more-menu .sidebar-task-head em { margin-left:auto; font-size:12px; color:var(--text-2); }
+
+/* 25.4 全部视图锁 1160 版心并居中（与规范 .chapter / .hero__grid 同宽） */
+html[data-skin="dagua"] .view {
+  width:100%;
+  max-width:1160px;
+  margin-left:auto;
+  margin-right:auto;
+}
+
+/* 25.5 断点：空间不足时先收品牌字、再收按钮字，导航可横向滚动 */
+@media (max-width:1660px) {
+  html[data-skin="dagua"] .topbar { gap:8px; padding:0 12px; }
+  html[data-skin="dagua"] .topbar-actions { gap:6px; }
+  html[data-skin="dagua"] .topbar-nav .nav-item { padding:0 9px; }
+}
+@media (max-width:1400px) {
+  html[data-skin="dagua"] .scene-name { display:none; }
+}
+@media (max-width:1364px) {
+  html[data-skin="dagua"] #tex-status-chip { display:none !important; }
+}
+@media (max-width:1100px) {
+  html[data-skin="dagua"] .topbar > .brand .brand-text { display:none; }
+}
+@media (max-width:1160px) {
+  html[data-skin="dagua"] .topbar-nav .nav-item .icon { display:none; }
+  html[data-skin="dagua"] .topbar-nav .nav-item { padding:0 10px; }
+}
+@media (max-width:980px) {
+  html[data-skin="dagua"] .more-btn span { display:none; }
+  html[data-skin="dagua"] .topbar-nav .nav-item > span { font-size:12.5px; }
+}
+
+/* ============================================================================
+   26. 题库目录抽屉化（知识点树 / 章节目录）
+   ----------------------------------------------------------------------------
+   「目录」按钮在题库工具栏最左侧 → 抽屉从左侧贴边滑入（靠近触发按钮一侧）。
+   外观直接复用「试题栏」抽屉（.cart-drawer）规格：
+     距视口四边 10px 悬浮、宽 min(480px, 100vw - 20px)、圆角 14px、
+     1px 强描边 + 表面底色、遮罩 --scrim、0.45s 柔出缓动。
+   只新写裁决层样式；渲染、筛选、树展开/折叠、搜索等既有 JS 逻辑一律不动。
+   ========================================================================== */
+
+/* 26.0 进入动效去掉 translate（transform 会劫持 fixed 包含块），只保留淡入 */
+@keyframes bank-view-fade-in {
+  from { opacity:0; }
+  to   { opacity:1; }
+}
+html[data-skin="dagua"] .view[data-view="bank"] {
+  animation:bank-view-fade-in .26s var(--ease-out) both;
+}
+
+/* 26.0b 抽屉打开时提升题库视图层级，使抽屉/遮罩盖过顶栏（z-index:12） */
+html[data-skin="dagua"] .view[data-view="bank"]:has(.bank-tree-side.is-open) {
+  position:relative;
+  z-index:20;
+}
+
+/* 26.1 双列 → 单列：题卡流全宽 */
+html[data-skin="dagua"] [data-view="bank"] .bank-main {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) !important;
+}
+
+/* 26.2 目录抽屉：复用试题栏抽屉规格，左侧贴边悬浮（默认移出左侧之外） */
+html[data-skin="dagua"] [data-view="bank"] .bank-tree-side {
+  position:fixed;
+  top:10px;
+  right:auto;
+  bottom:10px;
+  left:10px;
+  z-index:230;
+  display:flex;
+  flex-direction:column;
+  width:min(480px, calc(100vw - 20px));
+  min-width:0;
+  max-width:none;
+  border:1px solid var(--stroke-strong);
+  border-radius:var(--radius);
+  background:var(--surface);
+  box-shadow:var(--sh-3);
+  overflow:hidden;
+  visibility:hidden;
+  transform:translateX(calc(-100% - 20px));
+  transition:transform .45s var(--ease), visibility 0s linear .45s;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-tree-side.is-open {
+  transform:none;
+  visibility:visible;
+  transition:transform .45s var(--ease), visibility 0s linear 0s;
+}
+
+/* 26.3 抽屉头部：标题 + 关闭（左右留白对齐试题栏抽屉） */
+html[data-skin="dagua"] .bank-tree-drawer-head {
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  height:54px;
+  padding:0 12px 0 20px;
+  border-bottom:1px solid var(--sep);
+  background:var(--surface);
+}
+html[data-skin="dagua"] .bank-tree-drawer-title {
+  color:var(--text);
+  font-size:17px;
+  font-weight:600;
+  letter-spacing:-.01em;
+}
+html[data-skin="dagua"] .bank-tree-close {
+  display:inline-grid;
+  place-items:center;
+  width:32px;
+  height:32px;
+  padding:0;
+  border:1px solid transparent;
+  border-radius:var(--r-sm);
+  background:transparent;
+  color:var(--text-2);
+  cursor:pointer;
+  transition:background-color .16s ease, color .16s ease;
+}
+html[data-skin="dagua"] .bank-tree-close:hover {
+  background:var(--surface-2);
+  color:var(--text);
+}
+html[data-skin="dagua"] .bank-tree-close .icon {
+  width:16px;
+  height:16px;
+}
+
+/* 26.4 抽屉内树区：撑满剩余高度，候选列表独立滚动 */
+/* 26.4b 抽屉宽 480：目录树头部一行排下（标签 + 重置 + 折叠/展开），不再折两行 */
+html[data-skin="dagua"] [data-view="bank"] .bank-tree-side .filter-tree-bar-head {
+  flex-direction:row !important;
+  align-items:center !important;
+  flex-wrap:nowrap;
+  gap:10px;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-tree-side .filter-tree-bar-head #filter-tree-tabs {
+  flex:0 1 auto;
+  min-width:0;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-tree-side .filter-tree-bar-head .filter-reset {
+  align-self:center;
+  margin:0;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-tree-side .filter-tree-bar-actions {
+  margin-left:auto;
+  flex-wrap:nowrap;
+  gap:6px;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-tree-side .filter-tree-bulk .btn {
+  padding:0 7px;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-tree-side .filter-tree-bar {
+  flex:1 1 auto;
+  display:flex;
+  flex-direction:column;
+  height:auto !important;
+  min-height:0 !important;
+  padding:12px 16px 14px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  overflow:hidden;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-tree-side .filter-tree-body {
+  flex:1 1 auto;
+  min-height:0 !important;
+  max-height:none !important;
+  overflow:auto;
+  padding:2px 1px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-tree-side .filter-tree-selected {
+  flex:0 0 auto;
+  max-height:84px;
+  overflow:auto;
+}
+
+/* 26.5 遮罩：与试题栏抽屉同一遮罩值（--scrim），只在抽屉打开时出现 */
+html[data-skin="dagua"] [data-view="bank"] .bank-tree-scrim {
+  position:fixed;
+  inset:0;
+  z-index:225;
+  display:block;
+  width:100%;
+  height:100%;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:var(--scrim);
+  cursor:pointer;
+  animation:bank-scrim-in .3s ease both;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-tree-scrim[hidden] {
+  display:none !important;
+}
+@keyframes bank-scrim-in {
+  from { opacity:0; }
+  to   { opacity:1; }
+}
+
+/* 26.6 工具栏「目录」触发按钮 */
+html[data-skin="dagua"] [data-view="bank"] .bank-tree-toggle {
+  flex:0 0 auto;
+  gap:6px;
+  height:33px;
+  padding:0 11px;
+  font-size:12.5px;
+  white-space:nowrap;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-tree-toggle .icon {
+  width:15px;
+  height:15px;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-tree-toggle[aria-expanded="true"] {
+  color:var(--accent) !important;
+  border-color:color-mix(in srgb, var(--accent) 34%, var(--stroke)) !important;
+  background:var(--accent-soft) !important;
+}
+
+/* 26.7 旧窄屏「筛选」抽屉按钮退役：目录唯一入口为「目录」按钮 */
+html[data-skin="dagua"] [data-view="bank"] #bank-filter-toggle {
+  display:none !important;
+}
+
+/* 26.7b 抽屉打开时收起右下角「元数据」悬浮按钮（其自身层级 2147482000，会盖在抽屉上） */
+html[data-skin="dagua"]:has(.bank-tree-side.is-open) .meta-palette-toggle {
+  display:none !important;
+}
+
+/* 26.8 窄屏兜底：工具栏按钮不换行错位，抽屉宽度跟随视口 */
+@media (max-width:980px) {
+  html[data-skin="dagua"] [data-view="bank"] .bank-tree-toggle span { display:none; }
+  html[data-skin="dagua"] [data-view="bank"] .bank-tree-toggle { padding:0 9px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-skin="dagua"] [data-view="bank"] .bank-tree-side,
+  html[data-skin="dagua"] [data-view="bank"] .bank-tree-side.is-open,
+  html[data-skin="dagua"] [data-view="bank"] .bank-tree-scrim,
+  html[data-skin="dagua"] .view[data-view="bank"] {
+    transition:none !important;
+    animation:none !important;
+  }
+}
+
+/* ============================================================================
+   27. 首页 · 指标区重排（2026-12-28）
+   ----------------------------------------------------------------------------
+   原三张等宽卡片横排、统一主题色径向渐变底 → 改为「左侧主卡通高 + 右侧两张上下叠」：
+     左：题库总量（主卡，24px 圆角，无衬线大数字 + 趋势线）
+     右上：精品卷   右下：题目核对（列表 + 进度）
+   白纸表面 + 发丝描边 + 单层轻影；主数字用宋体墨色，主题色只留给短竖条、
+   趋势线、进度与图标，避免三张卡被同一强调色铺满。
+   只新写裁决层样式，DOM / id / 数据逻辑不动；仍用 --home-lead-h 与容器查询。
+   ========================================================================== */
+
+/* 27.1 卡片网格：替代原四列 + 垂直居中位移 */
+html[data-skin="dagua"] .dash-stats {
+  --home-gap:clamp(12px, 1.1vw, 18px);
+  --home-gap-y:clamp(14px, 3vh, 32px);
+  display:grid;
+  grid-template-columns:minmax(0, 1.06fr) minmax(0, .94fr);
+  grid-template-rows:auto minmax(0, 1fr);
+  align-items:stretch;
+  gap:var(--home-gap);
+  width:100%;
+  height:clamp(300px, calc(100cqh - var(--home-lead, 154px) - var(--home-gap-y) * 2), 524px);
+  margin:auto;
+  transform:none;
+}
+html[data-skin="dagua"] .dash-stats .dash-divider { display:none !important; }
+
+html[data-skin="dagua"] .home-single .stat-card--hero { grid-column:1; grid-row:1 / span 2; }
+html[data-skin="dagua"] .home-single .stat-card:not(.stat-card--hero):not(.stat-card--review) { grid-column:2; grid-row:1; }
+html[data-skin="dagua"] .home-single .stat-card--review { grid-column:2; grid-row:2; }
+
+/* 27.2 卡片共性：白纸表面 + 发丝描边 + 单层轻影 */
+html[data-skin="dagua"] .home-single .stat-card {
+  position:relative;
+  aspect-ratio:auto;
+  height:auto;
+  min-height:0;
+  padding:clamp(18px, 2.4vh, 26px) clamp(20px, 2vw, 28px);
+  gap:0;
+  border:1px solid var(--stroke) !important;
+  border-radius:var(--r-lg) !important;
+  background:var(--surface) !important;
+  box-shadow:var(--sh-1) !important;
+  transition:border-color .2s ease, box-shadow .22s ease !important;
+}
+html[data-skin="dagua"] .home-single .stat-card--hero {
+  border-radius:var(--r-xl) !important;
+  border-color:var(--stroke) !important;
+  background:
+    radial-gradient(120% 85% at 100% 0%, color-mix(in srgb, var(--home-tint) 7%, transparent), transparent 62%),
+    var(--surface) !important;
+  box-shadow:var(--sh-2) !important;
+}
+html[data-skin="dagua"] .home-single .stat-card[data-goto]:hover {
+  transform:none;
+  border-color:color-mix(in srgb, var(--home-tint) 34%, var(--stroke)) !important;
+  box-shadow:var(--sh-2) !important;
+}
+html[data-skin="dagua"] .home-single .stat-card--hero[data-goto]:hover {
+  box-shadow:var(--sh-3) !important;
+}
+html[data-skin="dagua"] .home-single .stat-card[data-goto]:active { transform:scale(.994); }
+
+/* 27.3 标题行：主题色短竖条 + 字距（原为整行主题色文字） */
+html[data-skin="dagua"] .home-single .stat-head { order:1; flex:none; align-items:center; justify-content:space-between; gap:10px; }
+html[data-skin="dagua"] .home-single .stat-label {
+  display:inline-flex;
+  align-items:center;
+  gap:9px;
+  font-size:13px !important;
+  font-weight:600 !important;
+  letter-spacing:.08em !important;
+  color:var(--text-2) !important;
+}
+html[data-skin="dagua"] .home-single .stat-label::before {
+  content:"";
+  flex:none;
+  width:3px;
+  height:13px;
+  border-radius:2px;
+  background:var(--home-accent);
+}
+html[data-skin="dagua"] .home-single .stat-icon {
+  width:34px;
+  height:34px;
+  border-radius:10px;
+  border:1px solid color-mix(in srgb, var(--home-tint) 16%, var(--stroke)) !important;
+  background:color-mix(in srgb, var(--home-tint) 6%, var(--surface)) !important;
+  color:var(--home-accent) !important;
+}
+html[data-skin="dagua"] .home-single .stat-icon .icon { width:16px; height:16px; }
+html[data-skin="dagua"] .home-single .stat-trend {
+  display:inline-flex;
+  align-items:baseline;
+  gap:4px;
+  padding:2px 10px !important;
+  border:1px solid color-mix(in srgb, var(--home-tint) 22%, var(--stroke)) !important;
+  border-radius:var(--r-pill) !important;
+  background:var(--home-wash) !important;
+  color:var(--home-accent) !important;
+  font-family:var(--f-mono) !important;
+  font-size:12px !important;
+  font-weight:600 !important;
+  line-height:1.5;
+}
+html[data-skin="dagua"] .home-single .stat-trend small {
+  font-family:var(--f-ui) !important;
+  font-size:11.5px !important;
+  font-weight:500 !important;
+  color:color-mix(in srgb, var(--home-accent) 70%, var(--text-3)) !important;
+}
+
+/* 27.4 大数字：界面无衬线 600 + 等宽数字（2026-12-28 由宋体改回：宋体大字号发糊发闷，
+   系统字体数字轮廓干净、基线稳；font-variant-numeric 保证数字等宽不跳） */
+html[data-skin="dagua"] .home-single .stat-value {
+  order:2;
+  flex:none;
+  margin-top:clamp(22px, 5vh, 52px);
+  font-family:var(--f-ui) !important;
+  font-size:clamp(66px, 7.4vw, 118px) !important;
+  font-weight:600 !important;
+  letter-spacing:-.04em !important;
+  line-height:.9;
+  color:var(--text) !important;
+  font-variant-numeric:tabular-nums lining-nums;
+  font-feature-settings:"tnum" 1, "lnum" 1;
+}
+html[data-skin="dagua"] .home-single .stat-card:not(.stat-card--hero):not(.stat-card--review) .stat-value {
+  margin-top:clamp(10px, 2vh, 18px);
+  font-size:clamp(40px, 3.8vw, 58px) !important;
+}
+html[data-skin="dagua"] .home-single .stat-value small {
+  margin-left:8px;
+  font-family:var(--f-ui) !important;
+  font-size:14px !important;
+  font-weight:500 !important;
+  letter-spacing:.02em !important;
+  color:var(--text-3) !important;
+}
+html[data-skin="dagua"] .home-single .stat-detail {
+  order:3;
+  margin-top:10px;
+  font-size:13px !important;
+  line-height:1.55;
+  color:var(--text-2) !important;
+}
+
+/* 27.5 趋势线：贴底，主题色描边 + 极淡填充 */
+html[data-skin="dagua"] .home-single .stat-spark {
+  order:3;
+  position:static !important;
+  flex:0 0 auto;
+  height:clamp(64px, 15vh, 140px);
+  margin-top:auto;
+  opacity:1 !important;
+  pointer-events:none;
+}
+html[data-skin="dagua"] .home-single .stat-spark[hidden] { display:none !important; }
+html[data-skin="dagua"] .home-single .stat-spark svg { width:100%; height:100%; overflow:visible; }
+html[data-skin="dagua"] .home-single .spark-line { stroke:var(--home-accent) !important; stroke-width:2; }
+html[data-skin="dagua"] .home-single .spark-area { fill:var(--home-accent) !important; fill-opacity:.1 !important; }
+html[data-skin="dagua"] .home-single .spark-dot { fill:var(--home-accent) !important; }
+
+/* 27.6 底栏：发丝分隔线压住卡片底边 */
+html[data-skin="dagua"] .home-single .stat-foot {
+  order:4;
+  position:static !important;
+  flex:none;
+  margin-top:clamp(10px, 1.8vh, 16px);
+  padding-top:12px;
+  border-top:1px solid var(--sep);
+  font-size:12.5px !important;
+  line-height:1.4;
+  color:var(--text-3) !important;
+}
+html[data-skin="dagua"] .home-single .stat-foot .dot {
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:var(--home-accent) !important;
+}
+html[data-skin="dagua"] .home-single .stat-foot b {
+  font-family:var(--f-mono);
+  font-weight:600;
+  color:var(--home-accent) !important;
+}
+
+/* 27.7 题目核对卡：按钮与列表收成更轻的层级 */
+html[data-skin="dagua"] .home-single .stat-card--review {
+  padding:clamp(14px, 2vh, 20px) clamp(16px, 1.5vw, 22px);
+  cursor:default;
+}
+html[data-skin="dagua"] .review-btn {
+  padding:2px 10px;
+  border:1px solid var(--stroke) !important;
+  background:transparent !important;
+  color:var(--text-2) !important;
+  font-size:11px !important;
+}
+html[data-skin="dagua"] .review-btn:hover:not(:disabled) {
+  border-color:color-mix(in srgb, var(--home-tint) 40%, transparent) !important;
+  background:var(--home-wash) !important;
+  color:var(--home-accent) !important;
+}
+html[data-skin="dagua"] .review-btn.review-run {
+  flex:none;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  height:32px;
+  margin-top:10px;
+  padding:0 10px !important;
+  border:1px solid color-mix(in srgb, var(--home-tint) 22%, var(--stroke)) !important;
+  border-radius:var(--r-sm) !important;
+  background:color-mix(in srgb, var(--home-tint) 6%, var(--surface)) !important;
+  color:var(--home-accent) !important;
+  font-size:12px !important;
+  font-weight:600 !important;
+}
+html[data-skin="dagua"] .review-btn.review-run:hover:not(:disabled) {
+  border-color:color-mix(in srgb, var(--home-tint) 44%, transparent) !important;
+  background:color-mix(in srgb, var(--home-tint) 11%, var(--surface)) !important;
+}
+html[data-skin="dagua"] .review-list { margin-top:12px; }
+html[data-skin="dagua"] .review-row {
+  flex:1 1 0;
+  min-height:26px;
+  max-height:42px;
+  border-bottom:1px solid var(--sep);
+}
+html[data-skin="dagua"] .review-id { font-size:12px !important; }
+html[data-skin="dagua"] .review-type { font-size:11px !important; }
+html[data-skin="dagua"] .review-foot { padding-top:12px; gap:6px; }
+html[data-skin="dagua"] .review-progress { height:5px; background:color-mix(in srgb, var(--home-tint) 10%, var(--sep)); }
+html[data-skin="dagua"] .review-progress > i { background:var(--home-accent); }
+
+/* 27.8 矮视口：数字与留白收紧，保持一屏不滚动 */
+@media (max-height:760px) {
+  html[data-skin="dagua"] .home-single .stat-value {
+    font-size:clamp(48px, 5.6vw, 80px) !important;
+    margin-top:clamp(14px, 3vh, 28px);
+  }
+  html[data-skin="dagua"] .home-single .stat-card:not(.stat-card--hero):not(.stat-card--review) .stat-value {
+    font-size:clamp(34px, 3.2vw, 46px) !important;
+  }
+  html[data-skin="dagua"] .home-single .stat-spark { height:clamp(40px, 8vh, 72px); }
+}
+
+/* 27.9 窄屏：单列自然高度，整页可滚动 */
+@media (max-width:1020px) {
+  html[data-skin="dagua"] .viewport:has(.view[data-view="home"]:not([hidden])) { overflow:auto; }
+  html[data-skin="dagua"] .view[data-view="home"] { height:auto; min-height:100%; overflow:visible; }
+  html[data-skin="dagua"] .home-single {
+    height:auto;
+    min-height:calc(100vh - var(--topbar, 60px) - 24px);
+    container-type:normal;
+    gap:18px;
+  }
+  html[data-skin="dagua"] .dash-stats {
+    grid-template-columns:minmax(0, 1fr);
+    grid-template-rows:none;
+    height:auto;
+    margin:0;
+    transform:none;
+  }
+  html[data-skin="dagua"] .home-single .stat-card--hero,
+  html[data-skin="dagua"] .home-single .stat-card:not(.stat-card--hero):not(.stat-card--review),
+  html[data-skin="dagua"] .home-single .stat-card--review {
+    grid-column:1;
+    grid-row:auto;
+  }
+  html[data-skin="dagua"] .home-single .stat-card--hero { min-height:280px; }
+  html[data-skin="dagua"] .home-single .stat-card:not(.stat-card--hero):not(.stat-card--review) { min-height:196px; }
+  html[data-skin="dagua"] .home-single .stat-card--review { min-height:300px; }
+}
+
+/* ============================================================================
+   28. 入库页 · 入口重排（2026-12-28）
+   ----------------------------------------------------------------------------
+   原来「两卡 + 一张窄金卡」三列悬在屏幕正中 → 改为版心内自上而下：
+     左对齐大标题 + 一句说明  →  两张等宽入口卡  →  待确认暂存整行条
+   卡片沿用首页同一套白纸表面 / 发丝描边 / 单层轻影；强调色只点缀图标与卡片顶部短线。
+   ========================================================================== */
+html[data-skin="dagua"] [data-view="manage"] .manage-panel.manage-panel--entry {
+  padding:0;
+}
+/* 入库视图只做透明度淡入：原 .view 的 view-in 带 translateY(8px)，会让 .viewport(auto)
+   在动画期间临时溢出、冒出纵向滚动条，动画结束后滚动条消失 → 整页向右跳约 7px */
+html[data-skin="dagua"] .view[data-view="manage"] {
+  animation:bank-view-fade-in .26s var(--ease-out) both;
+}
+html[data-skin="dagua"] .intake-entry {
+  width:100%;
+  max-width:none;
+  margin:0;
+  padding:clamp(24px, 5vh, 56px) 0 28px;
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
+  align-items:stretch;
+  gap:clamp(14px, 1.4vw, 20px);
+  animation:bank-view-fade-in .26s var(--ease-out) both;
+}
+/* 原入口动画带 translateY(6px)，同样会在恒高滚动容器里造成临时溢出 / 跳动，统一改纯淡入 */
+html[data-skin="dagua"] .intake-entry[hidden] { display:none !important; }
+
+/* 28.1 标题区 */
+html[data-skin="dagua"] .intake-lead { grid-column:1 / -1; margin-bottom:clamp(2px, 1vh, 10px); }
+html[data-skin="dagua"] .intake-lead h1 {
+  margin:0;
+  font-family:var(--f-ui) !important;
+  font-size:clamp(34px, 3.4vw, 46px);
+  font-weight:700;
+  letter-spacing:-.03em;
+  line-height:1.15;
+  color:var(--text);
+}
+html[data-skin="dagua"] .intake-lead p {
+  margin:12px 0 0;
+  max-width:60ch;
+  font-size:15px;
+  line-height:1.7;
+  color:var(--text-2);
+}
+
+/* 28.2 入口卡 */
+html[data-skin="dagua"] .intake-entry-card {
+  min-height:clamp(240px, 34vh, 320px);
+  padding:clamp(26px, 3.4vh, 36px) clamp(24px, 2.6vw, 36px) clamp(24px, 3vh, 30px);
+  gap:0;
+  border:1px solid var(--stroke) !important;
+  border-radius:var(--r-lg) !important;
+  background:var(--surface) !important;
+  box-shadow:var(--sh-1) !important;
+  transition:border-color .2s ease, box-shadow .22s ease !important;
+}
+html[data-skin="dagua"] .intake-entry-card::before {
+  content:"";
+  position:absolute;
+  top:0;
+  left:clamp(24px, 2.6vw, 36px);
+  width:40px;
+  height:3px;
+  border-radius:0 0 4px 4px;
+  background:var(--entry-tint);
+  opacity:.9;
+}
+html[data-skin="dagua"] .intake-entry-card:hover {
+  transform:none;
+  border-color:color-mix(in srgb, var(--entry-tint) 30%, var(--stroke)) !important;
+  box-shadow:var(--sh-2) !important;
+}
+html[data-skin="dagua"] .intake-entry-head { gap:16px; }
+html[data-skin="dagua"] .intake-entry-icon {
+  width:56px;
+  height:56px;
+  border:1px solid color-mix(in srgb, var(--entry-tint) 16%, var(--stroke));
+  border-radius:16px;
+  background:color-mix(in srgb, var(--entry-tint) 6%, var(--surface));
+  color:var(--entry-tint);
+}
+html[data-skin="dagua"] .intake-entry-icon .icon { width:26px; height:26px; }
+html[data-skin="dagua"] .intake-entry-head h2 {
+  font-family:var(--f-ui) !important;
+  font-size:clamp(21px, 1.9vw, 24px);
+  font-weight:700;
+  letter-spacing:-.02em;
+  color:var(--text);
+}
+html[data-skin="dagua"] .intake-entry-desc {
+  margin:18px 0 0;
+  max-width:42ch;
+  font-size:14px;
+  line-height:1.75;
+  color:var(--text-2);
+}
+html[data-skin="dagua"] .intake-entry-actions {
+  margin-top:auto;
+  padding-top:28px;
+  gap:8px;
+}
+html[data-skin="dagua"] .intake-entry-actions .btn {
+  min-height:38px !important;
+  padding:0 16px !important;
+  border-radius:var(--r-sm) !important;
+  font-size:13px !important;
+  font-weight:600;
+}
+html[data-skin="dagua"] .intake-entry-card .btn--ghost {
+  border-color:var(--stroke-strong);
+  color:var(--text);
+}
+html[data-skin="dagua"] .intake-entry-resume {
+  margin-top:12px;
+  align-self:flex-start;
+  font-size:12.5px;
+  font-weight:600;
+  color:var(--entry-tint);
+}
+
+/* 28.3 待确认暂存入口：原 68px 整行横条已退役（2026-12-28），
+   改为入库页头右上「待确认暂存 · 计数」按钮 + 左侧抽屉，样式见 §29.5 / §31 */
+
+/* 28.4 窄屏：单列 */
+@media (max-width:900px) {
+  html[data-skin="dagua"] .intake-entry { grid-template-columns:minmax(0, 1fr); padding-top:18px; gap:12px; }
+  html[data-skin="dagua"] .intake-entry-card { min-height:0; padding:22px 20px; }
+  html[data-skin="dagua"] .intake-entry-card::before { left:20px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-skin="dagua"] .view[data-view="manage"],
+  html[data-skin="dagua"] .intake-entry,
+  html[data-skin="dagua"] .intake-staging-toggle { animation:none !important; transition:none !important; }
+  html[data-skin="dagua"] .intake-entry-card { transition:none !important; }
+}
+
+/* ============================================================================
+   29. 首页 / 入库 · 页头与卡片体系二次统一（2026-12-28）
+   ----------------------------------------------------------------------------
+   依据《题库系统前端设计规范》：
+     · Display 36 / 700 —— 首页问候与页面大标题同一档，两页 h1 同字号
+     · 页头容器统一 144px（8px × 18）+ 段间距 12px，两页卡片区从同一 y 起排
+     · 内容左右 14px —— 与题库 / 精品卷 / 回收站同一条左缘（x = 154）
+     · 卡片：两列等宽 / gap 16 / 圆角 18（面板档）/ 内距 24 / 单层轻影
+     · 卡片头：3px 主题色竖条 + 16/600（Headline）标题，右上 40px 图标胶囊
+     · 卡片区总高上限 524：两页外框同高同比，矮屏按剩余高度收缩
+   ========================================================================== */
+
+/* 29.1 两页共用令牌 */
+html[data-skin="dagua"] .view[data-view="home"],
+html[data-skin="dagua"] .view[data-view="manage"] {
+  --pg-head-h:144px;
+  --pg-gap:16px;
+  --pg-pad:24px;
+  --pg-block-h:clamp(300px, calc(100dvh - var(--topbar, 60px) - 18px - var(--pg-head-h) - var(--pg-gap)), 524px);
+  /* 两页共用同一条顶部留白：首页按 524 块高居中后的剩余量，入库照用 → 两页 h1 / 卡片顶永远同一 y */
+  --pg-top-offset:clamp(0px, calc((100dvh - var(--topbar, 60px) - 18px - var(--pg-head-h) - var(--pg-gap) - 524px) / 2), 72px);
+}
+html[data-skin="dagua"] .view[data-view="home"] {
+  padding:8px 14px 10px;
+  --home-greet-fs:clamp(28px, 2.6vw, 36px);
+  --home-poem-fs:14px;
+}
+
+/* 29.2 页头：同字号、同左缘、同高；副文案同一节奏（12px 段落间距） */
+html[data-skin="dagua"] .home-lead,
+html[data-skin="dagua"] .home-top,
+html[data-skin="dagua"] .intake-lead { min-height:var(--pg-head-h); }
+html[data-skin="dagua"] .home-lead {
+  justify-content:flex-start;
+  gap:12px;
+}
+html[data-skin="dagua"] .home-greeting h1 {
+  font-weight:700 !important;
+  letter-spacing:-.02em;
+}
+html[data-skin="dagua"] .home-poem .poem-title {
+  margin-bottom:2px;
+  font-size:15px !important;
+  line-height:1.5;
+}
+/* 页头两列：左列标题 + 副文案，右列顶部「待确认暂存」触发按钮（原横条已退役） */
+html[data-skin="dagua"] .intake-lead {
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) auto;
+  grid-template-rows:auto auto;
+  align-content:start;
+  align-items:start;
+  column-gap:16px;
+  row-gap:12px;
+  margin-bottom:0;
+}
+html[data-skin="dagua"] .intake-lead h1 {
+  grid-column:1;
+  grid-row:1;
+  font-family:var(--f-ui) !important;
+  font-size:clamp(28px, 2.6vw, 36px);
+  font-weight:700;
+  letter-spacing:-.02em;
+  line-height:1.15;
+}
+html[data-skin="dagua"] .intake-lead p {
+  grid-column:1;
+  grid-row:2;
+  margin:0;
+  max-width:56ch;
+  font-size:15px;
+  line-height:1.6;
+  color:var(--text-2);
+}
+
+/* 29.3 首页：两列等宽卡片 + 统一圆角 / 内距 / 卡头 */
+/* 顶部留白取共用变量 → 首页与入库的 h1 与卡片顶同 y（矮屏自动归零） */
+html[data-skin="dagua"] .home-single { gap:var(--pg-gap); padding-top:var(--pg-top-offset); }
+html[data-skin="dagua"] .home-single > .home-top { margin-top:0; }
+html[data-skin="dagua"] .dash-stats {
+  grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows:repeat(2, minmax(0, 1fr));
+  gap:var(--pg-gap);
+  height:var(--pg-block-h);
+  margin:0;
+}
+/* 右列两卡等分（524 = 254 + 16 + 254），与入库入口卡同尺寸 */
+html[data-skin="dagua"] .home-single .review-row {
+  min-height:0;
+  max-height:none;
+}
+html[data-skin="dagua"] .home-single .review-list { min-height:0; }
+html[data-skin="dagua"] .home-single .stat-card,
+html[data-skin="dagua"] .home-single .stat-card--hero {
+  padding:var(--pg-pad);
+  border-radius:var(--r-lg) !important;
+  border-color:var(--stroke) !important;
+  box-shadow:var(--sh-1) !important;
+}
+html[data-skin="dagua"] .home-single .stat-card--review { padding:var(--pg-pad); }
+html[data-skin="dagua"] .home-single .stat-head { min-height:40px; }
+html[data-skin="dagua"] .home-single .stat-label {
+  gap:10px;
+  font-size:16px !important;
+  font-weight:600 !important;
+  letter-spacing:.01em !important;
+}
+html[data-skin="dagua"] .home-single .stat-label::before { width:3px; height:15px; border-radius:2px; }
+html[data-skin="dagua"] .home-single .stat-icon {
+  width:40px;
+  height:40px;
+  border-radius:var(--r-sm);
+}
+html[data-skin="dagua"] .home-single .stat-icon .icon { width:20px; height:20px; }
+
+/* 29.4 入库：同网格、同圆角、同卡头（图标胶囊入卡头右上） */
+html[data-skin="dagua"] .intake-entry {
+  padding:var(--pg-top-offset) 0 0;
+  gap:var(--pg-gap);
+  grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
+  align-content:start;
+  margin-block:0;            /* 与首页一致：卡片区紧贴页头下方，同一 y 起排 */
+}
+@media (min-width:901px) {
+  html[data-skin="dagua"] .intake-entry-card { height:254px; }
+}
+html[data-skin="dagua"] .intake-entry-card {
+  min-height:0;
+  padding:var(--pg-pad);
+  border-radius:var(--r-lg) !important;
+  border-color:var(--stroke) !important;
+  box-shadow:var(--sh-1) !important;
+}
+html[data-skin="dagua"] .intake-entry-card::before { display:none; }
+html[data-skin="dagua"] .intake-entry-head {
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:10px;
+  min-height:40px;
+  width:100%;
+}
+html[data-skin="dagua"] .intake-entry-head h2 {
+  order:1;
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  font-size:16px !important;
+  font-weight:600;
+  letter-spacing:.01em;
+  color:var(--text);
+}
+html[data-skin="dagua"] .intake-entry-head h2::before {
+  content:"";
+  flex:none;
+  width:3px;
+  height:15px;
+  border-radius:2px;
+  background:var(--entry-tint);
+}
+html[data-skin="dagua"] .intake-entry-icon {
+  order:2;
+  margin-left:auto;
+  width:40px;
+  height:40px;
+  border-radius:var(--r-sm);
+}
+html[data-skin="dagua"] .intake-entry-icon .icon { width:20px; height:20px; }
+html[data-skin="dagua"] .intake-entry-desc {
+  margin:16px 0 0;
+  max-width:44ch;
+  font-size:15px;
+  line-height:1.7;
+  color:var(--text-2);
+}
+/* 卡内排版：卡头贴顶 → 说明紧跟 → 操作沉底（与首页卡头 / 底栏同一节奏） */
+html[data-skin="dagua"] .intake-entry-card { justify-content:flex-start; }
+html[data-skin="dagua"] .intake-entry-actions {
+  margin-top:auto;
+  padding-top:16px;
+  gap:8px;
+}
+html[data-skin="dagua"] .intake-entry-actions .btn { min-height:40px !important; }
+html[data-skin="dagua"] .intake-entry-resume { font-size:13px; }
+
+/* 29.5 待确认暂存触发按钮：页头右上，待确认 = 注意 = 金（仅金描边 + 金色徽标，不做大色块） */
+html[data-skin="dagua"] .intake-staging-toggle {
+  grid-column:2;
+  grid-row:1 / span 2;
+  align-self:start;
+  margin-top:2px;
+  flex:none;
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  height:36px;
+  min-height:36px !important;
+  padding:0 12px !important;
+  border:1px solid var(--stroke) !important;
+  border-radius:var(--r-sm) !important;
+  background:var(--surface) !important;
+  box-shadow:var(--sh-1) !important;
+  color:var(--text-2) !important;
+  font-size:13px !important;
+  font-weight:600;
+  white-space:nowrap;
+  transition:border-color .2s ease, background-color .2s ease, color .2s ease, box-shadow .22s ease, opacity .2s ease !important;
+}
+html[data-skin="dagua"] .intake-staging-toggle .icon {
+  flex:none;
+  width:16px;
+  height:16px;
+}
+html[data-skin="dagua"] .intake-staging-toggle .tag {
+  min-width:22px;
+  padding:1px 7px;
+  border-radius:var(--r-pill);
+  background:var(--surface-2);
+  color:var(--text-3);
+  font-family:var(--f-mono);
+  font-size:11.5px;
+  font-weight:600;
+  line-height:1.5;
+  text-align:center;
+}
+html[data-skin="dagua"] .intake-staging-toggle:hover:not(:disabled) {
+  border-color:color-mix(in srgb, var(--gold) 56%, var(--stroke)) !important;
+  box-shadow:var(--sh-2) !important;
+}
+html[data-skin="dagua"] .intake-staging-toggle.has-items {
+  border-color:color-mix(in srgb, var(--gold) 58%, var(--stroke)) !important;
+  color:var(--text) !important;
+}
+html[data-skin="dagua"] .intake-staging-toggle.has-items .icon { color:var(--gold-t); }
+/* 计数徽标：金底 22% + 深金字（白字压金底对比不足 3:1，改用深金保证可读） */
+html[data-skin="dagua"] .intake-staging-toggle.has-items .tag {
+  border:1px solid color-mix(in srgb, var(--gold) 46%, var(--stroke));
+  background:color-mix(in srgb, var(--gold) 20%, var(--surface));
+  color:var(--gold-t);
+}
+html[data-skin="dagua"] .intake-staging-toggle[aria-expanded="true"] {
+  border-color:var(--gold) !important;
+  background:color-mix(in srgb, var(--gold) 10%, var(--surface)) !important;
+  color:var(--text) !important;
+  box-shadow:var(--sh-1) !important;
+}
+/* 禁用态：42% 不透明度 + 不响应悬停/点击（清单 P06） */
+html[data-skin="dagua"] .intake-staging-toggle:disabled {
+  opacity:.42 !important;
+  pointer-events:none;
+  box-shadow:none !important;
+}
+
+/* 29.6 矮视口与窄屏：内距同步收紧，窄屏回归自然流 */
+@media (max-height:720px) {
+  html[data-skin="dagua"] .view[data-view="home"],
+  html[data-skin="dagua"] .view[data-view="manage"] { --pg-pad:20px; }
+}
+@media (max-height:620px) {
+  html[data-skin="dagua"] .view[data-view="home"] { --home-poem-fs:11.5px; }
+}
+@media (max-width:1020px) {
+  html[data-skin="dagua"] .home-lead,
+  html[data-skin="dagua"] .home-top { min-height:0; }
+  html[data-skin="dagua"] .home-single { gap:18px; padding-top:0; }
+  html[data-skin="dagua"] .home-single > .home-top { margin-top:0; }
+  html[data-skin="dagua"] .intake-entry { padding-top:0; }
+  html[data-skin="dagua"] .dash-stats {
+    grid-template-columns:minmax(0, 1fr);
+    grid-template-rows:none;
+    height:auto;
+    margin:0;
+  }
+}
+@media (max-width:900px) {
+  html[data-skin="dagua"] .intake-entry {
+    height:auto;
+    grid-template-columns:minmax(0, 1fr);
+    grid-template-rows:none;
+    padding:0 0 16px;
+    gap:12px;
+  }
+  html[data-skin="dagua"] .intake-lead { min-height:0; }
+  html[data-skin="dagua"] .intake-entry-card { height:auto; padding:20px; }
+  html[data-skin="dagua"] .intake-staging-toggle { height:34px; min-height:34px !important; }
+}
+
+/* ============================================================================
+   30. 精品卷 · 文件夹抽屉化 + 试卷详情底部抽屉（2026-12-28）
+   ----------------------------------------------------------------------------
+   · 左栏（试卷文件夹 / 书架 / 建卷操作）收进左侧抽屉，规格与题库目录抽屉一致：
+     距视口四边 10px、宽 min(480px, 100vw - 20px)、圆角 14、强描边、--sh-3、0.45s
+   · 页面改单列：顶部工具条承接视图切换 / 搜索 / 排序 / 刷新，试卷列表占满 1160 版心
+   · 试卷详情由「覆盖右栏的侧滑页」改为底部抽屉：从底部向上滑出，保留列表上下文；
+     遮罩 / ESC / 收起按钮 / 点遮罩均可关闭；不改既有渲染与状态 JS
+   ========================================================================== */
+
+/* 30.0 papers 视图入场动画去掉 translate（transform 会劫持 fixed 包含块），只保留淡入；
+   抽屉/详情打开时提升视图层级，使其盖过顶栏（z-index:12） */
+html[data-skin="dagua"] .view[data-view="papers"] {
+  animation:bank-view-fade-in .26s var(--ease-out) both;
+}
+html[data-skin="dagua"] .view[data-view="papers"]:has(.pg-side.pg-left.is-open),
+html[data-skin="dagua"] .view[data-view="papers"]:has(.pg-detail-pane.is-open) {
+  position:relative;
+  z-index:20;
+}
+
+/* 30.1 顶部工具条：文件夹按钮 + 搜索/排序/刷新 + 书架/列表切换 */
+html[data-skin="dagua"] #pg-page-list .pg-bar {
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  padding:0 0 10px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-side-toggle {
+  flex:0 0 auto;
+  gap:6px;
+  height:33px;
+  padding:0 11px;
+  font-size:12.5px;
+  white-space:nowrap;
+}
+html[data-skin="dagua"] #pg-page-list .pg-side-toggle .icon { width:15px; height:15px; }
+html[data-skin="dagua"] #pg-page-list .pg-side-toggle[aria-expanded="true"] {
+  color:var(--accent) !important;
+  border-color:color-mix(in srgb, var(--accent) 34%, var(--stroke)) !important;
+  background:var(--accent-soft) !important;
+}
+html[data-skin="dagua"] #pg-page-list .pg-bar .pg-left-controls {
+  flex:1 1 280px;
+  max-width:440px;
+  gap:6px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-bar .pg-left-controls input[type=search] {
+  height:33px;
+  min-height:33px;
+  padding:0 11px;
+  font-size:12.5px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-bar .pg-left-controls input[type=search]:focus {
+  outline:none;
+  border-color:var(--accent);
+}
+html[data-skin="dagua"] #pg-page-list .pg-bar .pg-left-controls select {
+  width:104px;
+  height:33px;
+  min-height:33px;
+  font-size:12px;
+  border-radius:var(--r-sm);
+}
+html[data-skin="dagua"] #pg-page-list .pg-bar .pg-refresh-btn {
+  width:33px;
+  height:33px;
+  min-height:33px;
+  line-height:31px;
+  border-radius:var(--r-sm);
+}
+html[data-skin="dagua"] #pg-page-list .pg-bar .pg-view-switch {
+  height:33px;
+  margin-left:auto;
+}
+html[data-skin="dagua"] #pg-page-list .pg-bar .pg-view-switch button {
+  height:29px;
+  padding:0 12px;
+  font-size:12px;
+  line-height:29px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-bar .pg-view-switch button.is-active {
+  color:var(--accent);
+}
+
+/* 30.2 单列：试卷列表占满版心（左栏脱离文档流成抽屉） */
+html[data-skin="dagua"] #pg-page-list .pg-layout {
+  grid-template-columns:minmax(0,1fr) !important;
+  gap:0;
+}
+html[data-skin="dagua"] #pg-page-list .pg-main {
+  position:static;
+  overflow:visible;
+}
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-list {
+  border-radius:var(--radius);
+}
+@media (min-width:961px) {
+  html[data-skin="dagua"] #pg-page-list .pg-list { padding-right:0; }
+}
+
+/* 30.3 左侧「试卷文件夹」抽屉：复用题库目录 / 试题栏抽屉规格 */
+html[data-skin="dagua"] #pg-page-list .pg-side.pg-left {
+  position:fixed;
+  top:10px;
+  right:auto;
+  bottom:10px;
+  left:10px;
+  z-index:230;
+  display:flex;
+  flex-direction:column;
+  gap:0;
+  width:min(480px, calc(100vw - 20px));
+  height:auto;
+  min-height:0;
+  max-height:none;
+  padding:0;
+  border:1px solid var(--stroke-strong);
+  border-radius:var(--radius);
+  background:var(--surface);
+  box-shadow:var(--sh-3);
+  overflow:hidden;
+  visibility:hidden;
+  transform:translateX(calc(-100% - 20px));
+  transition:transform .45s var(--ease), visibility 0s linear .45s;
+}
+html[data-skin="dagua"] #pg-page-list .pg-side.pg-left.is-open {
+  transform:none;
+  visibility:visible;
+  transition:transform .45s var(--ease), visibility 0s linear 0s;
+}
+
+/* 抽屉头部：标题 + 拖拽提示 + 关闭（与题库目录抽屉同高同留白） */
+html[data-skin="dagua"] #pg-page-list .pg-left-head {
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  height:54px;
+  min-height:54px;
+  padding:0 12px 0 20px;
+  border-bottom:1px solid var(--sep);
+  background:var(--surface);
+}
+html[data-skin="dagua"] #pg-page-list .pg-left-title--tree {
+  display:block;
+  font-size:17px;
+  font-weight:600;
+  letter-spacing:-.01em;
+  color:var(--text);
+}
+html[data-skin="dagua"] #pg-page-list .pg-left-title--shelf {
+  display:none;
+  margin-left:0;
+  font-size:11px;
+  line-height:1.3;
+  color:var(--text-3);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+html[data-skin="dagua"] #pg-view-list.is-shelf-view .pg-left-title--tree { display:block; }
+html[data-skin="dagua"] #pg-view-list.is-shelf-view .pg-left-title--shelf { display:block; }
+html[data-skin="dagua"] #pg-page-list .pg-side-close {
+  margin-left:auto;
+  flex:none;
+  display:inline-grid;
+  place-items:center;
+  width:32px;
+  height:32px;
+  padding:0;
+  border:1px solid transparent;
+  border-radius:var(--r-sm);
+  background:transparent;
+  color:var(--text-2);
+  cursor:pointer;
+  transition:background-color .16s ease, color .16s ease;
+}
+html[data-skin="dagua"] #pg-page-list .pg-side-close:hover {
+  background:var(--surface-2);
+  color:var(--text);
+}
+html[data-skin="dagua"] #pg-page-list .pg-side-close .icon { width:16px; height:16px; }
+
+/* 统计行 */
+html[data-skin="dagua"] #pg-page-list .pg-left-stats {
+  flex:0 0 auto;
+  padding:10px 20px 0;
+  min-height:0;
+}
+html[data-skin="dagua"] #pg-page-list .pg-left-stats .pg-count {
+  font-size:11.5px;
+}
+
+/* 抽屉内：书架区 / 目录树撑满剩余高度各自滚动 */
+html[data-skin="dagua"] #pg-page-list .pg-side.pg-left .pg-shelf-body {
+  flex:1 1 auto;
+  min-height:0;
+  padding:12px 16px 10px 20px;
+  gap:8px;
+  overflow:hidden;
+}
+html[data-skin="dagua"] #pg-page-list .pg-side.pg-left .pg-breadcrumb {
+  margin:0 0 8px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-side.pg-left .pg-left-tree {
+  flex:1 1 auto;
+  min-height:0;
+  padding:12px 16px 10px 20px;
+  overflow:auto;
+}
+
+/* 抽屉底部操作行 */
+html[data-skin="dagua"] #pg-page-list .pg-side.pg-left .pg-side-foot {
+  flex:0 0 auto;
+  margin-top:auto;
+  gap:8px;
+  padding:12px 16px 16px 20px;
+  border-top:1px solid var(--sep);
+}
+html[data-skin="dagua"] #pg-page-list .pg-side.pg-left .pg-side-foot .btn {
+  flex:1 1 auto;
+  min-width:0;
+  min-height:36px;
+  padding:6px 8px;
+  gap:5px;
+  font-size:12px;
+  white-space:nowrap;
+}
+html[data-skin="dagua"] #pg-page-list .pg-side.pg-left .pg-side-foot .pg-cart-badge {
+  font-size:10.5px;
+  padding:0 5px;
+}
+
+/* 左侧遮罩：与题库目录抽屉同一遮罩值 */
+html[data-skin="dagua"] #pg-page-list .pg-side-scrim {
+  position:fixed;
+  inset:0;
+  z-index:225;
+  display:block;
+  width:100%;
+  height:100%;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:var(--scrim);
+  cursor:pointer;
+  animation:bank-scrim-in .3s ease both;
+}
+html[data-skin="dagua"] #pg-page-list .pg-side-scrim[hidden] { display:none !important; }
+
+/* 抽屉打开时收起右下角「元数据」悬浮按钮（其层级 2147482000 会盖住抽屉） */
+html[data-skin="dagua"]:has(.pg-left.is-open) .meta-palette-toggle { display:none !important; }
+
+/* 30.4 试卷详情：底部抽屉（从底部向上滑出） */
+html[data-skin="dagua"] #pg-page-list .pg-detail-pane {
+  position:fixed;
+  inset:auto;
+  left:50%;
+  bottom:10px;
+  z-index:250;
+  width:min(1160px, calc(100vw - 20px));
+  height:min(82vh, 780px);
+  max-height:calc(100vh - 20px);
+  margin:0;
+  padding:0;
+  border:1px solid var(--stroke-strong);
+  border-radius:var(--radius);
+  background:var(--surface);
+  box-shadow:var(--sh-3);
+  overflow:hidden;
+  visibility:hidden;
+  pointer-events:none;
+  transform:translate(-50%, calc(100% + 20px));
+  transition:transform .45s var(--ease), visibility 0s linear .45s;
+}
+html[data-skin="dagua"] #pg-page-list .pg-detail-pane.is-open {
+  transform:translate(-50%, 0);
+  visibility:visible;
+  pointer-events:auto;
+  transition:transform .45s var(--ease), visibility 0s linear 0s;
+}
+html[data-skin="dagua"] #pg-page-list .pg-detail-pane:focus { outline:none; }
+html[data-skin="dagua"] #pg-page-list .pg-detail-pane-body {
+  flex:1 1 auto;
+  min-height:0;
+  overflow:hidden;
+}
+html[data-skin="dagua"] #pg-page-list .pg-detail-bar {
+  position:relative;
+  flex:0 0 auto;
+  padding:18px 20px 10px;
+  border-bottom:1px solid var(--sep);
+  background:var(--surface);
+}
+/* 顶部抓手：提示可上滑展开 / 下滑收起 */
+html[data-skin="dagua"] #pg-page-list .pg-detail-bar::before {
+  content:"";
+  position:absolute;
+  top:7px;
+  left:50%;
+  width:40px;
+  height:4px;
+  border-radius:2px;
+  background:var(--stroke-strong);
+  opacity:.8;
+  transform:translateX(-50%);
+}
+html[data-skin="dagua"] #pg-page-list .pg-detail-pane .pg-detail-top {
+  margin-bottom:0;
+}
+html[data-skin="dagua"] #pg-page-list .pg-detail-pane .pg-detail-scroll {
+  padding:0 22px 24px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-detail-pane .pg-detail-head {
+  padding-top:16px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-detail-pane .pg-detail-actions {
+  margin:12px 0 14px;
+}
+
+/* 详情遮罩：位于底部抽屉之下、页面之上 */
+html[data-skin="dagua"] #pg-page-list .pg-detail-scrim {
+  position:fixed;
+  inset:0;
+  z-index:245;
+  display:block;
+  width:100%;
+  height:100%;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:var(--scrim);
+  cursor:pointer;
+  animation:bank-scrim-in .3s ease both;
+}
+html[data-skin="dagua"] #pg-page-list .pg-detail-scrim[hidden] { display:none !important; }
+
+/* 精品卷「从题库选题」面板层级抬到抽屉 / 详情之上 */
+html[data-skin="dagua"] .pg-pick-sheet { z-index:320; }
+
+/* 30.5 窄屏兜底 */
+@media (max-width:980px) {
+  html[data-skin="dagua"] #pg-page-list .pg-side-toggle span { display:none; }
+  html[data-skin="dagua"] #pg-page-list .pg-side-toggle { padding:0 9px; }
+  html[data-skin="dagua"] #pg-page-list .pg-bar .pg-left-controls { max-width:none; }
+}
+@media (max-width:960px) {
+  html[data-skin="dagua"] #pg-page-list .pg-view .pg-detail-pane {
+    bottom:8px;
+    width:calc(100vw - 16px);
+    height:min(86vh, 780px);
+  }
+  html[data-skin="dagua"] #pg-page-list .pg-detail-pane .pg-detail-bar { padding:16px 14px 8px; }
+  html[data-skin="dagua"] #pg-page-list .pg-detail-pane .pg-detail-scroll { padding:0 14px 18px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-skin="dagua"] #pg-page-list .pg-side.pg-left,
+  html[data-skin="dagua"] #pg-page-list .pg-side.pg-left.is-open,
+  html[data-skin="dagua"] #pg-page-list .pg-detail-pane,
+  html[data-skin="dagua"] #pg-page-list .pg-detail-pane.is-open,
+  html[data-skin="dagua"] #pg-page-list .pg-side-scrim,
+  html[data-skin="dagua"] #pg-page-list .pg-detail-scrim,
+  html[data-skin="dagua"] .view[data-view="papers"] {
+    transition:none !important;
+    animation:none !important;
+  }
+}
+
+/* ============================================================================
+   31. 入库 · 待确认暂存抽屉化（2026-12-28）
+   ----------------------------------------------------------------------------
+   原「68px 整行横条 + 右侧 460px 抽屉」改为：
+     · 触发：入库页头右上「待确认暂存 · 计数」按钮（§29.5），禁用态 42% 不透明
+     · 抽屉：左侧悬浮，规格与题库目录抽屉 / 试题栏抽屉完全一致
+       距视口四边 10px、宽 min(480px, 100vw - 20px)、圆角 14、1px 强描边、
+       --surface 底、--sh-3、0.45s 缓出；遮罩用同一 --scrim，0.3s 淡入
+     · 头部 54px（17/600 标题 + 11px 说明 + 30px 刷新 + 32px 关闭），内容区独立滚动
+     · 关闭动画：覆写 staging-edit.css 的 [hidden]{display:none}，用 visibility/opacity
+       过渡保留滑出；不改 ID / 渲染逻辑 / 事件（焦点与 aria-expanded 由 app.js 末尾 IIFE 同步）
+   ========================================================================== */
+
+/* 31.1 遮罩：复用题库抽屉遮罩值；hidden 时保留节点做淡出，不可点不可见 */
+html[data-skin="dagua"] .staging-drawer-mask {
+  position:fixed;
+  inset:0;
+  z-index:225;
+  display:block;
+  width:100%;
+  height:100%;
+  background:var(--scrim);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  transition:opacity .3s ease, visibility 0s linear .45s;
+}
+html[data-skin="dagua"] .staging-drawer-mask[hidden] { display:block !important; }
+html[data-skin="dagua"] .staging-drawer-mask:not([hidden]) {
+  opacity:1;
+  visibility:visible;
+  pointer-events:auto;
+  transition:opacity .3s ease, visibility 0s linear 0s;
+}
+
+/* 31.2 抽屉本体：与 .bank-tree-side / .cart-drawer 同规格 */
+html[data-skin="dagua"] .staging-drawer {
+  position:fixed;
+  top:10px;
+  right:auto;
+  bottom:10px;
+  left:10px;
+  z-index:230;
+  display:flex;
+  flex-direction:column;
+  width:min(480px, calc(100vw - 20px));
+  height:auto;
+  border:1px solid var(--stroke-strong);
+  border-left:1px solid var(--stroke-strong);
+  border-radius:var(--radius);
+  background:var(--surface);
+  box-shadow:var(--sh-3);
+  overflow:hidden;
+  transform:translateX(calc(-100% - 20px));
+  transition:transform .45s var(--ease);
+  animation:none;
+}
+html[data-skin="dagua"] .staging-drawer-mask:not([hidden]) .staging-drawer { transform:none; }
+
+/* 31.3 头部：54px 单行，标题 17/600（对齐题库目录抽屉头） */
+html[data-skin="dagua"] .staging-drawer-head {
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  height:54px;
+  padding:0 12px 0 20px;
+  border-bottom:1px solid var(--sep);
+  background:var(--surface);
+}
+html[data-skin="dagua"] .staging-drawer-heading {
+  flex:1 1 auto;
+  min-width:0;
+  gap:2px;
+}
+html[data-skin="dagua"] .staging-drawer-heading strong {
+  font-size:17px;
+  font-weight:600;
+  letter-spacing:-.01em;
+  line-height:1.2;
+  color:var(--text);
+}
+html[data-skin="dagua"] .staging-drawer-heading small {
+  font-size:11px;
+  line-height:1.3;
+  color:var(--text-2);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+html[data-skin="dagua"] .staging-drawer-actions { gap:6px; }
+html[data-skin="dagua"] .staging-drawer-actions .btn {
+  min-height:30px;
+  padding:0 10px;
+  border-radius:var(--r-sm);
+  font-size:12px;
+}
+html[data-skin="dagua"] .staging-drawer .icon-btn {
+  display:inline-grid;
+  place-items:center;
+  flex:none;
+  width:32px;
+  height:32px;
+  padding:0;
+  border:1px solid transparent;
+  border-radius:var(--r-sm);
+  background:transparent;
+  color:var(--text-2);
+  font-size:0;
+  line-height:1;
+  cursor:pointer;
+  transition:background-color .16s ease, color .16s ease;
+}
+html[data-skin="dagua"] .staging-drawer .icon-btn:hover {
+  background:var(--surface-2);
+  color:var(--text);
+}
+html[data-skin="dagua"] .staging-drawer .icon-btn .icon { width:16px; height:16px; }
+
+/* 31.4 内容区：独立滚动，内距与题库抽屉一致 */
+html[data-skin="dagua"] .staging-drawer-body {
+  padding:12px 16px 16px 20px;
+}
+
+/* 31.5 抽屉打开时收起右下角「元数据」悬浮按钮（层级 2147482000 会盖住抽屉） */
+html[data-skin="dagua"]:has(.staging-drawer-mask:not([hidden])) .meta-palette-toggle {
+  display:none !important;
+}
+
+/* 31.6 减少动效 */
+@media (prefers-reduced-motion:reduce) {
+  html[data-skin="dagua"] .staging-drawer-mask,
+  html[data-skin="dagua"] .staging-drawer {
+    transition:none !important;
+    animation:none !important;
+  }
+}
+
+/* ============================================================================
+   32. 首页卡片：线条降重 + 编号降重（2026-12-29）
+   ----------------------------------------------------------------------------
+   · 趋势线：原 stroke-width:2 在 viewBox(320×74) 被非等比拉到 508×135 后，
+     视觉约 3.5~4px；改 vector-effect:non-scaling-stroke + 1.5px，恒定屏幕细线
+   · 趋势点：原 r=3.2 被拉成 10×12px 大椭圆；改 r=2.4（HTML）+ 2px 表面色
+     描边（同样 non-scaling-stroke），成干净小圆点
+   · 面积填充：原 §27.5 用纯色 fill-opacity:.1 覆盖了 #sparkFill 渐变，底边
+     成硬色块；改回渐变（顶部 15% → 底部透明），随主题色自动变色
+   · 分隔线：核对列表行线 / 底栏分隔线降到 6% 主题混合，避免压过内容
+   · 试题编号：纯黑 --text → 主题色 --home-accent、字重 600 → 500
+   ========================================================================== */
+html[data-skin="dagua"] .home-single .spark-line {
+  stroke-width:1.5px !important;
+  vector-effect:non-scaling-stroke;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+html[data-skin="dagua"] .home-single .spark-area {
+  fill:url(#sparkFill) !important;
+  fill-opacity:1 !important;
+}
+html[data-skin="dagua"] .home-single .spark-dot {
+  fill:var(--home-accent) !important;
+  stroke:var(--surface) !important;
+  stroke-width:2px !important;
+  vector-effect:non-scaling-stroke;
+}
+html[data-skin="dagua"] .home-single .review-row {
+  border-bottom:1px solid color-mix(in srgb, var(--home-tint) 6%, var(--sep));
+}
+html[data-skin="dagua"] .home-single .stat-foot {
+  border-top-color:color-mix(in srgb, var(--home-tint) 5%, var(--sep));
+}
+html[data-skin="dagua"] .home-single .review-id {
+  font-weight:500 !important;
+  color:var(--home-accent) !important;
+}
+
+/* ============================================================================
+   34. 精品卷 · 书架页（2026-12-29）
+   ----------------------------------------------------------------------------
+   取消左侧「试卷文件夹」抽屉、书架/列表切换与递归层级列表块，改为单页书架：
+     · 整页滚动：上排当前层文件夹书封（复用 .pg-book 彩色封面），
+       下排当前层直属试卷书封（.pg-paper-book，纸白封 + 主题色书脊）
+     · 面包屑 + 子树统计一行；文件夹区无子文件夹时整区收起（新建走「更多」菜单）
+     · 工具条：搜索 / 排序 / 刷新 + 新建试卷（主）+ 更多（新建文件夹 / 从试题栏建卷 / 导入导出）
+     · 点试卷书封：既有底部详情抽屉上滑；关闭回焦到对应书封
+     · 书封悬停只改描边与阴影，不做位移；网格 6→5→4→3→2 列随宽度收拢
+   ========================================================================== */
+
+/* 34.1 页面骨架：整页滚动（原 §21.3 / §30 的满高内部滚动不再适用） */
+html[data-skin="dagua"] .view[data-view="papers"] {
+  display:block;
+  height:auto;
+  min-height:calc(100vh - var(--topbar, 60px));
+  overflow:visible;
+}
+html[data-skin="dagua"] #pg-page-list .pg-shell {
+  display:block;
+  flex:none;
+  min-height:0;
+  overflow:visible;
+}
+html[data-skin="dagua"] #pg-page-list .pg-main {
+  display:block;
+  min-height:0;
+  overflow:visible;
+}
+
+/* 34.2 工具条：搜索/排序/刷新 + 右侧「新建试卷」与「更多」菜单 */
+html[data-skin="dagua"] #pg-page-list .pg-bar {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  padding:0 0 10px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-bar .pg-bar-actions {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin-left:auto;
+}
+html[data-skin="dagua"] #pg-page-list .pg-bar .pg-bar-actions .btn {
+  height:33px;
+  min-height:33px;
+  padding:0 12px;
+  border-radius:var(--r-sm);
+  font-size:12.5px;
+  white-space:nowrap;
+}
+html[data-skin="dagua"] #pg-page-list .pg-bar .pg-da-menu { position:relative; }
+html[data-skin="dagua"] #pg-page-list .pg-bar .pg-da-menu-panel { min-width:212px; }
+html[data-skin="dagua"] #pg-page-list .pg-bar .pg-da-menu-item {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-bar .pg-da-menu-item .pg-cart-badge { flex:none; }
+
+/* 34.3 面包屑 + 子树统计 */
+html[data-skin="dagua"] #pg-page-list .pg-shelf-crumb {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  min-height:28px;
+  margin:0 0 10px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-shelf-crumb .pg-breadcrumb {
+  margin:0;
+  min-height:0;
+  gap:2px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-shelf-crumb .pg-breadcrumb button,
+html[data-skin="dagua"] #pg-page-list .pg-shelf-crumb .pg-breadcrumb .pg-crumb-current { font-size:12.5px; }
+html[data-skin="dagua"] #pg-page-list .pg-shelf-crumb .pg-breadcrumb button.is-current {
+  color:var(--text);
+  font-weight:600;
+  cursor:default;
+}
+html[data-skin="dagua"] #pg-page-list .pg-shelf-crumb .pg-breadcrumb button.is-current:hover {
+  background:transparent;
+  color:var(--text);
+}
+html[data-skin="dagua"] #pg-page-list .pg-shelf-crumb .pg-count {
+  flex:0 1 auto;
+  min-width:0;
+  margin-left:auto;
+  text-align:right;
+  font-size:11.5px !important;
+  color:var(--text-3);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+/* 34.4 区头 / 分隔线 */
+html[data-skin="dagua"] #pg-page-list .pg-shelf-section { margin:0; }
+html[data-skin="dagua"] #pg-page-list .pg-shelf-section[hidden] { display:none !important; }
+html[data-skin="dagua"] #pg-page-list .pg-shelf-sec-head {
+  display:flex;
+  align-items:baseline;
+  justify-content:flex-start;
+  gap:8px;
+  margin:0 0 12px;
+  color:var(--text-3);
+}
+html[data-skin="dagua"] #pg-page-list .pg-shelf-sec-head strong {
+  font-family:var(--f-ui);
+  font-size:13px;
+  font-weight:600;
+  letter-spacing:0;
+  color:var(--text);
+}
+html[data-skin="dagua"] #pg-page-list .pg-shelf-sec-head span {
+  font-size:11.5px !important;
+  color:var(--text-3);
+}
+html[data-skin="dagua"] #pg-page-list .pg-shelf-divider {
+  height:1px;
+  margin:20px 0 18px;
+  border-radius:0;
+  background:var(--sep);
+}
+html[data-skin="dagua"] #pg-page-list .pg-shelf-divider::after { display:none; }
+html[data-skin="dagua"] #pg-view-list:not(:has(#pg-folders-section:not([hidden]))) .pg-shelf-divider { display:none; }
+
+/* 34.5 两个书封网格：文件夹书封（上）与试卷书封（下）同列宽、同节奏 */
+html[data-skin="dagua"] #pg-page-list .pg-shelf-folders,
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-list {
+  display:grid;
+  grid-template-columns:repeat(6, minmax(0, 1fr));
+  grid-auto-rows:max-content;
+  gap:16px;
+  align-items:start;
+  align-content:start;
+  flex:none;
+  width:100%;
+  margin:0;
+  padding:0;
+  overflow:visible;
+  border-radius:0;
+}
+html[data-skin="dagua"] #pg-page-list .pg-shelf-folders > .pg-empty,
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-list > .pg-empty { grid-column:1 / -1; }
+
+/* 34.6 文件夹书封：页面宽度下放大字号与操作条（仍沿用 .pg-book 的几何与配色） */
+html[data-skin="dagua"] #pg-page-list .pg-shelf-folders .pg-book { border-radius:3px 9px 9px 3px; }
+html[data-skin="dagua"] #pg-page-list .pg-shelf-folders .pg-book:hover { transform:none; }
+html[data-skin="dagua"] #pg-page-list .pg-shelf-folders .pg-book-info { left:22px; right:12px; top:12px; gap:3px; }
+html[data-skin="dagua"] #pg-page-list .pg-shelf-folders .pg-book-title {
+  font-size:13px !important;
+  line-height:1.25;
+  max-height:calc(1.25em * 2);
+  padding-right:22px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-shelf-folders .pg-book-meta { font-size:11px !important; gap:0 6px; }
+html[data-skin="dagua"] #pg-page-list .pg-shelf-folders .pg-book-initial { margin-top:18px; }
+html[data-skin="dagua"] #pg-page-list .pg-shelf-folders .pg-book-num { font-size:28px; }
+html[data-skin="dagua"] #pg-page-list .pg-shelf-folders .pg-book-unit { font-size:11px !important; }
+html[data-skin="dagua"] #pg-page-list .pg-shelf-folders .pg-book-note {
+  left:22px;
+  right:12px;
+  bottom:38px;
+  font-size:11px !important;
+  line-height:1.35;
+}
+html[data-skin="dagua"] #pg-page-list .pg-shelf-folders .pg-book-seq { top:10px; right:10px; font-size:11px !important; }
+html[data-skin="dagua"] #pg-page-list .pg-shelf-folders .pg-book-actions { gap:3px; padding:12px 6px 6px; }
+html[data-skin="dagua"] #pg-page-list .pg-shelf-folders .pg-book-actions button {
+  width:24px;
+  height:24px;
+  font-size:12px !important;
+  line-height:22px;
+  border-radius:6px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-shelf-folders .pg-book-new { border-radius:3px 9px 9px 3px; font-size:12px; }
+
+/* 34.7 试卷书封：纸白封面 + 主题色书脊 + 右上序号 + 题数居中 + 元信息一行 */
+html[data-skin="dagua"] .pg-paper-book {
+  position:relative;
+  min-width:0;
+  aspect-ratio:3/4;
+  overflow:hidden;
+  border:1px solid var(--stroke);
+  border-radius:3px 10px 10px 3px;
+  background:var(--surface);
+  box-shadow:var(--sh-1);
+  transition:border-color .16s ease, box-shadow .2s ease;
+}
+html[data-skin="dagua"] .pg-paper-book[draggable="true"] { cursor:grab; }
+html[data-skin="dagua"] .pg-paper-book[draggable="true"]:active { cursor:grabbing; }
+html[data-skin="dagua"] .pg-paper-book.is-dragging { opacity:.45; }
+html[data-skin="dagua"] .pg-paper-book.is-drop-target { outline:2px dashed var(--accent); outline-offset:3px; }
+html[data-skin="dagua"] .pg-paper-book:hover,
+html[data-skin="dagua"] .pg-paper-book:focus-within {
+  border-color:color-mix(in srgb, var(--accent) 42%, var(--stroke));
+  box-shadow:var(--sh-2);
+}
+html[data-skin="dagua"] .pg-paper-book.is-active {
+  border-color:color-mix(in srgb, var(--accent) 60%, var(--stroke));
+  box-shadow:var(--sh-2);
+}
+html[data-skin="dagua"] .pg-paper-main {
+  position:absolute;
+  inset:0;
+  display:flex;
+  flex-direction:column;
+  padding:14px 12px 40px 22px;
+  cursor:pointer;
+}
+html[data-skin="dagua"] .pg-paper-main:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:-3px;
+  border-radius:inherit;
+}
+html[data-skin="dagua"] .pg-paper-main::before {
+  content:"";
+  position:absolute;
+  left:0;
+  top:0;
+  bottom:0;
+  width:8px;
+  background:linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 72%, var(--text)));
+  box-shadow:inset -1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--stroke));
+}
+html[data-skin="dagua"] .pg-paper-seq {
+  position:absolute;
+  z-index:2;
+  top:12px;
+  right:12px;
+  font-family:var(--f-mono);
+  font-size:11px;
+  font-weight:600;
+  line-height:1;
+  color:var(--text-3);
+  font-variant-numeric:tabular-nums;
+  pointer-events:none;
+}
+html[data-skin="dagua"] .pg-paper-title {
+  padding-right:22px;
+  font-family:var(--f-ui);
+  font-size:13px;
+  font-weight:600;
+  line-height:1.32;
+  color:var(--text);
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  overflow-wrap:anywhere;
+}
+html[data-skin="dagua"] .pg-paper-count {
+  display:flex;
+  align-items:baseline;
+  gap:2px;
+  margin:auto 0;
+  color:var(--text);
+}
+html[data-skin="dagua"] .pg-paper-num {
+  font-family:var(--f-ui);
+  font-size:28px;
+  font-weight:600;
+  line-height:1;
+  letter-spacing:-.03em;
+  font-variant-numeric:tabular-nums lining-nums;
+}
+html[data-skin="dagua"] .pg-paper-unit { font-size:11px; color:var(--text-3); }
+html[data-skin="dagua"] .pg-paper-meta {
+  font-size:11px;
+  line-height:1.3;
+  color:var(--text-3);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+html[data-skin="dagua"] .pg-paper-actions {
+  position:absolute;
+  z-index:2;
+  left:0;
+  right:0;
+  bottom:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:2px;
+  padding:6px 6px 6px 14px;
+  border-top:1px solid var(--sep);
+  background:color-mix(in srgb, var(--surface) 94%, transparent);
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .15s ease;
+}
+html[data-skin="dagua"] .pg-paper-book:hover .pg-paper-actions,
+html[data-skin="dagua"] .pg-paper-book:focus-within .pg-paper-actions {
+  opacity:1;
+  pointer-events:auto;
+}
+html[data-skin="dagua"] .pg-paper-actions button {
+  display:inline-grid;
+  place-items:center;
+  width:24px;
+  height:24px;
+  padding:0;
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:var(--text-2);
+  cursor:pointer;
+  transition:background-color .14s ease, color .14s ease;
+}
+html[data-skin="dagua"] .pg-paper-actions button:hover { background:var(--surface-2); color:var(--text); }
+html[data-skin="dagua"] .pg-paper-actions button[data-pg-action="delete"]:hover {
+  background:color-mix(in srgb, var(--pku, #8B0012) 12%, var(--surface));
+  color:var(--pku, #8B0012);
+}
+html[data-skin="dagua"] .pg-paper-actions .icon { width:15px; height:15px; }
+@media (hover:none) {
+  html[data-skin="dagua"] .pg-paper-actions { opacity:1; pointer-events:auto; }
+}
+
+/* 34.8 分页与响应式：6 → 5 → 4 → 3 → 2 列 */
+html[data-skin="dagua"] #pg-page-list .pg-pager { margin-top:16px; }
+@media (max-width:1100px) {
+  html[data-skin="dagua"] #pg-page-list .pg-shelf-folders,
+  html[data-skin="dagua"] #pg-page-list .pg-main .pg-list { grid-template-columns:repeat(5, minmax(0, 1fr)); }
+}
+@media (max-width:920px) {
+  html[data-skin="dagua"] #pg-page-list .pg-shelf-folders,
+  html[data-skin="dagua"] #pg-page-list .pg-main .pg-list { grid-template-columns:repeat(4, minmax(0, 1fr)); }
+  html[data-skin="dagua"] #pg-page-list .pg-shelf-crumb { flex-wrap:wrap; row-gap:2px; }
+  html[data-skin="dagua"] #pg-page-list .pg-shelf-crumb .pg-count {
+    flex-basis:100%;
+    max-width:100%;
+    margin-left:0;
+    text-align:left;
+  }
+}
+@media (max-width:700px) {
+  html[data-skin="dagua"] #pg-page-list .pg-shelf-folders,
+  html[data-skin="dagua"] #pg-page-list .pg-main .pg-list { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; }
+}
+@media (max-width:520px) {
+  html[data-skin="dagua"] #pg-page-list .pg-shelf-folders,
+  html[data-skin="dagua"] #pg-page-list .pg-main .pg-list { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-skin="dagua"] .pg-paper-book,
+  html[data-skin="dagua"] .pg-paper-actions { transition:none !important; }
+}
+
+/* ============================================================================
+   35. 精品卷 · 分页条吸底 + 试卷书封层次（2026-12-29）
+   ----------------------------------------------------------------------------
+   35.1 分页条吸底：
+     页面骨架恢复满高 flex 列（.view 仍由 .viewport 整页滚动，不做内部滚动），
+     列表区 flex:1，分页条 margin-top:auto + sticky bottom：
+       · 内容不足一屏 → 分页条贴页面底，换文件夹层级不再上下跳动
+       · 内容超出一屏 → 分页条随滚动吸附在视口底（仅当滚动到列表末尾前）
+   35.2 试卷书封层次（仍保持「纸白底 + 主题色书脊」）：
+       · 右下错位的叠页纸背（::before），像一叠试卷
+       · 卷头极淡主题色柔光 + 内框发丝线 + 主题色书脊压痕
+       · 顶栏：序号（主题色 mono）+ 更新日期；标题下短饰线；底部题数 + 来源
+       · 悬停只改主卡描边与轻影（不位移），沿用规范卡片 hover 语言
+   ========================================================================== */
+
+/* 35.1 分页条吸底 */
+html[data-skin="dagua"] .view[data-view="papers"] {
+  display:flex;
+  flex-direction:column;
+}
+html[data-skin="dagua"] #pg-page-list:not([hidden]) {
+  display:flex;
+  flex-direction:column;
+  flex:1 1 auto;
+  min-height:0;
+}
+html[data-skin="dagua"] #pg-page-list .pg-shell {
+  display:flex;
+  flex-direction:column;
+  flex:1 1 auto;
+  min-height:0;
+}
+html[data-skin="dagua"] #pg-page-list #pg-view-list {
+  display:flex;
+  flex-direction:column;
+  flex:1 1 auto;
+  min-height:0;
+}
+html[data-skin="dagua"] #pg-page-list .pg-main {
+  display:flex;
+  flex-direction:column;
+  flex:1 1 auto;
+  min-height:0;
+}
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-shelf-section--papers {
+  flex:none;
+  margin-bottom:16px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-pager {
+  position:sticky;
+  bottom:10px;
+  z-index:4;
+  margin-top:auto;
+}
+
+/* 35.2 试卷书封：纸白封面 + 主题色书脊 + 叠页纸背 */
+html[data-skin="dagua"] .pg-paper-book {
+  position:relative;
+  min-width:0;
+  aspect-ratio:3/4;
+  overflow:visible;
+  border:0;
+  border-radius:0;
+  background:none;
+  box-shadow:none;
+}
+/* 后一页纸：右下错位露出纸边，形成「一叠试卷」的层次 */
+html[data-skin="dagua"] .pg-paper-book::before {
+  content:"";
+  position:absolute;
+  inset:5px 0 0 5px;
+  border:1px solid var(--stroke);
+  border-radius:3px 10px 10px 3px;
+  background:var(--surface-2);
+  box-shadow:var(--sh-1);
+  pointer-events:none;
+}
+html[data-skin="dagua"] .pg-paper-main {
+  position:absolute;
+  inset:0 5px 5px 0;
+  z-index:1;
+  display:flex;
+  flex-direction:column;
+  padding:11px 12px 38px 19px;
+  border:1px solid var(--stroke);
+  border-radius:3px 10px 10px 3px;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, var(--surface)) 0%, var(--surface) 42%);
+  box-shadow:var(--sh-1);
+  overflow:hidden;
+  cursor:pointer;
+  transition:border-color .16s ease, box-shadow .2s ease;
+}
+html[data-skin="dagua"] .pg-paper-main:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:-3px;
+  border-radius:3px 10px 10px 3px;
+}
+/* 主题色书脊（左）+ 内框发丝线（::after），沿用文件夹书封的装帧语言 */
+html[data-skin="dagua"] .pg-paper-main::before {
+  content:"";
+  position:absolute;
+  left:0;
+  top:0;
+  bottom:0;
+  width:7px;
+  background:linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 74%, var(--text)));
+  box-shadow:inset -1px 0 0 color-mix(in srgb, var(--accent) 48%, var(--stroke)), 1px 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+  pointer-events:none;
+}
+html[data-skin="dagua"] .pg-paper-main::after {
+  content:"";
+  position:absolute;
+  inset:7px 7px 32px 14px;
+  border:1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius:2px 7px 7px 2px;
+  pointer-events:none;
+}
+html[data-skin="dagua"] .pg-paper-book:hover .pg-paper-main,
+html[data-skin="dagua"] .pg-paper-book:focus-within .pg-paper-main {
+  border-color:color-mix(in srgb, var(--accent) 42%, var(--stroke));
+  box-shadow:var(--sh-2);
+}
+html[data-skin="dagua"] .pg-paper-book.is-active .pg-paper-main {
+  border-color:color-mix(in srgb, var(--accent) 60%, var(--stroke));
+  box-shadow:var(--sh-2);
+}
+
+/* 封面内容：顶栏（序号 / 日期）→ 标题 → 短饰线 → 题数 → 来源 */
+html[data-skin="dagua"] .pg-paper-top {
+  position:relative;
+  z-index:1;
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:6px;
+  min-height:12px;
+}
+html[data-skin="dagua"] .pg-paper-seq {
+  position:static;
+  font-family:var(--f-mono);
+  font-size:10.5px;
+  font-weight:600;
+  line-height:1;
+  letter-spacing:.03em;
+  color:var(--accent);
+  font-variant-numeric:tabular-nums;
+}
+html[data-skin="dagua"] .pg-paper-date {
+  font-family:var(--f-mono);
+  font-size:10px;
+  line-height:1;
+  color:var(--text-3);
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+html[data-skin="dagua"] .pg-paper-title {
+  position:relative;
+  z-index:1;
+  margin-top:8px;
+  padding-right:0;
+  font-family:var(--f-ui);
+  font-size:13px;
+  font-weight:600;
+  line-height:1.32;
+  color:var(--text);
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  overflow-wrap:anywhere;
+}
+html[data-skin="dagua"] .pg-paper-rule {
+  flex:none;
+  width:26px;
+  height:2px;
+  margin-top:8px;
+  border-radius:2px;
+  background:color-mix(in srgb, var(--accent) 72%, transparent);
+}
+html[data-skin="dagua"] .pg-paper-count {
+  position:relative;
+  z-index:1;
+  display:flex;
+  align-items:baseline;
+  gap:3px;
+  margin:auto 0;
+  color:var(--text);
+}
+html[data-skin="dagua"] .pg-paper-num {
+  font-family:var(--f-ui);
+  font-size:clamp(26px, 2.3vw, 32px);
+  font-weight:600;
+  line-height:1;
+  letter-spacing:-.04em;
+  color:color-mix(in srgb, var(--accent) 76%, var(--text));
+  font-variant-numeric:tabular-nums lining-nums;
+}
+html[data-skin="dagua"] .pg-paper-unit {
+  align-self:flex-end;
+  padding-bottom:3px;
+  font-size:11px;
+  color:var(--text-3);
+}
+html[data-skin="dagua"] .pg-paper-meta {
+  position:relative;
+  z-index:1;
+  margin-top:0;
+  padding-top:7px;
+  border-top:1px solid color-mix(in srgb, var(--accent) 10%, var(--sep));
+  font-size:11px;
+  line-height:1.3;
+  color:var(--text-3);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+/* 操作条：贴主卡底边（随主卡 inset 右侧 5px 留出叠页纸边） */
+html[data-skin="dagua"] .pg-paper-actions {
+  left:0;
+  right:5px;
+  bottom:5px;
+  z-index:2;
+  border-radius:0 0 9px 2px;
+}
+
+@media (prefers-reduced-motion:reduce) {
+  html[data-skin="dagua"] .pg-paper-main { transition:none !important; }
+}
+
+/* ============================================================================
+   36. 精品卷 · 分隔线紧随文件夹区（2026-12-29）
+   ----------------------------------------------------------------------------
+   §35.1 把书架改成满高 flex 列后，文件夹区 #pg-folders-section 仍继承旧骨架的
+   flex:1 1 auto，剩余高度被吃进自身盒子 → 分隔线与试卷区被推到底部、上下跳动。
+   这里把文件夹区收回按内容高度：divider 紧随文件夹书封之后固定 20px，剩余空间
+   只留给 .pg-main，由分页条 margin-top:auto 吸底。
+   ========================================================================== */
+html[data-skin="dagua"] #pg-page-list .pg-shelf-section,
+html[data-skin="dagua"] #pg-page-list .pg-shelf-section--folders {
+  flex:0 0 auto;
+}
+
+/* ============================================================================
+   37. 精品卷 · 试卷书封并入 .pg-book 装帧（统一主题色）+ 详情抽屉顶到顶栏（2026-12-29）
+   ----------------------------------------------------------------------------
+   37.1 试卷书封与文件夹书封完全同款：复用 .pg-book 的书脊 / 内框 / 右下叠层 /
+        上下渐暗 / 楷体居中题数 / 左上标题信息 / 底部操作条；配色统一取当前主色的
+        深色校色（紫 --thu / 红 --pku / 蓝 --sjz，与文件夹调色板同值），暗色不漂白
+   37.2 §34.6 的放大规格（标题 13 / 题数 28 / meta 11 / 按钮 24）同步给试卷书封
+   37.3 试卷详情底部抽屉：顶边贴顶栏下沿（top = 顶栏高 + 10，bottom 10，height auto），
+        不再受 82vh / 780 上限限制；窄屏同样顶到顶栏
+   注：§34.7 / §35.2 的 .pg-paper-* 样式自此不再渲染（保留在原段不删）
+   ========================================================================== */
+
+/* 37.1 统一主题色（沿用文件夹调色板的深色，暗色下不换浅色） */
+html[data-skin="dagua"] .pg-book--paper { --pg-book-color: var(--thu, #660874); }
+html[data-skin="dagua"][data-accent="red"] .pg-book--paper { --pg-book-color: var(--pku, #8B0012); }
+html[data-skin="dagua"][data-accent="blue"] .pg-book--paper { --pg-book-color: var(--sjz, #1D50A2); }
+
+/* 37.2 试卷书封放大规格（与 §34.6 文件夹书封一致） */
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book { border-radius:3px 9px 9px 3px; }
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book:hover { transform:none; }
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book-info { left:22px; right:12px; top:12px; gap:3px; }
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book-title {
+  font-size:13px !important;
+  line-height:1.25;
+  max-height:calc(1.25em * 2);
+  padding-right:22px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book-meta {
+  font-size:11px !important;
+  gap:0 6px;
+  overflow:hidden;
+}
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book-meta span {
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book-initial { margin-top:18px; }
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book-num { font-size:28px; }
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book-unit { font-size:11px !important; }
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book-seq { top:10px; right:10px; font-size:11px !important; }
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book-actions { gap:3px; padding:12px 6px 6px; }
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book-actions button {
+  width:24px;
+  height:24px;
+  font-size:12px !important;
+  line-height:22px;
+  border-radius:6px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book-actions .icon { width:15px; height:15px; }
+/* 详情打开中：当前试卷书封加主题色外环（不位移） */
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book.is-active {
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+
+/* 37.3 详情抽屉高度到顶栏下沿 */
+html[data-skin="dagua"] #pg-page-list .pg-detail-pane {
+  top:calc(var(--topbar, 60px) + 10px);
+  bottom:10px;
+  height:auto;
+  max-height:none;
+}
+@media (max-width:960px) {
+  html[data-skin="dagua"] #pg-page-list .pg-view .pg-detail-pane {
+    top:calc(var(--topbar, 60px) + 8px);
+    bottom:8px;
+    height:auto;
+  }
+}
+
+/* ============================================================================
+   38. 精品卷 · 试卷书封末尾的新建试卷虚线卡（2026-12-29）
+   ----------------------------------------------------------------------------
+   与文件夹区末尾「新建文件夹」同一套 .pg-book-new（3:4 虚线书卡 + ＋ + 标签），
+   圆角 / 字号对齐 §34.6 的放大书封规格；悬停、聚焦统一取当前主色（不再写死
+   旧蓝 --sjz），两处新建卡共用同一套交互反馈
+   ========================================================================== */
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-list .pg-book-new {
+  border-radius:3px 9px 9px 3px;
+  font-size:12px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-book-new {
+  color:var(--text-2);
+}
+html[data-skin="dagua"] #pg-page-list .pg-book-new:hover {
+  border-color:var(--accent);
+  background:color-mix(in srgb, var(--accent) 7%, var(--surface));
+  color:var(--accent);
+}
+html[data-skin="dagua"] #pg-page-list .pg-book-new:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+/* 空文件夹（0 套试卷）：新建卡占首列，右侧轻提示条对齐卡片垂直居中，不再用整行大空框 */
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-list > .pg-shelf-empty-note {
+  grid-column:2 / -1;
+  align-self:center;
+  min-width:0;
+  padding:0 8px;
+  color:var(--text-3);
+  font-size:12.5px;
+  line-height:1.75;
+}
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-list > .pg-shelf-empty-note strong {
+  display:block;
+  margin-bottom:4px;
+  color:var(--text-2);
+  font-size:13.5px;
+}
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-list > .pg-shelf-empty-note p { margin:0; }
+
+/* ============================================================================
+   39. 精品卷 · 添加题目：详情转普通整页 + 左侧滑出选题抽屉（2026-12-29）
+   ----------------------------------------------------------------------------
+   39.1 选题抽屉 #pg-pick-sheet：桌面贴左固定宽 min(480px, 40vw)，顶栏下沿到页底；
+        窄屏（≤960）左右铺满覆盖详情。动效由「底部上滑」改为「从左侧滑入」；
+        JS 不再写内联定位（pgPickerPosition 只清内联）。
+   39.2 抽屉打开时（html.pg-pick-open）右侧普通页详情让出左侧抽屉宽度，
+        关闭后停在普通页详情不动。
+   39.3 普通页详情 #pg-page-detail 在 §34 整页滚动骨架下补齐：满高 + 内部滚动，
+        并把原独立页缺失的栏/滚动区边距对齐抽屉规格。
+   ========================================================================== */
+
+/* 39.1 左侧选题抽屉 */
+html[data-skin="dagua"] #pg-pick-sheet {
+  position:fixed;
+  left:10px;
+  right:auto;
+  top:calc(var(--topbar, 60px) + 8px);
+  bottom:10px;
+  width:min(480px, 40vw);
+  max-width:none;
+  height:auto;
+  border:1px solid var(--stroke-strong);
+  border-radius:14px;
+  background:var(--surface);
+  box-shadow:var(--sh-3);
+  transform:translateX(calc(-100% - 24px));
+  visibility:hidden;
+  transition:transform .22s cubic-bezier(.22,.7,.3,1), visibility 0s linear .22s;
+}
+html[data-skin="dagua"] #pg-pick-sheet[hidden] { display:none !important; }
+html[data-skin="dagua"] #pg-pick-sheet.is-open {
+  transform:translateX(0);
+  visibility:visible;
+  transition:transform .22s cubic-bezier(.22,.7,.3,1), visibility 0s;
+}
+
+/* 39.2 抽屉打开：右侧详情让位（窄屏全宽覆盖时不需要让） */
+html[data-skin="dagua"] .view[data-view="papers"] > #pg-page-detail:not([hidden]) {
+  padding-left:0;
+  transition:padding-left .22s cubic-bezier(.22,.7,.3,1);
+}
+html[data-skin="dagua"].pg-pick-open .view[data-view="papers"] > #pg-page-detail:not([hidden]) {
+  /* 让出的是「抽屉右缘+20px 间距」到版心左缘（max(0,(100vw-1160px)/2)+14px 内边距）的差值，内容紧贴抽屉右侧 */
+  padding-left:max(0px, calc(10px + min(480px, 40vw) + 20px - 14px - max(0px, (100vw - 1160px) / 2)));
+}
+
+/* 39.3 普通页详情：满高内部滚动 + 边距对齐 */
+html[data-skin="dagua"] .view[data-view="papers"] > #pg-page-detail:not([hidden]) {
+  height:calc(100vh - var(--topbar, 60px) - 18px);
+  min-height:0;
+  overflow:hidden;
+}
+html[data-skin="dagua"] #pg-page-detail .pg-detail-bar {
+  padding:18px 20px 10px;
+  border-bottom:1px solid var(--sep);
+  background:transparent;
+}
+html[data-skin="dagua"] #pg-page-detail .pg-detail-bar::before { content:none; }
+html[data-skin="dagua"] #pg-page-detail .pg-detail-scroll { padding:0 22px 24px; }
+html[data-skin="dagua"] #pg-page-detail .pg-detail-head { padding-top:16px; }
+html[data-skin="dagua"] #pg-page-detail .pg-detail-actions { margin:12px 0 14px; }
+
+@media (max-width:960px) {
+  html[data-skin="dagua"] #pg-pick-sheet {
+    left:10px;
+    right:10px;
+    width:auto;
+    top:calc(var(--topbar, 60px) + 8px);
+    bottom:8px;
+    border-radius:12px;
+  }
+  html[data-skin="dagua"].pg-pick-open .view[data-view="papers"] > #pg-page-detail:not([hidden]) {
+    padding-left:0;
+  }
+  html[data-skin="dagua"] .view[data-view="papers"] > #pg-page-detail:not([hidden]) {
+    height:calc(100vh - var(--topbar, 60px) - 16px);
+  }
+  html[data-skin="dagua"] #pg-page-detail .pg-detail-bar { padding:14px 14px 8px; }
+  html[data-skin="dagua"] #pg-page-detail .pg-detail-scroll { padding:0 14px 18px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-skin="dagua"] #pg-pick-sheet,
+  html[data-skin="dagua"] #pg-pick-sheet.is-open,
+  html[data-skin="dagua"] .view[data-view="papers"] > #pg-page-detail:not([hidden]) { transition:none !important; }
+}
+
+/* 39.4 抽屉内部放大一档：480 宽下原窄栏字号/控件偏小 */
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-head { padding:13px 16px 9px; gap:10px; }
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-head-text strong { font-size:13.5px; line-height:1.35; }
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-sub { font-size:11px; }
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-head .icon-btn { width:26px; height:26px; min-height:26px; font-size:16px; line-height:1; }
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-bar { padding:0 16px 9px; gap:8px; }
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-bar input { height:30px; min-height:30px; padding:0 9px; font-size:12px; }
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-bar select { width:96px; height:30px; min-height:30px; font-size:11.5px; }
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-status { padding:0 16px 8px; font-size:11px; }
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-hint { font-size:11px; }
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-list { padding:10px; gap:8px; }
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-list .q-edit.q-pick { padding:2px 9px; font-size:11.5px; }
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-foot { padding:8px 10px 9px; gap:6px; }
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-pageinfo,
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-jump { font-size:11px; }
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-pager button { height:26px; min-height:26px; min-width:24px; font-size:11px; line-height:24px; }
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-jump input { width:40px; height:26px; min-height:26px; font-size:11px; }
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-jump-btn { height:26px; min-height:26px; font-size:11px; line-height:24px; }
+html[data-skin="dagua"] #pg-pick-sheet .pg-pick-jump-err { font-size:11px; }
+
+/* ============================================================================
+   40. 精品卷 · 试卷书封改浅色纸面 + 装订孔列 + 卷号（与深色文件夹书封区分）（2026-12-29）
+   ----------------------------------------------------------------------------
+   §37 让试卷与文件夹同款后两者混在一起。这里把试卷书封改为「浅色纸面」：
+     · 文件夹保持深色满版（彩色硬壳夹）；试卷改纸白纸面（--surface）+ 顶部极淡墨色柔光
+     · 书脊 8px 主题色实色（亮色取校色深色 --pg-book-color；暗色取提亮后的 --accent）
+     · 内框、题数、序号统一用主题墨色（--pg-paper-ink）；标题深色、meta 弱化
+     · 左侧书脊内侧一列装订孔（间距 26px，避开标题与底部操作条）
+     · 右上角序号带「卷」字（JS 输出「卷 01」），标题右侧留出避让
+     · 悬停只改描边与轻影（不位移，沿用规范卡片 hover 语言）
+   ========================================================================== */
+
+/* 40.1 纸面 + 墨色变量 */
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book--paper {
+  --pg-paper-ink: var(--pg-book-color);
+  background-color: var(--surface);
+  background-image:
+    linear-gradient(165deg, color-mix(in srgb, var(--pg-paper-ink) 7%, var(--surface)) 0%, var(--surface) 46%);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--pg-paper-ink) 16%, var(--stroke)),
+    2px 2px 0 -1px var(--surface),
+    3px 3px 0 0 color-mix(in srgb, var(--pg-paper-ink) 26%, var(--stroke)),
+    0 3px 9px rgba(0,0,0,.10);
+  transition: box-shadow .15s ease;
+}
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book--paper:hover {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--pg-paper-ink) 34%, var(--stroke)),
+    2px 2px 0 -1px var(--surface),
+    3px 3px 0 0 color-mix(in srgb, var(--pg-paper-ink) 34%, var(--stroke)),
+    0 6px 14px color-mix(in srgb, var(--pg-paper-ink) 14%, transparent);
+}
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book--paper.is-active {
+  outline-color: var(--pg-paper-ink);
+}
+
+/* 40.2 书脊（主题色实色）+ 内框（主题墨色发丝线） */
+html[data-skin="dagua"] .pg-book--paper::before {
+  width:8px;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--pg-paper-ink) 86%, #000) 0%, var(--pg-paper-ink) 42%, color-mix(in srgb, var(--pg-paper-ink) 82%, #000) 100%);
+  border-right:0;
+  box-shadow:inset -1px 0 0 color-mix(in srgb, var(--pg-paper-ink) 55%, #000), 1px 0 3px color-mix(in srgb, var(--pg-paper-ink) 22%, transparent);
+}
+html[data-skin="dagua"] .pg-book--paper::after {
+  left:20px;
+  top:8px;
+  right:8px;
+  bottom:8px;
+  border-color:color-mix(in srgb, var(--pg-paper-ink) 20%, transparent);
+}
+
+/* 40.3 纸面顶部极淡墨色柔光（替换原来的黑色暗角） */
+html[data-skin="dagua"] .pg-book--paper .pg-book-main::before {
+  height:36%;
+  background:linear-gradient(to bottom, color-mix(in srgb, var(--pg-paper-ink) 6%, transparent), transparent);
+}
+
+/* 40.4 装订孔列（复用 .pg-book-main::after，左侧书脊内侧，避开标题与操作条） */
+html[data-skin="dagua"] .pg-book--paper .pg-book-main::after {
+  content:"";
+  position:absolute;
+  left:13px;
+  right:auto;
+  top:58px;
+  bottom:38px;
+  height:auto;
+  width:6px;
+  background:radial-gradient(circle 1.6px at 3px 3px, color-mix(in srgb, var(--pg-paper-ink) 30%, transparent) 96%, transparent 100%) 0 0 / 6px 26px repeat-y;
+  pointer-events:none;
+}
+
+/* 40.5 文字：标题深色 / meta 弱化 / 题数与序号用主题墨色 */
+html[data-skin="dagua"] .pg-book--paper .pg-book-title { color:var(--text); text-shadow:none; }
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book--paper .pg-book-title { padding-right:38px; }
+html[data-skin="dagua"] .pg-book--paper .pg-book-meta { color:var(--text-3); text-shadow:none; }
+html[data-skin="dagua"] .pg-book--paper .pg-book-initial { color:var(--pg-paper-ink); text-shadow:none; }
+html[data-skin="dagua"] .pg-book--paper .pg-book-unit { color:var(--text-3); }
+html[data-skin="dagua"] .pg-book--paper .pg-book-seq {
+  color:var(--pg-paper-ink);
+  text-shadow:none;
+  font-family:var(--f-ui);
+  font-weight:600;
+  letter-spacing:.02em;
+}
+
+/* 40.6 操作条：浅色纸面上的底衬与按钮配色 */
+html[data-skin="dagua"] .pg-book--paper .pg-book-actions {
+  background:linear-gradient(to top, color-mix(in srgb, var(--surface) 96%, transparent) 34%, transparent);
+}
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book--paper .pg-book-actions button {
+  border-color:color-mix(in srgb, var(--pg-paper-ink) 22%, var(--stroke));
+  background:var(--surface);
+  color:var(--pg-paper-ink);
+}
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book--paper .pg-book-actions button:hover {
+  border-color:var(--pg-paper-ink);
+  background:var(--pg-paper-ink);
+  color:var(--on-accent, #fff);
+}
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book--paper .pg-book-actions button[data-pg-action="delete"]:hover {
+  border-color:var(--pku);
+  background:var(--pku);
+  color:#fff;
+}
+
+/* 40.7 暗色：纸面用碳灰表面 + 墨色提亮（避免深色书脊在暗底上看不清） */
+html[data-skin="dagua"][data-tone="dark"] #pg-page-list .pg-main .pg-book--paper {
+  --pg-paper-ink: var(--accent);
+  background-color: var(--surface-2);
+  background-image:
+    linear-gradient(165deg, color-mix(in srgb, var(--pg-paper-ink) 10%, var(--surface-2)) 0%, var(--surface-2) 46%);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--pg-paper-ink) 26%, var(--stroke)),
+    2px 2px 0 -1px rgba(0,0,0,.55),
+    3px 3px 0 0 color-mix(in srgb, var(--pg-paper-ink) 34%, var(--stroke)),
+    0 3px 9px rgba(0,0,0,.45);
+}
+html[data-skin="dagua"][data-tone="dark"] #pg-page-list .pg-main .pg-book--paper:hover {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--pg-paper-ink) 46%, var(--stroke)),
+    2px 2px 0 -1px rgba(0,0,0,.55),
+    3px 3px 0 0 color-mix(in srgb, var(--pg-paper-ink) 44%, var(--stroke)),
+    0 6px 14px rgba(0,0,0,.6);
+}
+html[data-skin="dagua"][data-tone="dark"] .pg-book--paper .pg-book-actions {
+  background:linear-gradient(to top, color-mix(in srgb, var(--surface-2) 96%, transparent) 34%, transparent);
+}
+html[data-skin="dagua"][data-tone="dark"] #pg-page-list .pg-main .pg-book--paper .pg-book-actions button {
+  background:var(--surface-2);
+}
+
+@media (prefers-reduced-motion:reduce) {
+  html[data-skin="dagua"] #pg-page-list .pg-main .pg-book--paper { transition:none !important; }
+}
+
+/* ============================================================================
+   41. 精品卷 · 试卷书封题数下方短饰线（2026-12-29）
+   ----------------------------------------------------------------------------
+   浅色纸面题数居中，下方大片留白显空；题数下加一条 26px 主题墨短饰线，
+   长度与 §35.2 的封面饰线一致，颜色取 --pg-paper-ink（暗色自动跟 --accent）
+   ========================================================================== */
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book--paper .pg-book-initial {
+  position:relative;
+}
+html[data-skin="dagua"] #pg-page-list .pg-main .pg-book--paper .pg-book-initial::after {
+  content:"";
+  position:absolute;
+  left:50%;
+  top:100%;
+  width:26px;
+  height:2px;
+  margin-top:7px;
+  border-radius:2px;
+  background:color-mix(in srgb, var(--pg-paper-ink) 48%, transparent);
+  transform:translateX(-50%);
+  pointer-events:none;
+}
+
+/* ============================================================================
+   42. 页面背景装饰 · 中下部随机散布线稿（2026-12-29 修订）
+   ----------------------------------------------------------------------------
+   用户调整：所有符号随机排列、随机倾斜，主要放在页面中下部，顶部不出现符号。
+   · 只铺在 .scene-layer::before，pointer-events:none，不影响任何点击；
+   · 用 mask-image 承载线稿，底色 color-mix(--accent 9%)，自动跟随三校主题色；
+   · 暗色下浓度提到 12%，避免在纯黑底上几乎看不见；
+   · 18 个元素（11 物理线稿 + 试卷头/得分表/密封线/选项列 + 3 条文字），
+     全部随机倾角（图标 ±20–26°、文字 ±8–16°）、左右两带随机错落、纵向 y 246–874；
+   · y < 246 的顶部区域完全留白；≤768px 隐藏。
+   ========================================================================== */
+html[data-skin="dagua"] .scene-layer::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  background-color:color-mix(in srgb, var(--accent) 9%, transparent);
+  -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27 width%3D%271440%27 height%3D%27900%27 viewBox%3D%270 0 1440 900%27 fill%3D%27none%27 stroke%3D%27%23000%27 stroke-width%3D%271.15%27 stroke-linecap%3D%27round%27 stroke-linejoin%3D%27round%27%3E%3Cdefs%3E%3Cg id%3D%27book%27%3E%3Cpath d%3D%27M-20 -12c6-3 13-3 19 0v22c-6-3-13-3-19 0z%27%2F%3E%3Cpath d%3D%27M20 -12c-6-3-13-3-19 0v22c6-3 13-3 19 0z%27%2F%3E%3Cpath d%3D%27M0 -12v22%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27stack%27%3E%3Crect x%3D%27-20%27 y%3D%274%27 width%3D%2740%27 height%3D%278%27 rx%3D%271.5%27%2F%3E%3Crect x%3D%27-15%27 y%3D%27-5%27 width%3D%2732%27 height%3D%277%27 rx%3D%271.5%27%2F%3E%3Cpath d%3D%27M-14 7v2M13 7v2M4 -2v1%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27paper%27%3E%3Cpath d%3D%27M-12 -17h16l8 8v26h-24z%27%2F%3E%3Cpath d%3D%27M4 -17v8h8%27%2F%3E%3Cpath d%3D%27M-7 -4h14M-7 3h9M-7 9h5%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27board%27%3E%3Crect x%3D%27-24%27 y%3D%27-15%27 width%3D%2748%27 height%3D%2726%27 rx%3D%271.5%27%2F%3E%3Cpath d%3D%27M-17 -6h14M-17 1h20%27%2F%3E%3Cpath d%3D%27M-24 16h48%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27chalk%27%3E%3Crect x%3D%27-16%27 y%3D%27-6%27 width%3D%2720%27 height%3D%276%27 rx%3D%273%27 transform%3D%27rotate(-24)%27%2F%3E%3Crect x%3D%274%27 y%3D%276%27 width%3D%2714%27 height%3D%275%27 rx%3D%272.5%27 transform%3D%27rotate(-24 4 6)%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27atom%27%3E%3Ccircle r%3D%272%27%2F%3E%3Cellipse rx%3D%2716%27 ry%3D%276%27%2F%3E%3Cellipse rx%3D%2716%27 ry%3D%276%27 transform%3D%27rotate(60)%27%2F%3E%3Cellipse rx%3D%2716%27 ry%3D%276%27 transform%3D%27rotate(-60)%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27pendulum%27%3E%3Cpath d%3D%27M-12 -18h24%27%2F%3E%3Cpath d%3D%27M0 -18v22%27%2F%3E%3Ccircle cy%3D%279%27 r%3D%275%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27incline%27%3E%3Cpath d%3D%27M-20 14h40L-20 -12z%27%2F%3E%3Crect x%3D%27-5%27 y%3D%27-9%27 width%3D%278%27 height%3D%278%27 rx%3D%271%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27ruler%27%3E%3Crect x%3D%27-22%27 y%3D%27-6%27 width%3D%2744%27 height%3D%2712%27 rx%3D%271.5%27%2F%3E%3Cpath d%3D%27M-16 -6v4M-10 -6v6M-4 -6v4M2 -6v6M8 -6v4M14 -6v6%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27spring%27%3E%3Cpath d%3D%27M-20 0h6l3-6 4 12 4-12 4 12 4-12 2 6h7%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27proj%27%3E%3Cpath d%3D%27M-22 12Q0 -22 22 12%27 stroke-dasharray%3D%273 4%27%2F%3E%3Ccircle cx%3D%27-22%27 cy%3D%2712%27 r%3D%272.2%27%2F%3E%3Cpath d%3D%27M22 12l-5-3v6z%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27head%27 font-family%3D%27Songti SC%2C STSong%2C serif%27 font-size%3D%2714%27 fill%3D%27%23000%27 stroke%3D%27none%27%3E%3Ctext x%3D%270%27 y%3D%270%27%3E%E5%A7%93%E5%90%8D%3C%2Ftext%3E%3Cpath d%3D%27M36 5h66%27 stroke%3D%27%23000%27 stroke-width%3D%271.1%27%2F%3E%3Ctext x%3D%270%27 y%3D%2730%27%3E%E7%8F%AD%E7%BA%A7%3C%2Ftext%3E%3Cpath d%3D%27M36 35h66%27 stroke%3D%27%23000%27 stroke-width%3D%271.1%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27score%27 font-family%3D%27Songti SC%2C STSong%2C serif%27 font-size%3D%2710%27 fill%3D%27%23000%27 stroke%3D%27none%27%3E%3Crect x%3D%27-44%27 y%3D%27-27%27 width%3D%2788%27 height%3D%2754%27 rx%3D%271.5%27 fill%3D%27none%27%2F%3E%3Cpath d%3D%27M-44 -9h88M-44 9h88M-8 -27v54%27 stroke%3D%27%23000%27 stroke-width%3D%271.1%27%2F%3E%3Ctext x%3D%27-26%27 y%3D%270%27 text-anchor%3D%27middle%27 dominant-baseline%3D%27central%27%3E%E5%BE%97%E5%88%86%3C%2Ftext%3E%3Ctext x%3D%2718%27 y%3D%270%27 text-anchor%3D%27middle%27 dominant-baseline%3D%27central%27%3E%E8%AF%84%E5%8D%B7%E4%BA%BA%3C%2Ftext%3E%3C%2Fg%3E%3Cg id%3D%27seal%27 font-family%3D%27Songti SC%2C STSong%2C serif%27 font-size%3D%2710%27 fill%3D%27%23000%27 stroke%3D%27none%27%3E%3Cpath d%3D%27M0 -58v116%27 stroke%3D%27%23000%27 stroke-width%3D%271.1%27 stroke-dasharray%3D%274 4%27%2F%3E%3Ctext x%3D%279%27 y%3D%27-48%27 dominant-baseline%3D%27central%27%3E%E5%AF%86%3C%2Ftext%3E%3Ctext x%3D%279%27 y%3D%27-34%27 dominant-baseline%3D%27central%27%3E%E5%B0%81%3C%2Ftext%3E%3Ctext x%3D%279%27 y%3D%27-20%27 dominant-baseline%3D%27central%27%3E%E7%BA%BF%3C%2Ftext%3E%3Ctext x%3D%279%27 y%3D%27-6%27 dominant-baseline%3D%27central%27%3E%E5%86%85%3C%2Ftext%3E%3Ctext x%3D%279%27 y%3D%278%27 dominant-baseline%3D%27central%27%3E%E4%B8%8D%3C%2Ftext%3E%3Ctext x%3D%279%27 y%3D%2722%27 dominant-baseline%3D%27central%27%3E%E8%A6%81%3C%2Ftext%3E%3Ctext x%3D%279%27 y%3D%2736%27 dominant-baseline%3D%27central%27%3E%E7%AD%94%3C%2Ftext%3E%3Ctext x%3D%279%27 y%3D%2750%27 dominant-baseline%3D%27central%27%3E%E9%A2%98%3C%2Ftext%3E%3C%2Fg%3E%3Cg id%3D%27opts%27 font-family%3D%27Songti SC%2C STSong%2C serif%27 font-size%3D%2713%27 fill%3D%27%23000%27 stroke%3D%27none%27 text-anchor%3D%27middle%27%3E%3Ctext x%3D%270%27 y%3D%270%27%3E( A )%3C%2Ftext%3E%3Ctext x%3D%270%27 y%3D%2725%27%3E( B )%3C%2Ftext%3E%3Ctext x%3D%270%27 y%3D%2750%27%3E( C )%3C%2Ftext%3E%3Ctext x%3D%270%27 y%3D%2775%27%3E( D )%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fdefs%3E%3Cuse href%3D%27%23proj%27 transform%3D%27translate(143.7 318.6) rotate(16.9) scale(1.08)%27%2F%3E%3Cuse href%3D%27%23head%27 transform%3D%27translate(99.7 383.0) rotate(-8.6) scale(1)%27%2F%3E%3Cuse href%3D%27%23ruler%27 transform%3D%27translate(120.3 442.4) rotate(23.7) scale(1)%27%2F%3E%3Ctext x%3D%270%27 y%3D%270%27 transform%3D%27translate(135.2 488.2) rotate(7.7)%27 text-anchor%3D%27middle%27 dominant-baseline%3D%27central%27 font-family%3D%27Georgia%2C Times New Roman%2C Songti SC%2C serif%27 font-style%3D%27italic%27 font-size%3D%2713%27 fill%3D%27%23000%27 stroke%3D%27none%27%3E%E7%AC%AC 1 %E9%A1%B5%E3%80%80%E5%85%B1 4 %E9%A1%B5%3C%2Ftext%3E%3Cuse href%3D%27%23book%27 transform%3D%27translate(122.6 531.3) rotate(17) scale(1.1)%27%2F%3E%3Cuse href%3D%27%23spring%27 transform%3D%27translate(146.6 583.5) rotate(-15.1) scale(1.13)%27%2F%3E%3Cuse href%3D%27%23paper%27 transform%3D%27translate(190.3 633.7) rotate(-11.1) scale(0.99)%27%2F%3E%3Cuse href%3D%27%23score%27 transform%3D%27translate(137.3 700.0) rotate(8) scale(1)%27%2F%3E%3Cuse href%3D%27%23atom%27 transform%3D%27translate(121.0 771.6) rotate(-19.4) scale(1.09)%27%2F%3E%3Cuse href%3D%27%23chalk%27 transform%3D%27translate(1350.9 315.7) rotate(-22.5) scale(1.01)%27%2F%3E%3Cuse href%3D%27%23pendulum%27 transform%3D%27translate(1326.6 375.1) rotate(-21.4) scale(1.07)%27%2F%3E%3Cuse href%3D%27%23board%27 transform%3D%27translate(1365.7 433.8) rotate(15.1) scale(1.1)%27%2F%3E%3Cuse href%3D%27%23seal%27 transform%3D%27translate(1346.4 531.9) rotate(-8.5) scale(1.03)%27%2F%3E%3Cuse href%3D%27%23stack%27 transform%3D%27translate(1376.7 613.9) rotate(9.4) scale(1.04)%27%2F%3E%3Ctext x%3D%270%27 y%3D%270%27 transform%3D%27translate(1264.0 654.5) rotate(-11.2)%27 text-anchor%3D%27middle%27 dominant-baseline%3D%27central%27 font-family%3D%27Georgia%2C Times New Roman%2C Songti SC%2C serif%27 font-style%3D%27italic%27 font-size%3D%2718%27 fill%3D%27%23000%27 stroke%3D%27none%27%3EF %3D ma%3C%2Ftext%3E%3Cuse href%3D%27%23opts%27 transform%3D%27translate(1335.2 716.6) rotate(13.4) scale(1)%27%2F%3E%3Cuse href%3D%27%23incline%27 transform%3D%27translate(1274.3 789.0) rotate(19.9) scale(0.96)%27%2F%3E%3Ctext x%3D%270%27 y%3D%270%27 transform%3D%27translate(1384.3 835.3) rotate(-7.2)%27 text-anchor%3D%27middle%27 dominant-baseline%3D%27central%27 font-family%3D%27Georgia%2C Times New Roman%2C Songti SC%2C serif%27 font-style%3D%27italic%27 font-size%3D%2718%27 fill%3D%27%23000%27 stroke%3D%27none%27%3EE %3D mc%C2%B2%3C%2Ftext%3E%3C%2Fsvg%3E");
+  mask-image:url("data:image/svg+xml,%3Csvg xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27 width%3D%271440%27 height%3D%27900%27 viewBox%3D%270 0 1440 900%27 fill%3D%27none%27 stroke%3D%27%23000%27 stroke-width%3D%271.15%27 stroke-linecap%3D%27round%27 stroke-linejoin%3D%27round%27%3E%3Cdefs%3E%3Cg id%3D%27book%27%3E%3Cpath d%3D%27M-20 -12c6-3 13-3 19 0v22c-6-3-13-3-19 0z%27%2F%3E%3Cpath d%3D%27M20 -12c-6-3-13-3-19 0v22c6-3 13-3 19 0z%27%2F%3E%3Cpath d%3D%27M0 -12v22%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27stack%27%3E%3Crect x%3D%27-20%27 y%3D%274%27 width%3D%2740%27 height%3D%278%27 rx%3D%271.5%27%2F%3E%3Crect x%3D%27-15%27 y%3D%27-5%27 width%3D%2732%27 height%3D%277%27 rx%3D%271.5%27%2F%3E%3Cpath d%3D%27M-14 7v2M13 7v2M4 -2v1%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27paper%27%3E%3Cpath d%3D%27M-12 -17h16l8 8v26h-24z%27%2F%3E%3Cpath d%3D%27M4 -17v8h8%27%2F%3E%3Cpath d%3D%27M-7 -4h14M-7 3h9M-7 9h5%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27board%27%3E%3Crect x%3D%27-24%27 y%3D%27-15%27 width%3D%2748%27 height%3D%2726%27 rx%3D%271.5%27%2F%3E%3Cpath d%3D%27M-17 -6h14M-17 1h20%27%2F%3E%3Cpath d%3D%27M-24 16h48%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27chalk%27%3E%3Crect x%3D%27-16%27 y%3D%27-6%27 width%3D%2720%27 height%3D%276%27 rx%3D%273%27 transform%3D%27rotate(-24)%27%2F%3E%3Crect x%3D%274%27 y%3D%276%27 width%3D%2714%27 height%3D%275%27 rx%3D%272.5%27 transform%3D%27rotate(-24 4 6)%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27atom%27%3E%3Ccircle r%3D%272%27%2F%3E%3Cellipse rx%3D%2716%27 ry%3D%276%27%2F%3E%3Cellipse rx%3D%2716%27 ry%3D%276%27 transform%3D%27rotate(60)%27%2F%3E%3Cellipse rx%3D%2716%27 ry%3D%276%27 transform%3D%27rotate(-60)%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27pendulum%27%3E%3Cpath d%3D%27M-12 -18h24%27%2F%3E%3Cpath d%3D%27M0 -18v22%27%2F%3E%3Ccircle cy%3D%279%27 r%3D%275%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27incline%27%3E%3Cpath d%3D%27M-20 14h40L-20 -12z%27%2F%3E%3Crect x%3D%27-5%27 y%3D%27-9%27 width%3D%278%27 height%3D%278%27 rx%3D%271%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27ruler%27%3E%3Crect x%3D%27-22%27 y%3D%27-6%27 width%3D%2744%27 height%3D%2712%27 rx%3D%271.5%27%2F%3E%3Cpath d%3D%27M-16 -6v4M-10 -6v6M-4 -6v4M2 -6v6M8 -6v4M14 -6v6%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27spring%27%3E%3Cpath d%3D%27M-20 0h6l3-6 4 12 4-12 4 12 4-12 2 6h7%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27proj%27%3E%3Cpath d%3D%27M-22 12Q0 -22 22 12%27 stroke-dasharray%3D%273 4%27%2F%3E%3Ccircle cx%3D%27-22%27 cy%3D%2712%27 r%3D%272.2%27%2F%3E%3Cpath d%3D%27M22 12l-5-3v6z%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27head%27 font-family%3D%27Songti SC%2C STSong%2C serif%27 font-size%3D%2714%27 fill%3D%27%23000%27 stroke%3D%27none%27%3E%3Ctext x%3D%270%27 y%3D%270%27%3E%E5%A7%93%E5%90%8D%3C%2Ftext%3E%3Cpath d%3D%27M36 5h66%27 stroke%3D%27%23000%27 stroke-width%3D%271.1%27%2F%3E%3Ctext x%3D%270%27 y%3D%2730%27%3E%E7%8F%AD%E7%BA%A7%3C%2Ftext%3E%3Cpath d%3D%27M36 35h66%27 stroke%3D%27%23000%27 stroke-width%3D%271.1%27%2F%3E%3C%2Fg%3E%3Cg id%3D%27score%27 font-family%3D%27Songti SC%2C STSong%2C serif%27 font-size%3D%2710%27 fill%3D%27%23000%27 stroke%3D%27none%27%3E%3Crect x%3D%27-44%27 y%3D%27-27%27 width%3D%2788%27 height%3D%2754%27 rx%3D%271.5%27 fill%3D%27none%27%2F%3E%3Cpath d%3D%27M-44 -9h88M-44 9h88M-8 -27v54%27 stroke%3D%27%23000%27 stroke-width%3D%271.1%27%2F%3E%3Ctext x%3D%27-26%27 y%3D%270%27 text-anchor%3D%27middle%27 dominant-baseline%3D%27central%27%3E%E5%BE%97%E5%88%86%3C%2Ftext%3E%3Ctext x%3D%2718%27 y%3D%270%27 text-anchor%3D%27middle%27 dominant-baseline%3D%27central%27%3E%E8%AF%84%E5%8D%B7%E4%BA%BA%3C%2Ftext%3E%3C%2Fg%3E%3Cg id%3D%27seal%27 font-family%3D%27Songti SC%2C STSong%2C serif%27 font-size%3D%2710%27 fill%3D%27%23000%27 stroke%3D%27none%27%3E%3Cpath d%3D%27M0 -58v116%27 stroke%3D%27%23000%27 stroke-width%3D%271.1%27 stroke-dasharray%3D%274 4%27%2F%3E%3Ctext x%3D%279%27 y%3D%27-48%27 dominant-baseline%3D%27central%27%3E%E5%AF%86%3C%2Ftext%3E%3Ctext x%3D%279%27 y%3D%27-34%27 dominant-baseline%3D%27central%27%3E%E5%B0%81%3C%2Ftext%3E%3Ctext x%3D%279%27 y%3D%27-20%27 dominant-baseline%3D%27central%27%3E%E7%BA%BF%3C%2Ftext%3E%3Ctext x%3D%279%27 y%3D%27-6%27 dominant-baseline%3D%27central%27%3E%E5%86%85%3C%2Ftext%3E%3Ctext x%3D%279%27 y%3D%278%27 dominant-baseline%3D%27central%27%3E%E4%B8%8D%3C%2Ftext%3E%3Ctext x%3D%279%27 y%3D%2722%27 dominant-baseline%3D%27central%27%3E%E8%A6%81%3C%2Ftext%3E%3Ctext x%3D%279%27 y%3D%2736%27 dominant-baseline%3D%27central%27%3E%E7%AD%94%3C%2Ftext%3E%3Ctext x%3D%279%27 y%3D%2750%27 dominant-baseline%3D%27central%27%3E%E9%A2%98%3C%2Ftext%3E%3C%2Fg%3E%3Cg id%3D%27opts%27 font-family%3D%27Songti SC%2C STSong%2C serif%27 font-size%3D%2713%27 fill%3D%27%23000%27 stroke%3D%27none%27 text-anchor%3D%27middle%27%3E%3Ctext x%3D%270%27 y%3D%270%27%3E( A )%3C%2Ftext%3E%3Ctext x%3D%270%27 y%3D%2725%27%3E( B )%3C%2Ftext%3E%3Ctext x%3D%270%27 y%3D%2750%27%3E( C )%3C%2Ftext%3E%3Ctext x%3D%270%27 y%3D%2775%27%3E( D )%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fdefs%3E%3Cuse href%3D%27%23proj%27 transform%3D%27translate(143.7 318.6) rotate(16.9) scale(1.08)%27%2F%3E%3Cuse href%3D%27%23head%27 transform%3D%27translate(99.7 383.0) rotate(-8.6) scale(1)%27%2F%3E%3Cuse href%3D%27%23ruler%27 transform%3D%27translate(120.3 442.4) rotate(23.7) scale(1)%27%2F%3E%3Ctext x%3D%270%27 y%3D%270%27 transform%3D%27translate(135.2 488.2) rotate(7.7)%27 text-anchor%3D%27middle%27 dominant-baseline%3D%27central%27 font-family%3D%27Georgia%2C Times New Roman%2C Songti SC%2C serif%27 font-style%3D%27italic%27 font-size%3D%2713%27 fill%3D%27%23000%27 stroke%3D%27none%27%3E%E7%AC%AC 1 %E9%A1%B5%E3%80%80%E5%85%B1 4 %E9%A1%B5%3C%2Ftext%3E%3Cuse href%3D%27%23book%27 transform%3D%27translate(122.6 531.3) rotate(17) scale(1.1)%27%2F%3E%3Cuse href%3D%27%23spring%27 transform%3D%27translate(146.6 583.5) rotate(-15.1) scale(1.13)%27%2F%3E%3Cuse href%3D%27%23paper%27 transform%3D%27translate(190.3 633.7) rotate(-11.1) scale(0.99)%27%2F%3E%3Cuse href%3D%27%23score%27 transform%3D%27translate(137.3 700.0) rotate(8) scale(1)%27%2F%3E%3Cuse href%3D%27%23atom%27 transform%3D%27translate(121.0 771.6) rotate(-19.4) scale(1.09)%27%2F%3E%3Cuse href%3D%27%23chalk%27 transform%3D%27translate(1350.9 315.7) rotate(-22.5) scale(1.01)%27%2F%3E%3Cuse href%3D%27%23pendulum%27 transform%3D%27translate(1326.6 375.1) rotate(-21.4) scale(1.07)%27%2F%3E%3Cuse href%3D%27%23board%27 transform%3D%27translate(1365.7 433.8) rotate(15.1) scale(1.1)%27%2F%3E%3Cuse href%3D%27%23seal%27 transform%3D%27translate(1346.4 531.9) rotate(-8.5) scale(1.03)%27%2F%3E%3Cuse href%3D%27%23stack%27 transform%3D%27translate(1376.7 613.9) rotate(9.4) scale(1.04)%27%2F%3E%3Ctext x%3D%270%27 y%3D%270%27 transform%3D%27translate(1264.0 654.5) rotate(-11.2)%27 text-anchor%3D%27middle%27 dominant-baseline%3D%27central%27 font-family%3D%27Georgia%2C Times New Roman%2C Songti SC%2C serif%27 font-style%3D%27italic%27 font-size%3D%2718%27 fill%3D%27%23000%27 stroke%3D%27none%27%3EF %3D ma%3C%2Ftext%3E%3Cuse href%3D%27%23opts%27 transform%3D%27translate(1335.2 716.6) rotate(13.4) scale(1)%27%2F%3E%3Cuse href%3D%27%23incline%27 transform%3D%27translate(1274.3 789.0) rotate(19.9) scale(0.96)%27%2F%3E%3Ctext x%3D%270%27 y%3D%270%27 transform%3D%27translate(1384.3 835.3) rotate(-7.2)%27 text-anchor%3D%27middle%27 dominant-baseline%3D%27central%27 font-family%3D%27Georgia%2C Times New Roman%2C Songti SC%2C serif%27 font-style%3D%27italic%27 font-size%3D%2718%27 fill%3D%27%23000%27 stroke%3D%27none%27%3EE %3D mc%C2%B2%3C%2Ftext%3E%3C%2Fsvg%3E");
+  -webkit-mask-repeat:no-repeat;
+  mask-repeat:no-repeat;
+  -webkit-mask-size:cover;
+  mask-size:cover;
+  -webkit-mask-position:center;
+  mask-position:center;
+  transition:background-color .32s ease;
+}
+html[data-skin="dagua"][data-tone="dark"] .scene-layer::before {
+  background-color:color-mix(in srgb, var(--accent) 12%, transparent);
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-skin="dagua"] .scene-layer::before { transition:none; }
+}
+/* 42.1 窄屏：cover 只露出中央竖条，直接隐藏装饰 */
+@media (max-width:768px) {
+  html[data-skin="dagua"] .scene-layer::before { display:none; }
+}
+
+/* ============================================================================
+   43. 入库 · 待确认暂存抽屉改右侧滑出（2026-12-29）
+   ----------------------------------------------------------------------------
+   触发按钮在入库页头右上，鼠标就近右缘；原 §31 的左侧定位改为右侧镜像：
+   距右 10px、宽 min(480px, 100vw - 20px)、头部/内容内边距左右镜像，
+   关闭时向右滑出。其余规格（圆角 / 描边 / 阴影 / 过渡）沿用 §31 不动。
+   ========================================================================== */
+html[data-skin="dagua"] .staging-drawer {
+  right:10px;
+  left:auto;
+  border-left:1px solid var(--stroke-strong);
+  border-right:1px solid var(--stroke-strong);
+  transform:translateX(calc(100% + 20px));
+}
+html[data-skin="dagua"] .staging-drawer-head {
+  padding:0 20px 0 12px;
+}
+html[data-skin="dagua"] .staging-drawer-body {
+  padding:12px 20px 16px 16px;
+}

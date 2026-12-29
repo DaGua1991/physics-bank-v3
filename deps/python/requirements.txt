@@ -1,0 +1,7 @@
+# 项目公共 Python 依赖（方案 B：唯一落点 deps/python/site-packages）
+# 由 scripts/deps-python.sh 安装/校验；版本与判卷扫描原 scan-venv 对齐。
+numpy==2.5.5
+scipy==1.18.1
+pillow==13.0.0
+pymupdf==2.1
+zxing-cpp==3.1.1

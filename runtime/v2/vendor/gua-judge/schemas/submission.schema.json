@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://keyanke.local/schemas/submission.schema.json",
+  "title": "KC Submission 单个学生单道题",
+  "description": "assemble 层产物：把页级 manifest 聚成「学生 × 题」，跨页合并、缺页报警。判分器的输入单位。",
+  "type": "object",
+  "required": ["schema", "batch", "student", "no", "bank_id", "pages", "complete", "gate"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "kc.submission/1" },
+    "batch": { "type": "string", "minLength": 1 },
+    "student": { "type": "string", "pattern": "^S[0-9]{2,3}$", "description": "脱敏代号，真名不入 prompt" },
+    "student_raw": { "type": "string", "description": "填涂读出的原始学号，仅本地留存" },
+    "no": { "type": "integer", "minimum": 1 },
+    "bank_id": { "type": "string", "pattern": "^PHY-[0-9]{4}-[0-9]{4}$" },
+    "pages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["page", "cell"],
+        "additionalProperties": false,
+        "properties": {
+          "page": { "type": "integer", "minimum": 1, "description": "该题的第几页（1..n），不是整叠纸的页序号" },
+          "kind": { "enum": ["Q", "A"], "description": "M2 二维码里的页类型" },
+          "cell": { "type": "string", "description": "裁块路径（相对批次目录）" },
+          "ink_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+          "sharpness": { "type": "number", "minimum": 0 },
+          "residual_max_mm": { "type": "number", "minimum": 0 },
+          "dpi": { "type": "integer", "minimum": 72 }
+        }
+      }
+    },
+    "expected_pages": { "type": "integer", "minimum": 1, "description": "二维码登记应有几页" },
+    "complete": { "type": "boolean" },
+    "missing_pages": { "type": "array", "items": { "type": "integer" } },
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sharpness_min": { "type": "number" },
+        "residual_max_mm": { "type": "number" },
+        "ink_total": { "type": "number" }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "required": ["action"],
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": ["grade", "skip_blank", "reject_quality", "reject_missing"],
+          "description": "grade=送模型；skip_blank=空白直接 0 分；两个 reject=转人工不花钱"
+        },
+        "reasons": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

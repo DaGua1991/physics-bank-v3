@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>答案标注台</title>
+<style>
+  :root{--navy:#1E3A5F;--gold:#C9A961;--line:#E3E6EA;--bg:#F6F7F9;--ink:#1F2329;--mute:#6B7280;--hit:#EAF1F8}
+  *{box-sizing:border-box}
+  body{margin:0;display:flex;height:100vh;font:13px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#fff}
+  aside{width:232px;flex:0 0 232px;border-right:1px solid var(--line);background:var(--bg);overflow:auto}
+  .lhead{padding:14px 16px 8px;font-weight:600;color:var(--navy);display:flex;justify-content:space-between;align-items:center}
+  .lhead span{font-weight:400;color:var(--mute);font-size:12px}
+  .item{padding:9px 16px;border-bottom:1px solid #EDF0F3;cursor:pointer}
+  .item:hover{background:#EEF2F6}
+  .item.on{background:#fff;box-shadow:inset 3px 0 0 var(--navy)}
+  .item .id{display:flex;justify-content:space-between;align-items:center;font-weight:600}
+  .item .meta{font-size:12px;color:var(--mute)}
+  .badge{font-size:11px;border-radius:10px;padding:0 7px;background:#E5E7EB;color:#4B5563;font-weight:400}
+  .badge.ok{background:#DDEFE3;color:#1E6B3A}
+  .badge.warn{background:#FBE7D9;color:#8A4B18}
+  main{flex:1;overflow:auto;padding:20px 28px 60px}
+  header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:14px}
+  h1{font-size:17px;margin:0;color:var(--navy)}
+  header p{margin:2px 0 0;color:var(--mute);font-size:12px}
+  .acts{display:flex;gap:8px}
+  button{font:inherit;border:1px solid #C9CFD6;background:#fff;border-radius:6px;padding:5px 12px;cursor:pointer}
+  button:hover{border-color:var(--navy)}
+  button.primary{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .banner{border-radius:8px;padding:9px 12px;margin-bottom:12px;font-size:12.5px}
+  .banner.warn{background:#FDF4E7;border:1px solid #F0D9B5;color:#7A4A12}
+  .banner.bad{background:#FDECEC;border:1px solid #F3C7C7;color:#8A2222}
+  button.force{background:#FDECEC;border-color:#E8B4B4;color:#8A2222;font-weight:600}
+  .sub{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+  .shead{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .chip{background:#EEF2F6;color:var(--navy);border-radius:4px;padding:1px 7px;font-size:12px}
+  .ask{color:var(--mute);font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cnt{font-size:12px;color:var(--navy)}
+  .row{display:grid;grid-template-columns:18px 26px 1fr 80px 26px 26px 26px;gap:8px;align-items:center;padding:3px 8px;border-radius:6px;margin-bottom:3px}
+  .row.ans{grid-template-columns:26px 1fr;background:#F3F7FB;border-left:3px solid var(--navy)}
+  .row.point{background:var(--hit)}
+  .row .k{font-size:12px;color:var(--navy);text-align:center}
+  .row .ref{font-size:12px;color:#9AA3AE;text-align:center}
+  .row.point .ref{color:var(--navy);font-weight:600}
+  .row input[type=text]{width:100%;border:1px solid transparent;background:transparent;padding:4px 6px;border-radius:5px;font:inherit}
+  .row input[type=text]:hover{border-color:#D8DEE5;background:#fff}
+  .row input[type=text]:focus{outline:none;border-color:var(--navy);background:#fff}
+  .txwrap{min-width:0;display:flex;flex-direction:column;gap:1px}
+  .pv{padding:2px 7px 3px;font-size:12.5px;line-height:1.7;color:#2B3440;overflow-wrap:anywhere;border-left:2px solid #EAEFF4;margin:0 0 2px}
+  .pv:empty{display:none}
+  .pv .katex{font-size:1.02em}
+  .pv code{font:11.5px ui-monospace,Menlo,monospace;color:#7A4A12;background:#FBF3E6;border-radius:3px;padding:0 3px}
+  .banner.hard{margin-top:4px;font-size:12px;color:#8A2222}
+  .row select{border:1px solid transparent;background:transparent;color:var(--mute);font-size:12px;padding:3px 2px;border-radius:4px}
+  .row select:hover{border-color:#D8DEE5;background:#fff}
+  .mini{border:none;background:transparent;color:#9AA3AE;padding:2px 0;font-size:13px}
+  .mini:hover{color:var(--navy)}
+  .addline{margin-top:6px;font-size:12px;padding:3px 9px;color:var(--mute)}
+  .empty{color:var(--mute);margin-top:60px;text-align:center}
+  footer{position:static;background:#fff;border-top:1px solid var(--line);padding:10px 0 4px;margin-top:14px;font-size:12px;color:var(--mute);display:flex;justify-content:space-between}
+  #toast{position:fixed;right:20px;bottom:20px;background:#22303F;color:#fff;padding:8px 14px;border-radius:8px;font-size:12.5px;opacity:0;transition:opacity .2s;pointer-events:none}
+  #toast.on{opacity:1}
+</style>
+</head>
+<body>
+<aside>
+  <div class="lhead">待标注 <span id="cnt"></span></div>
+  <div id="list"></div>
+</aside>
+<main id="main"><p class="empty">从左边选一道题开始</p></main>
+<div id="toast"></div>
+<script>
+var S = {items: [], draft: null, bid: null, dirty: false};
+var esc = function (s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c];
+  });
+};
+function toast(msg, ms) {
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'on';
+  clearTimeout(t._h); t._h = setTimeout(function () { t.className = ''; }, ms || 2000);
+}
+function api(url, opt) {
+  return fetch(url, opt).then(function (r) { return r.json(); });
+}
+function refresh() {
+  return api('/api/items').then(function (items) {
+    S.items = items;
+    document.getElementById('cnt').textContent = items.length + ' 题';
+    renderList();
+  });
+}
+function renderList() {
+  var box = document.getElementById('list');
+  box.innerHTML = S.items.map(function (it) {
+    var badge = it.frozen_version ? 'v' + it.frozen_version : '草稿';
+    var cls = it.frozen_version ? 'ok' : (it.errors.length ? 'warn' : '');
+    var warn = it.warn ? ' · 有警告' : '';
+    return '<div class="item' + (it.bank_id === S.bid ? ' on' : '') + '" data-id="' + it.bank_id + '">' +
+      '<div class="id"><span>' + it.bank_id.replace('PHY-2026-', '') + '</span>' +
+      '<span class="badge ' + cls + '">' + badge + '</span></div>' +
+      '<div class="meta">' + it.subs + ' 问 · ' + it.points + ' 点' + warn + '</div></div>';
+  }).join('') || '<p class="empty">还没有草稿</p>';
+  Array.prototype.forEach.call(box.querySelectorAll('.item'), function (n) {
+    n.onclick = function () { openItem(n.dataset.id); };
+  });
+}
+function openItem(bid) {
+  if (S.dirty) save(true);
+  S.bid = bid;
+  api('/api/item?bank=' + encodeURIComponent(bid)).then(function (d) {
+    S.draft = d; S.dirty = false;
+    renderEditor(); renderList();
+  });
+}
+function findLine(id) {
+  for (var i = 0; i < S.draft.subs.length; i++) {
+    var ls = S.draft.subs[i].lines;
+    for (var j = 0; j < ls.length; j++) if (ls[j].line_id === id) return {s: S.draft.subs[i], l: ls[j], i: j};
+  }
+  return null;
+}
+function counts() {
+  var n = 0, p = 0;
+  S.draft.subs.forEach(function (s) {
+    n += s.lines.length;
+    s.lines.forEach(function (l) { if (l.is_point) p++; });
+  });
+  return {n: n, p: p};
+}
+function renderEditor() {
+  var d = S.draft, main = document.getElementById('main');
+  var errs = d._errors || [];
+  var structural = d._structural || [];
+  var html = '<header><div><h1>' + esc(d.bank_id) + '</h1>' +
+    '<p>' + esc(d.bank_type) + ' · ' + d.subs.length + ' 问 · ' +
+    (d._frozen_version ? '已冻结 v' + d._frozen_version : '未冻结') + '</p></div>' +
+    '<div class="acts">' +
+    (structural.length ? '<button class="re" onclick="requestResplit()" title="按已有 solution.json 重新拆分题目与小问（不改求解文件）">按已有求解重拆</button>' : '') +
+    ((errs.length || d.warn) && !structural.length ? '<button class="force" onclick="freeze(true)">强制冻结</button>' : '') +
+    '<button onclick="save()">保存草稿 ⌘S</button>' +
+    '<button class="primary" onclick="freeze()">冻结 ⌘↵</button></div></header>';
+  if (d.warn) html += '<div class="banner warn"><b>求解警告　</b>' + esc(d.warn) + '</div>';
+  if (errs.length) html += '<div class="banner bad"><b>冻结前还差　</b><br>' + errs.map(esc).join('<br>') +
+    (structural.length ? '<div class="banner hard">存在结构性 / LaTeX 包装错误：<b>不能强制冻结</b>；请先「按已有求解重拆」或人工修正。</div>' : '') + '</div>';
+
+  d.subs.forEach(function (s, si) {
+    var pts = s.lines.filter(function (l) { return l.is_point; }).length;
+    html += '<section class="sub" data-si="' + si + '"><div class="shead">' +
+      '<span class="chip">第(' + esc(s.sub) + ')问</span>' +
+      '<span class="ask" title="' + esc(s.ask) + '">' + esc(s.ask) + '</span>' +
+      '<span class="cnt">' + pts + ' 个得分点</span></div>';
+    s.lines.forEach(function (l) {
+      if (l.kind === 'answer') {
+        html += '<div class="row ans" data-id="' + l.line_id + '"><span class="k">答</span>' +
+          '<div class="txwrap"><input type="text" class="tx" value="' + esc(l.text) + '">' +
+          '<div class="pv" data-pv="' + esc(l.line_id) + '"></div></div></div>';
+        return;
+      }
+      html += '<div class="row' + (l.is_point ? ' point' : '') + '" data-id="' + l.line_id + '">' +
+        '<input type="checkbox" class="pt"' + (l.is_point ? ' checked' : '') + ' title="这一行算得分点">' +
+        '<span class="ref">—</span>' +
+        '<div class="txwrap"><input type="text" class="tx" value="' + esc(l.text) + '">' +
+        '<div class="pv" data-pv="' + esc(l.line_id) + '"></div></div>' +
+        '<select class="ty">' + ['规律', '约束', '结果', '说明'].map(function (t) {
+          return '<option' + (l.type === t ? ' selected' : '') + '>' + t + '</option>';
+        }).join('') + '</select>' +
+        '<button class="mini mv" data-dir="-1" title="上移">↑</button>' +
+        '<button class="mini mv" data-dir="1" title="下移">↓</button>' +
+        '<button class="mini del" title="删掉这行">×</button></div>';
+    });
+    html += '<button class="addline" data-si="' + si + '">+ 插入一行</button></section>';
+  });
+  var c = counts();
+  html += '<footer><span>共 ' + d.subs.length + ' 问 · ' + c.n + ' 行 · ' + c.p +
+    ' 个得分点</span><span>空格勾选 · ⌘S 保存 · ⌘↵ 冻结 · Alt+↑↓ 移行</span></footer>';
+  main.innerHTML = html;
+  bind();
+  renumber();
+  refreshPreviews();
+}
+function bind() {
+  var main = document.getElementById('main');
+  Array.prototype.forEach.call(main.querySelectorAll('.row'), function (row) {
+    var hit = findLine(row.dataset.id);
+    if (!hit) return;
+    var tx = row.querySelector('.tx');
+    var pv = row.querySelector('.pv');
+    tx.oninput = function () {
+      hit.l.text = tx.value; S.dirty = true;
+      if (pv) pv.innerHTML = renderPreview(tx.value);
+    };
+    var cb = row.querySelector('.pt');
+    if (cb) cb.onchange = function () {
+      hit.l.is_point = cb.checked; hit.l.judge = true; S.dirty = true;
+      row.classList.toggle('point', cb.checked); renumber(); updateFooter();
+    };
+    var sel = row.querySelector('.ty');
+    if (sel) sel.onchange = function () { hit.l.type = sel.value; S.dirty = true; };
+    var mv = row.querySelectorAll('.mv');
+    Array.prototype.forEach.call(mv, function (b) {
+      b.onclick = function () { move(hit, parseInt(b.dataset.dir, 10)); };
+    });
+    var del = row.querySelector('.del');
+    if (del) del.onclick = function () {
+      if (hit.l.kind === 'answer') return;
+      hit.s.lines.splice(hit.i, 1); S.dirty = true; renderEditor();
+    };
+  });
+  Array.prototype.forEach.call(main.querySelectorAll('.addline'), function (b) {
+    b.onclick = function () {
+      var s = S.draft.subs[parseInt(b.dataset.si, 10)];
+      var n = s.lines.length;
+      s.lines.push({line_id: 's' + s.sub + '-n' + Date.now().toString(36), kind: 'eq',
+        text: '', is_point: false, ref: null, type: '规律', role: '必答',
+        src_ref: null, judge: true, accept: []});
+      S.dirty = true; renderEditor();
+      var rows = document.querySelectorAll('section.sub[data-si="' + b.dataset.si + '"] .row');
+      if (rows.length) rows[rows.length - 1].querySelector('.tx').focus();
+    };
+  });
+}
+function move(hit, dir) {
+  var target = hit.i + dir;
+  if (target < 0 || target >= hit.s.lines.length) return;
+  if (hit.s.lines[target].kind === 'answer') return;
+  var t = hit.s.lines[hit.i];
+  hit.s.lines[hit.i] = hit.s.lines[target];
+  hit.s.lines[target] = t;
+  S.dirty = true; renderEditor();
+}
+function renumber() {
+  var n = 0;
+  Array.prototype.forEach.call(document.querySelectorAll('.row'), function (row) {
+    var cb = row.querySelector('.pt');
+    if (!cb) return;
+    var ref = row.querySelector('.ref');
+    if (cb.checked) { n++; ref.textContent = n; } else { ref.textContent = '—'; }
+  });
+}
+function updateFooter() {
+  var c = counts();
+  var f = document.querySelector('footer span');
+  if (f) f.textContent = '共 ' + S.draft.subs.length + ' 问 · ' + c.n + ' 行 · ' + c.p + ' 个得分点';
+}
+function save(quiet) {
+  if (!S.draft) return Promise.resolve();
+  var bid = S.bid, snap = JSON.parse(JSON.stringify(S.draft));
+  delete snap._errors; delete snap._frozen_version;
+  return api('/api/save', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({bank_id: bid, draft: snap})}).then(function (r) {
+    S.dirty = false;
+    S.draft._errors = r.errors || [];
+    S.draft._structural = r.structural || [];
+    if (!quiet) toast('已保存' + (S.draft._errors.length ? '（还有 ' + S.draft._errors.length + ' 处不能冻结）' : ''));
+    refresh();
+    return r;
+  });
+}
+function freeze(force) {
+  if (!S.draft) return;
+  if ((S.draft._structural || []).length) {
+    toast('存在结构性 / LaTeX 包装错误，不能强制冻结；请先「按已有求解重拆」或人工修正');
+    return;
+  }
+  if (force && !confirm('强制冻结会忽略校验错误/求解警告，生成可用于判分的基准。\n确定继续？')) return;
+  save(true).then(function () {
+    return api('/api/freeze', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({bank_id: S.bid, force: !!force})});
+  }).then(function (r) {
+    if (!r.ok) {
+      if (r.structural) toast('结构性错误，不能强制冻结：' + (r.errors && r.errors[0] || '小问数不符'));
+      else toast('还差 ' + r.errors.length + ' 处，见红条');
+      renderEditor(); return;
+    }
+    toast((force ? '已强制冻结 v' : '已冻结 v') + r.version + ' · ' + r.sha256);
+    // 物理题库 v2 的批次编辑器嵌在 iframe 里：冻结完通知父窗口刷新「已冻结」标记。
+    try { if (window.parent && window.parent !== window) window.parent.postMessage({ source: 'gua-scoring-key', type: 'frozen', bankId: S.bid }, '*'); } catch (e) {}
+    return openItem(S.bid).then(refresh);
+  });
+}
+function requestResplit() {
+  if (!S.bid) return;
+  if (window.parent && window.parent !== window) {
+    try { window.parent.postMessage({ source: 'gua-scoring-key', type: 'resplit', bankId: S.bid }, '*'); } catch (e) {}
+    toast('已请求按已有求解重拆…');
+  } else {
+    toast('请在「考试阅卷」页对本题点「重拆」（独立标注台没有求解文件）');
+  }
+}
+// ---- 逐行 KaTeX 预览（仅渲染，不改草稿文本）----
+function mathHtml(tex, display) {
+  if (window.katex && typeof window.katex.renderToString === 'function') {
+    try {
+      return katex.renderToString(tex, {throwOnError: false, displayMode: !!display, strict: 'ignore', trust: false});
+    } catch (e) { /* 回退为源码 */ }
+  }
+  return '<code>' + esc(tex) + '</code>';
+}
+function renderPreview(text) {
+  var src = String(text == null ? '' : text);
+  if (!src.trim()) return '';
+  // 预览层把 \circled{n} 显示为 ①..⑳（不改草稿存储文本）
+  var shown = src.replace(/\\circled\{(\d{1,2})\}/g, function (_, n) {
+    n = parseInt(n, 10);
+    return (n >= 1 && n <= 20) ? String.fromCharCode(0x2460 + n - 1) : _;
+  });
+  var out = '', last = 0, m;
+  var re = /\\\[([\s\S]*?)\\\]|\$([^$]*)\$/g;
+  while ((m = re.exec(shown))) {
+    out += esc(shown.slice(last, m.index));
+    out += mathHtml(m[1] !== undefined ? m[1] : m[2], m[1] !== undefined);
+    last = re.lastIndex;
+  }
+  out += esc(shown.slice(last));
+  return out;
+}
+function refreshPreviews() {
+  Array.prototype.forEach.call(document.querySelectorAll('.row .txwrap'), function (w) {
+    var tx = w.querySelector('.tx'), pv = w.querySelector('.pv');
+    if (tx && pv) pv.innerHTML = renderPreview(tx.value);
+  });
+}
+(function loadKatex() {
+  if (location.pathname.indexOf('/exams/') === -1) return;  // 独立标注台无站点 KaTeX
+  var base = location.pathname.split('/exams/')[0];
+  var css = document.createElement('link');
+  css.rel = 'stylesheet';
+  css.href = base + '/vendor/katex/katex.min.css';
+  document.head.appendChild(css);
+  var sc = document.createElement('script');
+  sc.src = base + '/vendor/katex/katex.min.js';
+  sc.onload = function () { refreshPreviews(); };
+  document.head.appendChild(sc);
+})();
+document.addEventListener('keydown', function (e) {
+  var meta = e.metaKey || e.ctrlKey;
+  if (meta && e.key === 's') { e.preventDefault(); save(); }
+  if (meta && e.key === 'Enter') { e.preventDefault(); freeze(); }
+  if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    var row = document.activeElement.closest ? document.activeElement.closest('.row') : null;
+    if (!row) return;
+    var hit = findLine(row.dataset.id);
+    if (hit) { e.preventDefault(); move(hit, e.key === 'ArrowUp' ? -1 : 1); }
+  }
+});
+setInterval(function () { if (S.dirty) save(true); }, 5000);
+// 本批次只挂一道题时直接打开它；也可用 ?open=<题号> 指定（物理题库 v2 的批次编辑器会带这个参数）。
+refresh().then(function () {
+  var want = new URLSearchParams(location.search).get('open');
+  if (want) { openItem(want); return; }
+  if (S.items.length === 1) openItem(S.items[0].bank_id);
+});
+</script>
+</body>
+</html>

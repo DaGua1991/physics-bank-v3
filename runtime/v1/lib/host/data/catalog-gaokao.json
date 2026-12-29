@@ -1,0 +1,864 @@
+{
+  "schema": "physics-bank-catalog/1",
+  "track": "高考",
+  "name": "人教版高中物理目录",
+  "source": "2019高中物理教程人教版（最新高清）",
+  "books": [
+    {
+      "id": "gaokao-b1",
+      "name": "必修 第一册",
+      "file": "《普通高中教科书·物理必修 第一册》（人教版）.pdf",
+      "chapters": [
+        {
+          "name": "第一章 运动的描述",
+          "page": 10,
+          "sections": [
+            {
+              "name": "1. 质点 参考系",
+              "page": 11,
+              "id": "gaokao-b1-c1-s1"
+            },
+            {
+              "name": "2. 时间 位移",
+              "page": 15,
+              "id": "gaokao-b1-c1-s2"
+            },
+            {
+              "name": "3. 位置变化快慢的描述——速度",
+              "page": 21,
+              "id": "gaokao-b1-c1-s3"
+            },
+            {
+              "name": "4. 速度变化快慢的描述——加速度",
+              "page": 27,
+              "id": "gaokao-b1-c1-s4"
+            }
+          ],
+          "id": "gaokao-b1-c1"
+        },
+        {
+          "name": "第二章 匀变速直线运动的研究",
+          "page": 35,
+          "sections": [
+            {
+              "name": "1. 实验：探究小车速度随时间变化的规律",
+              "page": 36,
+              "id": "gaokao-b1-c2-s1"
+            },
+            {
+              "name": "2. 匀变速直线运动的速度与时间的关系",
+              "page": 39,
+              "id": "gaokao-b1-c2-s2"
+            },
+            {
+              "name": "3. 匀变速直线运动的位移与时间的关系",
+              "page": 42,
+              "id": "gaokao-b1-c2-s3"
+            },
+            {
+              "name": "4. 自由落体运动",
+              "page": 47,
+              "id": "gaokao-b1-c2-s4"
+            }
+          ],
+          "id": "gaokao-b1-c2"
+        },
+        {
+          "name": "第三章 相互作用——力",
+          "page": 56,
+          "sections": [
+            {
+              "name": "1. 重力与弹力",
+              "page": 57,
+              "id": "gaokao-b1-c3-s1"
+            },
+            {
+              "name": "2. 摩擦力",
+              "page": 63,
+              "id": "gaokao-b1-c3-s2"
+            },
+            {
+              "name": "3. 牛顿第三定律",
+              "page": 68,
+              "id": "gaokao-b1-c3-s3"
+            },
+            {
+              "name": "4. 力的合成和分解",
+              "page": 72,
+              "id": "gaokao-b1-c3-s4"
+            },
+            {
+              "name": "5. 共点力的平衡",
+              "page": 76,
+              "id": "gaokao-b1-c3-s5"
+            }
+          ],
+          "id": "gaokao-b1-c3"
+        },
+        {
+          "name": "第四章 运动和力的关系",
+          "page": 82,
+          "sections": [
+            {
+              "name": "1. 牛顿第一定律",
+              "page": 83,
+              "id": "gaokao-b1-c4-s1"
+            },
+            {
+              "name": "2. 实验：探究加速度与力、质量的关系",
+              "page": 88,
+              "id": "gaokao-b1-c4-s2"
+            },
+            {
+              "name": "3. 牛顿第二定律",
+              "page": 94,
+              "id": "gaokao-b1-c4-s3"
+            },
+            {
+              "name": "4. 力学单位制",
+              "page": 99,
+              "id": "gaokao-b1-c4-s4"
+            },
+            {
+              "name": "5. 牛顿运动定律的应用",
+              "page": 104,
+              "id": "gaokao-b1-c4-s5"
+            },
+            {
+              "name": "6. 超重和失重",
+              "page": 109,
+              "id": "gaokao-b1-c4-s6"
+            }
+          ],
+          "id": "gaokao-b1-c4"
+        }
+      ]
+    },
+    {
+      "id": "gaokao-b3",
+      "name": "必修 第二册",
+      "file": "《普通高中教科书·物理必修 第二册》（人教版）.pdf",
+      "chapters": [
+        {
+          "name": "第五章 抛体运动",
+          "page": 1,
+          "sections": [
+            {
+              "name": "1. 曲线运动",
+              "page": 2,
+              "id": "gaokao-b3-c1-s1"
+            },
+            {
+              "name": "2. 运动的合成与分解",
+              "page": 6,
+              "id": "gaokao-b3-c1-s2"
+            },
+            {
+              "name": "3. 实验：探究平抛运动的特点",
+              "page": 10,
+              "id": "gaokao-b3-c1-s3"
+            },
+            {
+              "name": "4. 抛体运动的规律",
+              "page": 14,
+              "id": "gaokao-b3-c1-s4"
+            }
+          ],
+          "id": "gaokao-b3-c1"
+        },
+        {
+          "name": "第六章 圆周运动",
+          "page": 22,
+          "sections": [
+            {
+              "name": "1. 圆周运动",
+              "page": 23,
+              "id": "gaokao-b3-c2-s1"
+            },
+            {
+              "name": "2. 向心力",
+              "page": 27,
+              "id": "gaokao-b3-c2-s2"
+            },
+            {
+              "name": "3. 向心加速度",
+              "page": 31,
+              "id": "gaokao-b3-c2-s3"
+            },
+            {
+              "name": "4. 生活中的圆周运动",
+              "page": 35,
+              "id": "gaokao-b3-c2-s4"
+            }
+          ],
+          "id": "gaokao-b3-c2"
+        },
+        {
+          "name": "第七章 万有引力与宇宙航行",
+          "page": 43,
+          "sections": [
+            {
+              "name": "1. 行星的运动",
+              "page": 44,
+              "id": "gaokao-b3-c3-s1"
+            },
+            {
+              "name": "2. 万有引力定律",
+              "page": 49,
+              "id": "gaokao-b3-c3-s2"
+            },
+            {
+              "name": "3. 万有引力理论的成就",
+              "page": 55,
+              "id": "gaokao-b3-c3-s3"
+            },
+            {
+              "name": "4. 宇宙航行",
+              "page": 59,
+              "id": "gaokao-b3-c3-s4"
+            },
+            {
+              "name": "5. 相对论时空观与牛顿力学的局限性",
+              "page": 65,
+              "id": "gaokao-b3-c3-s5"
+            }
+          ],
+          "id": "gaokao-b3-c3"
+        },
+        {
+          "name": "第八章 机械能守恒定律",
+          "page": 73,
+          "sections": [
+            {
+              "name": "1. 功与功率",
+              "page": 74,
+              "id": "gaokao-b3-c4-s1"
+            },
+            {
+              "name": "2. 重力势能",
+              "page": 79,
+              "id": "gaokao-b3-c4-s2"
+            },
+            {
+              "name": "3. 动能和动能定理",
+              "page": 84,
+              "id": "gaokao-b3-c4-s3"
+            },
+            {
+              "name": "4. 机械能守恒定律",
+              "page": 89,
+              "id": "gaokao-b3-c4-s4"
+            },
+            {
+              "name": "5. 实验：验证机械能守恒定律",
+              "page": 95,
+              "id": "gaokao-b3-c4-s5"
+            }
+          ],
+          "id": "gaokao-b3-c4"
+        }
+      ]
+    },
+    {
+      "id": "gaokao-b2",
+      "name": "必修 第三册",
+      "file": "《普通高中教科书·物理必修 第三册》（人教版）.pdf",
+      "chapters": [
+        {
+          "name": "第九章 静电场及其应用",
+          "page": 1,
+          "sections": [
+            {
+              "name": "1. 电荷",
+              "page": 2,
+              "id": "gaokao-b2-c1-s1"
+            },
+            {
+              "name": "2. 库仑定律",
+              "page": 6,
+              "id": "gaokao-b2-c1-s2"
+            },
+            {
+              "name": "3. 电场 电场强度",
+              "page": 11,
+              "id": "gaokao-b2-c1-s3"
+            },
+            {
+              "name": "4. 静电的防止与利用",
+              "page": 18,
+              "id": "gaokao-b2-c1-s4"
+            }
+          ],
+          "id": "gaokao-b2-c1"
+        },
+        {
+          "name": "第十章 静电场中的能量",
+          "page": 25,
+          "sections": [
+            {
+              "name": "1. 电势能和电势",
+              "page": 26,
+              "id": "gaokao-b2-c2-s1"
+            },
+            {
+              "name": "2. 电势差",
+              "page": 31,
+              "id": "gaokao-b2-c2-s2"
+            },
+            {
+              "name": "3. 电势差与电场强度的关系",
+              "page": 35,
+              "id": "gaokao-b2-c2-s3"
+            },
+            {
+              "name": "4. 电容器的电容",
+              "page": 38,
+              "id": "gaokao-b2-c2-s4"
+            },
+            {
+              "name": "5. 带电粒子在电场中的运动",
+              "page": 44,
+              "id": "gaokao-b2-c2-s5"
+            }
+          ],
+          "id": "gaokao-b2-c2"
+        },
+        {
+          "name": "第十一章 电路及其应用",
+          "page": 52,
+          "sections": [
+            {
+              "name": "1. 电源和电流",
+              "page": 53,
+              "id": "gaokao-b2-c3-s1"
+            },
+            {
+              "name": "2. 导体的电阻",
+              "page": 57,
+              "id": "gaokao-b2-c3-s2"
+            },
+            {
+              "name": "3. 实验：导体电阻率的测量",
+              "page": 62,
+              "id": "gaokao-b2-c3-s3"
+            },
+            {
+              "name": "4. 串联电路和并联电路",
+              "page": 68,
+              "id": "gaokao-b2-c3-s4"
+            },
+            {
+              "name": "5. 实验：练习使用多用电表",
+              "page": 72,
+              "id": "gaokao-b2-c3-s5"
+            }
+          ],
+          "id": "gaokao-b2-c3"
+        },
+        {
+          "name": "第十二章 电能 能量守恒定律",
+          "page": 78,
+          "sections": [
+            {
+              "name": "1. 电路中的能量转化",
+              "page": 79,
+              "id": "gaokao-b2-c4-s1"
+            },
+            {
+              "name": "2. 闭合电路的欧姆定律",
+              "page": 83,
+              "id": "gaokao-b2-c4-s2"
+            },
+            {
+              "name": "3. 实验：电池电动势和内阻的测量",
+              "page": 89,
+              "id": "gaokao-b2-c4-s3"
+            },
+            {
+              "name": "4. 能源与可持续发展",
+              "page": 93,
+              "id": "gaokao-b2-c4-s4"
+            }
+          ],
+          "id": "gaokao-b2-c4"
+        },
+        {
+          "name": "第十三章 电磁感应与电磁波初步",
+          "page": 103,
+          "sections": [
+            {
+              "name": "1. 磁场 磁感线",
+              "page": 104,
+              "id": "gaokao-b2-c5-s1"
+            },
+            {
+              "name": "2. 磁感应强度 磁通量",
+              "page": 109,
+              "id": "gaokao-b2-c5-s2"
+            },
+            {
+              "name": "3. 电磁感应现象及应用",
+              "page": 114,
+              "id": "gaokao-b2-c5-s3"
+            },
+            {
+              "name": "4. 电磁波的发现及应用",
+              "page": 119,
+              "id": "gaokao-b2-c5-s4"
+            },
+            {
+              "name": "5. 能量量子化",
+              "page": 124,
+              "id": "gaokao-b2-c5-s5"
+            }
+          ],
+          "id": "gaokao-b2-c5"
+        }
+      ]
+    },
+    {
+      "id": "gaokao-b4",
+      "name": "选择性必修 第一册",
+      "file": "《普通高中教科书·物理选择性必修 第一册》（人教版）.pdf",
+      "chapters": [
+        {
+          "name": "第一章 动量守恒定律",
+          "page": 1,
+          "sections": [
+            {
+              "name": "1. 动量",
+              "page": 2,
+              "id": "gaokao-b4-c1-s1"
+            },
+            {
+              "name": "2. 动量定理",
+              "page": 6,
+              "id": "gaokao-b4-c1-s2"
+            },
+            {
+              "name": "3. 动量守恒定律",
+              "page": 12,
+              "id": "gaokao-b4-c1-s3"
+            },
+            {
+              "name": "4. 实验：验证动量守恒定律",
+              "page": 17,
+              "id": "gaokao-b4-c1-s4"
+            },
+            {
+              "name": "5. 弹性碰撞和非弹性碰撞",
+              "page": 21,
+              "id": "gaokao-b4-c1-s5"
+            },
+            {
+              "name": "6. 反冲现象 火箭",
+              "page": 25,
+              "id": "gaokao-b4-c1-s6"
+            }
+          ],
+          "id": "gaokao-b4-c1"
+        },
+        {
+          "name": "第二章 机械振动",
+          "page": 31,
+          "sections": [
+            {
+              "name": "1. 简谐运动",
+              "page": 32,
+              "id": "gaokao-b4-c2-s1"
+            },
+            {
+              "name": "2. 简谐运动的描述",
+              "page": 36,
+              "id": "gaokao-b4-c2-s2"
+            },
+            {
+              "name": "3. 简谐运动的回复力和能量",
+              "page": 43,
+              "id": "gaokao-b4-c2-s3"
+            },
+            {
+              "name": "4. 单摆",
+              "page": 46,
+              "id": "gaokao-b4-c2-s4"
+            },
+            {
+              "name": "5. 实验：用单摆测量重力加速度",
+              "page": 51,
+              "id": "gaokao-b4-c2-s5"
+            },
+            {
+              "name": "6. 受迫振动 共振",
+              "page": 54,
+              "id": "gaokao-b4-c2-s6"
+            }
+          ],
+          "id": "gaokao-b4-c2"
+        },
+        {
+          "name": "第三章 机械波",
+          "page": 61,
+          "sections": [
+            {
+              "name": "1. 波的形成",
+              "page": 62,
+              "id": "gaokao-b4-c3-s1"
+            },
+            {
+              "name": "2. 波的描述",
+              "page": 67,
+              "id": "gaokao-b4-c3-s2"
+            },
+            {
+              "name": "3. 波的反射、折射和衍射",
+              "page": 71,
+              "id": "gaokao-b4-c3-s3"
+            },
+            {
+              "name": "4. 波的干涉",
+              "page": 74,
+              "id": "gaokao-b4-c3-s4"
+            },
+            {
+              "name": "5. 多普勒效应",
+              "page": 79,
+              "id": "gaokao-b4-c3-s5"
+            }
+          ],
+          "id": "gaokao-b4-c3"
+        },
+        {
+          "name": "第四章 光",
+          "page": 84,
+          "sections": [
+            {
+              "name": "1. 光的折射",
+              "page": 85,
+              "id": "gaokao-b4-c4-s1"
+            },
+            {
+              "name": "2. 全反射",
+              "page": 90,
+              "id": "gaokao-b4-c4-s2"
+            },
+            {
+              "name": "3. 光的干涉",
+              "page": 95,
+              "id": "gaokao-b4-c4-s3"
+            },
+            {
+              "name": "4. 实验：用双缝干涉测量光的波长",
+              "page": 101,
+              "id": "gaokao-b4-c4-s4"
+            },
+            {
+              "name": "5. 光的衍射",
+              "page": 104,
+              "id": "gaokao-b4-c4-s5"
+            },
+            {
+              "name": "6. 光的偏振 激光",
+              "page": 108,
+              "id": "gaokao-b4-c4-s6"
+            }
+          ],
+          "id": "gaokao-b4-c4"
+        }
+      ]
+    },
+    {
+      "id": "gaokao-b6",
+      "name": "选择性必修 第二册",
+      "file": "《普通高中教科书·物理选择性必修 第二册》（人教版）.pdf",
+      "chapters": [
+        {
+          "name": "第一章 安培力与洛伦兹力",
+          "page": 1,
+          "sections": [
+            {
+              "name": "1. 磁场对通电导线的作用力",
+              "page": 2,
+              "id": "gaokao-b6-c1-s1"
+            },
+            {
+              "name": "2. 磁场对运动电荷的作用力",
+              "page": 8,
+              "id": "gaokao-b6-c1-s2"
+            },
+            {
+              "name": "3. 带电粒子在匀强磁场中的运动",
+              "page": 13,
+              "id": "gaokao-b6-c1-s3"
+            },
+            {
+              "name": "4. 质谱仪与回旋加速器",
+              "page": 17,
+              "id": "gaokao-b6-c1-s4"
+            }
+          ],
+          "id": "gaokao-b6-c1"
+        },
+        {
+          "name": "第二章 电磁感应",
+          "page": 23,
+          "sections": [
+            {
+              "name": "1. 楞次定律",
+              "page": 24,
+              "id": "gaokao-b6-c2-s1"
+            },
+            {
+              "name": "2. 法拉第电磁感应定律",
+              "page": 30,
+              "id": "gaokao-b6-c2-s2"
+            },
+            {
+              "name": "3. 涡流、电磁阻尼和电磁驱动",
+              "page": 35,
+              "id": "gaokao-b6-c2-s3"
+            },
+            {
+              "name": "4. 互感和自感",
+              "page": 40,
+              "id": "gaokao-b6-c2-s4"
+            }
+          ],
+          "id": "gaokao-b6-c2"
+        },
+        {
+          "name": "第三章 交变电流",
+          "page": 48,
+          "sections": [
+            {
+              "name": "1. 交变电流",
+              "page": 49,
+              "id": "gaokao-b6-c3-s1"
+            },
+            {
+              "name": "2. 交变电流的描述",
+              "page": 54,
+              "id": "gaokao-b6-c3-s2"
+            },
+            {
+              "name": "3. 变压器",
+              "page": 58,
+              "id": "gaokao-b6-c3-s3"
+            },
+            {
+              "name": "4. 电能的输送",
+              "page": 63,
+              "id": "gaokao-b6-c3-s4"
+            }
+          ],
+          "id": "gaokao-b6-c3"
+        },
+        {
+          "name": "第四章 电磁振荡与电磁波",
+          "page": 70,
+          "sections": [
+            {
+              "name": "1. 电磁振荡",
+              "page": 71,
+              "id": "gaokao-b6-c4-s1"
+            },
+            {
+              "name": "2. 电磁场与电磁波",
+              "page": 76,
+              "id": "gaokao-b6-c4-s2"
+            },
+            {
+              "name": "3. 无线电波的发射和接收",
+              "page": 80,
+              "id": "gaokao-b6-c4-s3"
+            },
+            {
+              "name": "4. 电磁波谱",
+              "page": 83,
+              "id": "gaokao-b6-c4-s4"
+            }
+          ],
+          "id": "gaokao-b6-c4"
+        },
+        {
+          "name": "第五章 传感器",
+          "page": 90,
+          "sections": [
+            {
+              "name": "1. 认识传感器",
+              "page": 91,
+              "id": "gaokao-b6-c5-s1"
+            },
+            {
+              "name": "2. 常见传感器的工作原理及应用",
+              "page": 97,
+              "id": "gaokao-b6-c5-s2"
+            },
+            {
+              "name": "3. 利用传感器制作简单的自动控制装置",
+              "page": 103,
+              "id": "gaokao-b6-c5-s3"
+            }
+          ],
+          "id": "gaokao-b6-c5"
+        }
+      ]
+    },
+    {
+      "id": "gaokao-b5",
+      "name": "选择性必修 第三册",
+      "file": "《普通高中教科书·物理选择性必修 第三册》（人教版）.pdf",
+      "chapters": [
+        {
+          "name": "第一章 分子动理论",
+          "page": 1,
+          "sections": [
+            {
+              "name": "1. 分子动理论的基本内容",
+              "page": 2,
+              "id": "gaokao-b5-c1-s1"
+            },
+            {
+              "name": "2. 实验：用油膜法估测油酸分子的大小",
+              "page": 7,
+              "id": "gaokao-b5-c1-s2"
+            },
+            {
+              "name": "3. 分子运动速率分布规律",
+              "page": 10,
+              "id": "gaokao-b5-c1-s3"
+            },
+            {
+              "name": "4. 分子动能和分子势能",
+              "page": 14,
+              "id": "gaokao-b5-c1-s4"
+            }
+          ],
+          "id": "gaokao-b5-c1"
+        },
+        {
+          "name": "第二章 气体、固体和液体",
+          "page": 18,
+          "sections": [
+            {
+              "name": "1. 温度和温标",
+              "page": 19,
+              "id": "gaokao-b5-c2-s1"
+            },
+            {
+              "name": "2. 气体的等温变化",
+              "page": 23,
+              "id": "gaokao-b5-c2-s2"
+            },
+            {
+              "name": "3. 气体的等压变化和等容变化",
+              "page": 26,
+              "id": "gaokao-b5-c2-s3"
+            },
+            {
+              "name": "4. 固体",
+              "page": 31,
+              "id": "gaokao-b5-c2-s4"
+            },
+            {
+              "name": "5. 液体",
+              "page": 36,
+              "id": "gaokao-b5-c2-s5"
+            }
+          ],
+          "id": "gaokao-b5-c2"
+        },
+        {
+          "name": "第三章 热力学定律",
+          "page": 45,
+          "sections": [
+            {
+              "name": "1. 功、热和内能的改变",
+              "page": 46,
+              "id": "gaokao-b5-c3-s1"
+            },
+            {
+              "name": "2. 热力学第一定律",
+              "page": 50,
+              "id": "gaokao-b5-c3-s2"
+            },
+            {
+              "name": "3. 能量守恒定律",
+              "page": 54,
+              "id": "gaokao-b5-c3-s3"
+            },
+            {
+              "name": "4. 热力学第二定律",
+              "page": 59,
+              "id": "gaokao-b5-c3-s4"
+            }
+          ],
+          "id": "gaokao-b5-c3"
+        },
+        {
+          "name": "第四章 原子结构和波粒二象性",
+          "page": 66,
+          "sections": [
+            {
+              "name": "1. 普朗克黑体辐射理论",
+              "page": 67,
+              "id": "gaokao-b5-c4-s1"
+            },
+            {
+              "name": "2. 光电效应",
+              "page": 71,
+              "id": "gaokao-b5-c4-s2"
+            },
+            {
+              "name": "3. 原子的核式结构模型",
+              "page": 78,
+              "id": "gaokao-b5-c4-s3"
+            },
+            {
+              "name": "4. 氢原子光谱和玻尔的原子模型",
+              "page": 84,
+              "id": "gaokao-b5-c4-s4"
+            },
+            {
+              "name": "5. 粒子的波动性和量子力学的建立",
+              "page": 92,
+              "id": "gaokao-b5-c4-s5"
+            }
+          ],
+          "id": "gaokao-b5-c4"
+        },
+        {
+          "name": "第五章 原子核",
+          "page": 100,
+          "sections": [
+            {
+              "name": "1. 原子核的组成",
+              "page": 101,
+              "id": "gaokao-b5-c5-s1"
+            },
+            {
+              "name": "2. 放射性元素的衰变",
+              "page": 108,
+              "id": "gaokao-b5-c5-s2"
+            },
+            {
+              "name": "3. 核力与结合能",
+              "page": 115,
+              "id": "gaokao-b5-c5-s3"
+            },
+            {
+              "name": "4. 核裂变与核聚变",
+              "page": 119,
+              "id": "gaokao-b5-c5-s4"
+            },
+            {
+              "name": "5. “基本”粒子",
+              "page": 126,
+              "id": "gaokao-b5-c5-s5"
+            }
+          ],
+          "id": "gaokao-b5-c5"
+        }
+      ]
+    }
+  ]
+}

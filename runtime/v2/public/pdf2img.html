@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF 转图片 · Dagua 工作台</title>
+<link rel="stylesheet" href="./assets/pdf2img-tokens.css">
+<style>
+  html, body, #root { height: 100%; margin: 0; background: transparent; }
+  body {
+    color: var(--dsw-alias-label-primary, #1c1c1e);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  #root { min-height: 0; }
+  /* 让原工作台嵌进场景背景，而不是一块白板 */
+  .p2i-root {
+    background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #fff) 72%, transparent) !important;
+    backdrop-filter: blur(14px);
+    border-radius: 14px;
+  }
+  .p2i-toolbar {
+    background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #fff) 26%, transparent) !important;
+    border-bottom: 1px solid var(--p2i-border);
+    border-radius: 14px 14px 0 0;
+  }
+  .p2i-toolbar > .p2i-file-name { display: none; }
+  .p2i-col.right {
+    background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #fff) 30%, transparent) !important;
+  }
+  .p2i-section {
+    background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #fff) 56%, transparent) !important;
+    backdrop-filter: blur(8px);
+  }
+  .p2i-scroll { scrollbar-width: thin; }
+  html[data-embed="1"] .p2i-toolbar { display: none; }
+</style>
+<script>
+  (function () {
+    if (new URLSearchParams(location.search).get('embed') === '1') document.documentElement.dataset.embed = '1';
+    // 工作台默认把导出目录指向资料盘 staging；旧插件的默认上传目录改过来。
+    try {
+      var outDir = new URLSearchParams(location.search).get('outDir');
+      if (outDir) {
+        var key = 'dsh-pdf2image.settings';
+        var raw = localStorage.getItem(key);
+        var settings = raw ? JSON.parse(raw) : {};
+        var current = typeof settings.outDir === 'string' ? settings.outDir : '';
+        if (!current || current.indexOf('/.dsh/pdf2image/uploads') >= 0) {
+          settings.outDir = outDir;
+          localStorage.setItem(key, JSON.stringify(settings));
+        }
+      }
+    } catch (e) { /* ignore */ }
+  })();
+</script>
+<script>
+  (function () {
+    // 把工作台主题变量映射进 iframe，原 PDF2image 组件自动跟随毛玻璃/深浅色。
+    function syncTheme() {
+      try {
+        var parentRoot = window.parent.document.documentElement;
+        var computed = window.parent.getComputedStyle(parentRoot);
+        var map = {
+          '--dsh-text-primary': '--text',
+          '--dsh-text-secondary': '--text-2',
+          '--dsh-text-tertiary': '--text-3',
+          '--dsh-border-subtle': '--border',
+          '--dsh-border': '--border-2',
+          '--dsh-surface-subtle': '--panel-2',
+          '--dsh-accent': '--mint',
+          '--dsh-danger': '#b83b31',
+          '--dsh-success': '#0f9d7a',
+          '--dsw-alias-bg-layer-1': '--panel',
+          '--dsw-alias-bg-layer-2': '--panel-2',
+          '--dsw-alias-border-l2': '--border',
+          '--dsw-alias-border-l3': '--border-2',
+          '--dsw-alias-label-primary': '--text',
+          '--dsw-alias-label-secondary': '--text-2',
+          '--dsw-alias-label-tertiary': '--text-3',
+          '--dsw-alias-interactive-bg-hover': '--active',
+          '--dsw-alias-state-business-primary': '--mint',
+          '--dsw-alias-state-success-primary': '--mint',
+          '--dsw-radius-md': '10px',
+          '--dsw-radius-sm': '7px'
+        };
+        for (var key in map) {
+          var value = computed.getPropertyValue(map[key]).trim();
+          if (value) document.documentElement.style.setProperty(key, value);
+        }
+        var dark = parentRoot.dataset.tone === 'dark' || parentRoot.dataset.theme === 'dark';
+        if (dark) document.body.setAttribute('data-ds-dark-theme', '');
+        else document.body.removeAttribute('data-ds-dark-theme');
+      } catch (e) { /* cross-origin */ }
+    }
+    window.addEventListener('DOMContentLoaded', syncTheme);
+    try {
+      new window.parent.MutationObserver(syncTheme).observe(window.parent.document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-tone', 'data-theme', 'data-surface']
+      });
+    } catch (e) { /* ignore */ }
+
+    // 导出完成后通知工作台：默认目录自动归入资料盘；源目录保留原行为。
+    var rawFetch = window.fetch.bind(window);
+    function postTask(task) {
+      if (!task) return;
+      try {
+        window.parent.postMessage({
+          type: 'dagua:pdf-task',
+          taskId: task.id,
+          status: task.status,
+          label: task.label || 'PDF 任务',
+          progress: task.ratio ?? (task.total ? task.done / task.total : 0),
+          detail: task.detail || ''
+        }, '*');
+      } catch (e) { /* ignore */ }
+    }
+    function watchExport(taskId, outDir) {
+      var timer = setInterval(async function () {
+        try {
+          var response = await rawFetch('/pdf2img/task?id=' + encodeURIComponent(taskId));
+          var payload = await response.json();
+          var task = payload && payload.task;
+          if (!task) return;
+          postTask(task);
+          if (task.status === 'running') return;
+          clearInterval(timer);
+          try {
+            window.parent.postMessage({
+              type: 'dagua:pdf2img-export',
+              status: task.status,
+              outDir: outDir || '',
+              result: task.result || null
+            }, '*');
+          } catch (e) { /* ignore */ }
+        } catch (e) { /* retry */ }
+      }, 900);
+    }
+    window.fetch = async function (input, init) {
+      var url = typeof input === 'string' ? input : input && input.url ? input.url : '';
+      var response = await rawFetch(input, init);
+      if (url.indexOf('/pdf2img/export') >= 0 && init && init.body) {
+        try {
+          var body = JSON.parse(init.body);
+          var clone = response.clone();
+          var payload = await clone.json();
+          if (payload && payload.task && payload.task.id) { postTask(payload.task); watchExport(payload.task.id, body.outDir || ''); }
+        } catch (e) { /* ignore */ }
+      }
+      return response;
+    };
+  })();
+</script>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="./assets/vendor/react.development.js"></script>
+  <script src="./assets/vendor/react-dom.development.js"></script>
+  <script src="./assets/pdf2image-app.js"></script>
+</body>
+</html>

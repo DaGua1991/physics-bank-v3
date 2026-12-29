@@ -1,0 +1,80 @@
+{
+  "schema": "kc.error_tags/1",
+  "version": 2,
+  "note": "错因字典。判分模型只能从这里选，且仅当 matched_refs 为空时才允许给一个。",
+  "removed": {
+    "E.carry_wrong": "已移出。它描述的是「前问错值硬代」——此时本问关系往往是对的（matched_refs 非空），与「零命中才给错因」的定位天然冲突。改为题级 flag carry_forward 记录。"
+  },
+  "layers": {
+    "知识": [
+      "E.model_wrong",
+      "E.condition_missed"
+    ],
+    "方法": [
+      "E.equation_wrong",
+      "E.object_mixed"
+    ],
+    "数学": [
+      "E.math",
+      "E.unit"
+    ],
+    "表达": [
+      "E.result_missing",
+      "E.transcribe",
+      "E.unanswered",
+      "E.illegible"
+    ]
+  },
+  "tags": {
+    "E.model_wrong": {
+      "layer": "知识",
+      "label": "模型或规律选错",
+      "hint": "该用能量却用牛顿定律、该用动量却用运动学、把平抛当自由落体、把圆周运动的向心力来源认错"
+    },
+    "E.condition_missed": {
+      "layer": "知识",
+      "label": "条件漏读",
+      "hint": "忽略「光滑」「缓慢」「刚好离开」「恰好不滑动」等临界词或隐含条件"
+    },
+    "E.equation_wrong": {
+      "layer": "方法",
+      "label": "方程列错",
+      "hint": "对象、方向、正负号、参考系搞错，导致关系本身不成立（不是算错）"
+    },
+    "E.object_mixed": {
+      "layer": "方法",
+      "label": "对象或过程错配",
+      "hint": "把 A 的方程用到 B 上，或跨过程混用同一符号"
+    },
+    "E.math": {
+      "layer": "数学",
+      "label": "运算或代入错",
+      "hint": "关系列对了，代数化简、代入数值、开方过程中出错"
+    },
+    "E.unit": {
+      "layer": "数学",
+      "label": "单位或量纲错",
+      "hint": "数值对但单位错、漏单位，或量纲不一致"
+    },
+    "E.result_missing": {
+      "layer": "表达",
+      "label": "有过程无结果",
+      "hint": "方程列对但没解出所求量，或没写成最终结果"
+    },
+    "E.transcribe": {
+      "layer": "表达",
+      "label": "抄题干",
+      "hint": "只复述已知条件或结论名称，没有自己的推导"
+    },
+    "E.unanswered": {
+      "layer": "表达",
+      "label": "未作答",
+      "hint": "该问对应区域空白。正常情况下本地已前置判 blank，模型极少需要用它"
+    },
+    "E.illegible": {
+      "layer": "表达",
+      "label": "字迹不可辨",
+      "hint": "关键式子或结果看不清，必须同时置 needs_human=true"
+    }
+  }
+}

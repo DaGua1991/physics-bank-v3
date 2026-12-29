@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.dagua.physics-bank-v3</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>@@NODE@@</string>
+        <string>@@ROOT@@/runtime/server.cjs</string>
+        <string>--port=@@PORT@@</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>@@ROOT@@</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>DSH_HOME</key>
+        <string>@@HOME@@/.physics-bank-v3/dsh</string>
+        <key>PB3_STATE_DIR</key>
+        <string>@@HOME@@/.physics-bank-v3</string>
+        <key>NODE_OPTIONS</key>
+        <string></string>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>@@HOME@@/.physics-bank-v3/launchd.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>@@HOME@@/.physics-bank-v3/launchd.err.log</string>
+</dict>
+</plist>

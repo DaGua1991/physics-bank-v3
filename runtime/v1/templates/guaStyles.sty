@@ -1,0 +1,672 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{guaStyles}[2026/03/21 v1.1 My styles Package]
+
+% 加载必要的底层支持 (通常已内置于现代 LaTeX，但显式加载更稳妥)
+\RequirePackage{l3keys2e}
+\RequirePackage{xparse} % 用于定义带条件的命令
+
+% --- 1. 定义内部开关变量 ---
+% 默认设置为 false (不输出答案)
+\newif\ifprintanswer 							%显示答案控制变量
+\printanswerfalse								%默认不显示答案
+\DeclareOption{printanswer}{\printanswertrue} 	%显示答案
+
+\newif\ifneedprintchoiceanswers
+\newif\ifneedprintdaanswers
+\needprintchoiceanswersfalse
+\needprintdaanswersfalse
+% --- 2. 处理传递给宏包的选项 ---
+% 这行代码将 \usepackage[options]{guaStyles} 中的 options 传递给上面的处理器
+\ProcessOptions\relax
+
+
+% ---------------- 基础与工具类 ----------------
+\RequirePackage{silence}                % 过滤特定警告
+\RequirePackage{etoolbox}               % 编程工具
+\RequirePackage{iftex}
+\RequirePackage{xifthen}                % 条件判断 (ifthen的增强版)
+\RequirePackage{calc}                   % 长度计算
+\RequirePackage{anyfontsize}            % 任意字号
+\RequirePackage[protrusion=false]{microtype}              % 字体微调 (仅 pdfLaTeX)
+\RequirePackage{needspace}              % 确保页面有足够空间
+\RequirePackage{placeins}               % 浮动体控制 (\FloatBarrier)
+\RequirePackage{joinbox}                % 图片并排
+\RequirePackage{extarrows}              % 扩展箭头
+\RequirePackage{etoolbox}
+% ---------------- 字体与语言 ----------------
+\RequirePackage{fontspec}               % XeLaTeX 字体设置
+\RequirePackage{zhnumber}               % 中文数字转换
+\RequirePackage[utf8]{inputenc}         % UTF-8 编码 (仅 pdfLaTeX)
+\RequirePackage[T1]{fontenc}            % 字体编码 (仅 pdfLaTeX)
+\RequirePackage[english]{babel}         % 语言设置 (仅 pdfLaTeX)
+\RequirePackage{csquotes}               % 引用引号处理
+
+
+% ---------------- 数学公式 ----------------
+\RequirePackage{amsmath,amssymb,amsfonts,amsthm} % 基础数学
+\RequirePackage{mathtools}              % amsmath 增强
+\RequirePackage{mathrsfs}               % 花体字母
+\RequirePackage{empheq}                 % 强调公式
+\RequirePackage{esint}                  % 积分符号
+\RequirePackage{lmodern}                % Latin Modern 字体
+\RequirePackage{physics}                % 物理符号快捷命令
+\RequirePackage{bropd}                  % 偏微分符号
+
+% ---------------- 颜色与图形 ----------------
+\RequirePackage{xcolor}                 % 颜色支持 (选项: dvipsnames,svgnames,x11names,table)
+\RequirePackage{graphicx}               % 插入图片
+\RequirePackage{eso-pic}                % 背景图片
+\RequirePackage{tikz}                   % TikZ 绘图
+%\RequirePackage{background}             % 设置背景渐变
+\RequirePackage[european]{circuitikz}   % 电路图
+% TikZ 库
+\usetikzlibrary{backgrounds,calc,shadows,positioning,fit}
+\usetikzlibrary{patterns,arrows,shapes.geometric,decorations.pathmorphing,intersections,snakes}
+\usetikzlibrary{decorations.pathreplacing,decorations.markings}
+
+% ---------------- 盒子与环境 ----------------
+\RequirePackage[most]{tcolorbox}        % 彩色盒子 (增强版)
+\RequirePackage{varwidth}               % 可变宽度盒子
+\RequirePackage{adjustbox}              % 调整盒子大小
+\RequirePackage{ragged2e}               % 更好的排版对齐
+
+% ---------------- 页面布局与边注 ----------------
+%\RequirePackage{geometry}               % 页面几何尺寸，一般在cls文件中已经加载
+\RequirePackage{marginnote}             % 边注
+\RequirePackage{caption}                % 标题样式
+\RequirePackage{marginfix}              % 修复边注浮动
+\RequirePackage{morefloats}             % 增加浮动体数量限制
+\RequirePackage{emptypage}              % 空白页样式
+
+% ---------------- 列表与枚举 ----------------
+\RequirePackage{enumitem}               % 列表定制
+\RequirePackage{hlist}                  % 横向列表 (用于选项题)
+
+% ---------------- 表格 ----------------
+\RequirePackage{tabularx}               % 自动宽度表格
+\RequirePackage{tabularray}               % 自动宽度表格
+\RequirePackage{longtable}              % 长表格
+\RequirePackage{booktabs}               % 专业表格线
+\RequirePackage{multirow}               % 合并行
+\RequirePackage{array}                  % 数组增强
+\RequirePackage{multicol}               % 多栏排版
+
+% ---------------- 其他 ----------------
+\RequirePackage{subfigure}              % 子图 (选项: hang) - *注：建议改用 subcaption，但此处忠实原文件*
+%\RequirePackage[colorlinks,linkcolor=djycyan]{hyperref}				%插入超链接
+
+
+%—————————————————————————自定义样式—————————————————————————%
+% ---------------- 主题色
+\definecolor{djywhite}{RGB}{236,240,241}		%白色
+\definecolor{djycyan}{RGB}{41,127,184}			%青色
+\definecolor{djyred}{RGB}{232,76,61}			%红色
+\definecolor{djymidnight}{RGB}{45,62,80}		%暗色
+\definecolor{djypurple}{RGB}{141,68,173}		%紫色
+% ---------------- 北大红
+\definecolor{pkured}{RGB}{139,0,18}
+\definecolor{uired}  {HTML}{db3f3d}
+\definecolor{uiblue} {HTML}{4ea0b7}
+\definecolor{uigreen}{RGB}{0,197,85}
+\definecolor{uigray} {gray}{0.95}
+\definecolor{uilink} {HTML}{00769E}
+
+% ---------------- 列表
+\setenumerate{itemsep=0pt,partopsep=0pt,parsep=0em,topsep=0pt}%取消有序列表垂直间距
+\setitemize{itemsep=0pt,partopsep=0pt,parsep=0em,topsep=0pt}%取消列表垂直间距
+\setenumerate[1]{align=right,label=\arabic*.,labelwidth=1.9em,labelsep=0.1em,leftmargin=\parindent}%第一级样式
+\setenumerate[2]{align=right,label=(\arabic*),labelindent=2em,labelwidth=1.8em,labelsep=0.2em,leftmargin=\parindent}%第二级样式
+\setenumerate[3]{align=right,label=\alph*.,labelindent=2em,labelwidth=1.8em,labelsep=0.2em,leftmargin=\parindent}%第三级样式
+
+% --- 数学公式辅助 ---
+\everymath{\displaystyle}
+%\renewcommand{\parallel}{\mathrel{/\\mskip-2.5mu/}}
+\newcommand{\degree}{^\circ}
+\newcommand{\djyroman}[1]{\romannumeral#1}
+\newcommand{\djyRoman}[1]{\uppercase\expandafter{\romannumeral#1}}
+\newcommand{\bm}[1]{\boldsymbol{#1}}
+\newcommand{\md}{\mathrm{d}}
+\newcommand{\mD}{\mathrm{D}}
+\newcommand{\me}{\mathrm{e}}
+\newcommand{\mi}{\mathrm{i}}
+\newcommand{\dw}[1]{\,\mathrm{#1}}
+\newcommand{\dbar}{\; \bar{} \hspace{-0.3em} \mathrm d}
+\newcommand{\ra}{\, \Rightarrow \,}
+\newcommand{\RA}{\quad \Rightarrow \quad}
+\newcommand{\ee}{\mathscr{E}}
+\newcommand{\oC}{\,\mathrm{^\circ C}}
+\newcommand{\K}{\,\mathrm{K}}
+\newcommand{\ptr}{p_\mathrm{tr}}
+\newcommand{\Vtr}{V_\mathrm{tr}}
+\newcommand{\Ctr}{C_\mathrm{tr}}
+\newcommand{\mmHg}{\,\mathrm{mmHg}}
+\newcommand{\mol}{\,\mathrm{mol}}
+
+% 公式上下间距
+\abovedisplayskip=12pt plus 3pt minus 9pt
+\abovedisplayshortskip=0pt plus 3pt
+\belowdisplayskip=12pt plus 3pt minus 9pt
+\belowdisplayshortskip=7pt plus 3pt minus 4pt
+
+% --- 圈号命令 (依赖 TikZ) ---
+\newcommand*{\cir}[1]{%
+	\lower.7ex
+	\hbox{\tikz\draw (0pt, 0pt) circle (.5em) node{\makebox[1em][c]{\small #1}};}
+}
+\newcommand*{\cirr}[1]{\tag*{\cir{#1}}}
+
+% 定义 TikZ 方法命令
+\newcommand{\circled}[1]{%
+	\leavevmode % 确保在行内模式
+	\hspace{0.5ex}% 左侧间距 (可调整，推荐 0.5ex - 1ex)
+	\tikz[baseline=(char.base)]{
+		\node[
+		shape=circle,
+		draw=black,
+		inner sep=1pt, % 圆圈内部内容与边框的间距
+		outer sep=0pt,   % 关键：消除节点默认的外部预留空间，完全由 \hspace 控制
+		line width=0.4pt,
+		align=center
+		] (char) {\small #1};
+	}%
+	\hspace{0.5ex}% 右侧间距
+}
+
+% --- 公式框定义 (依赖 TikZ, xcolor) ---
+\makeatletter
+\renewcommand{\boxed}[1]{\textcolor{black}{%
+		\tikz[baseline={([yshift=-.72ex] current bounding box.center)}] \node [thick, rectangle, minimum width=1ex,rounded corners,fill=djycyan!15, draw=djycyan] {\normalcolor\m@th$\displaystyle#1$};}}
+\makeatother
+
+% ---------------- 图片、表格
+\graphicspath{{figures/};{picture/};{images/};{fig/};{figs/};{image/};{images/};{训练题/}}% 图片目录为 "images/"
+\DeclareGraphicsExtensions{.jpg,.jpeg,.png,.pdf} % 设置 JPG、JPEG、PNG 和 PDF 为默认扩展名
+\captionsetup{font={small},skip={0.1em}}
+%\numberwithin{figure}{section}	%修改figure编号，需要amsmath宏包
+%\numberwithin{table}{section} %修改table编号，需要amsmath宏包
+%\renewcommand{\thefigure}{\arabic{chapter}-\arabic{section}-\arabic{figure}}%change the caption style a little like 1-1
+%\renewcommand{\thetable}{\arabic{chapter}-\arabic{section}-\arabic{table}}%change the caption style a little like 1-1
+\newcommand{\figcaption}[1]{\captionof{figure}{#1}}
+\newcommand{\tabcaption}[1]{\captionof{table}{#1}}
+\newcommand{\tcell}[1]{\begin{tabular}{c}#1\end{tabular}}%表格内换行
+
+%—————————————————————————自定义命令、环境—————————————————————————%
+\newcommand{\djykeypoint}[1]{{\bfseries #1}}
+\newcommand{\djykp}[1]{\djykeypoint{#1}}
+\newcommand{\djysidenote}[2][0cm]{\marginnote{{#2}}[#1]}
+
+% ---------------- 知识点、技能点
+
+% --- 知识点命令 ---
+\newcounter{zsd}[section]
+\newcommand{\djyzsd}[1]{%
+	\refstepcounter{zsd}%
+	\par\vspace{\baselineskip}\par\noindent
+	{\tcbox[size=fbox,boxsep=1.5pt,on line,colback=djycyan!20,colframe=djycyan!80!black]{\bfseries 知识点$ \boldsymbol{\thezsd} $}~\textcolor{djycyan}{\bfseries #1}}%
+	\addcontentsline{toc}{subsection}{知识点\thezsd ~~#1}%
+	% 如果定义了 mtocsection (通常在 cls 的目录部分)，这里保留判断
+	\ifdefined\mtocsection\addcontentsline{toc}{mtocsection}{\thezsd ~~#1}\fi%
+	\par%
+}
+% --- 子知识点命令 ---
+\newcounter{subzsd}[zsd]
+\newcommand{\djysubzsd}[1]{%
+	\refstepcounter{subzsd}%
+	\par\vspace{0.5em}\noindent \textcolor{djymidnight}{\bfseries{$ \boldsymbol{\thesubzsd} $.}{~#1}}\par%
+}
+
+% --- 技能点命令 ---
+\newcounter{jineng}[section]
+\renewcommand{\thejineng}{\arabic{jineng}}
+\newcommand{\djyjnd}[1]{%
+	\refstepcounter{jineng}%
+	\par\vspace{0.5em}\noindent\textcolor{djycyan}{{\bf 技能点$ \boldsymbol{\thejineng} $： ~#1}}%
+	\addcontentsline{toc}{subsection}{技能点\thejineng ~~#1}%
+	\ifdefined\mtocsection\addcontentsline{toc}{mtocsection}{\thejineng ~~#1}\fi%
+	\par\vspace{0.5em}%
+}
+
+% --- 栏目标签 (依赖 tcolorbox) ---
+\newtcbox{\djylanmu}{colback=white,colframe=djycyan!50,size=fbox,colupper=djycyan,fontupper=\bfseries}
+% 学案栏目：内部统一用 \lanmu，含义与 \djylanmu 相同（无编号）
+\newcommand{\lanmu}{\djylanmu}
+\newcommand{\djydljx}{\par\vspace{1em}\djylanmu{典例精析}\par\vspace{-1em}}
+\newcommand{\djylxt}{\par\vspace{1em}\djylanmu{练习题}\par\vspace{-1em}}
+
+% --- 例题环境 ---
+\newif\ifexamenv 							%是否在例题环境中
+\examenvfalse
+\newcounter{examd}[section]
+\renewcommand{\theexamd}{例\arabic{examd}.}
+\newenvironment{djyexample}[1][]
+{\refstepcounter{examd}\vspace{0.5em}\examenvtrue
+	\begin{enumerate}
+		[leftmargin=0em,itemindent=\parindent,listparindent=\parindent,align=left,
+		label={\bfseries \theexamd} ,]
+		\item {\bfseries #1}\ignorespaces}
+	{\end{enumerate}\examenvfalse}
+
+
+% --- 习题环境 ---
+\newcounter{prob}[section]
+\renewcommand{\theprob}{\arabic{prob}.}
+\newenvironment{djyproblem}[1][]
+{\refstepcounter{prob}\vspace{0.5em}
+	\begin{enumerate}
+		[labelindent=0em,labelwidth=1.0em,labelsep=0.0em,
+		itemindent=0em,leftmargin=1.0em,
+		label={\bf \theprob},
+		itemsep=0pt,partopsep=0pt,parsep=0pt,topsep=0pt,align=left]
+		\item {\bfseries #1}\ignorespaces }
+	{\end{enumerate} }
+
+
+% --- 练习环境 ---
+\newcounter{exer}[section]
+\renewcommand{\theexer}{\arabic{exer}.}
+\newenvironment{djyexercise}[1][]
+{\refstepcounter{exer}\vspace{0.5em}
+	\begin{enumerate}
+		[labelindent=0em,labelwidth=1.0em,labelsep=0.0em,
+		itemindent=0em,leftmargin=1.0em,
+		label={\small \bf \theexer},
+		itemsep=0pt,partopsep=0pt,parsep=0pt,topsep=0pt,align=left]
+		\item \small {\bfseries #1}\ignorespaces}
+	{\end{enumerate}}
+
+% --- 思考环境 ---
+\newcounter{sikao}[section]
+\renewcommand{\thesikao}{\arabic{sikao}}
+\newenvironment{djysikao}[1][]{
+	\refstepcounter{sikao}\vspace{0.5em}
+	\begin{enumerate}
+		[labelindent=0em,labelwidth=2.0em,labelsep=0.5em,itemindent=2.5em,
+		leftmargin=0pt,
+		label={\bfseries \textcolor{djymidnight}{思考\hspace{-0.05em}$ \boldsymbol{\thesikao} $}} ,
+		itemsep=0pt,partopsep=0pt,parsep=0pt,topsep=0pt,align=left]
+		\item {\bfseries #1} \ignorespaces}
+	{\end{enumerate}}
+
+% --- 选项环境 ---
+%\newenvironment{djyxuanxiang}[5][1]{
+%	\begin{hlist}[pre skip=0pt,post skip=0pt,label=\Alph{hlisti}.,item offset=1.5em,col sep=0.5em]#1
+%		\hitem #2 \hitem #3 \hitem #4 \hitem #5}{\end{hlist}}
+\makeatletter
+
+% 定义测量长度
+\newlength{\djy@optla}
+\newlength{\djy@optlb}
+\newlength{\djy@optlc}
+\newlength{\djy@optld}
+\newlength{\djy@opthalf}
+\newlength{\djy@optquarter}
+\newlength{\djy@optmax}
+
+% 四选项选择题环境：自动1列 / 2列 / 4列
+\newenvironment{djyxuanxiang}[4]
+{%
+	% 测量每个选项带标号的宽度
+	\settowidth{\djy@optla}{\textbf{A.}#1}
+	\settowidth{\djy@optlb}{\textbf{B.}#2}
+	\settowidth{\djy@optlc}{\textbf{C.}#3}
+	\settowidth{\djy@optld}{\textbf{D.}#4}
+
+	% 求最大选项宽度
+	\ifthenelse{\lengthtest{\djy@optla > \djy@optlb}}
+	{\setlength{\djy@optmax}{\djy@optla}}
+	{\setlength{\djy@optmax}{\djy@optlb}}
+	\ifthenelse{\lengthtest{\djy@optmax < \djy@optlc}}
+	{\setlength{\djy@optmax}{\djy@optlc}}{}
+	\ifthenelse{\lengthtest{\djy@optmax < \djy@optld}}
+	{\setlength{\djy@optmax}{\djy@optld}}{}
+
+	% 设置半宽、四分之一宽
+	\setlength{\djy@opthalf}{0.5\linewidth}
+	\setlength{\djy@optquarter}{0.25\linewidth}
+
+	% 自动分支判断
+	\ifthenelse{\lengthtest{\djy@optmax > \djy@opthalf}}
+	{% 选项过长：单列竖排
+		\noindent \textbf{A.}#1 \\
+		\noindent \textbf{B.}#2 \\
+		\noindent \textbf{C.}#3 \\
+		\noindent \textbf{D.}#4
+	}
+	{%
+		\ifthenelse{\lengthtest{\djy@optmax > \djy@optquarter}}
+		{% 中等宽度：两列排布
+			\noindent\makebox[\djy@opthalf][l]{\textbf{A.}#1}%
+			\makebox[\djy@opthalf][l]{\textbf{B.}#2}\\%
+			\makebox[\djy@opthalf][l]{\textbf{C.}#3}%
+			\makebox[\djy@opthalf][l]{\textbf{D.}#4}%
+		}
+		{% 选项很短：四列排布
+			\noindent\makebox[\djy@optquarter][l]{\textbf{A.}#1}%
+			\makebox[\djy@optquarter][l]{\textbf{B.}#2}%
+			\makebox[\djy@optquarter][l]{\textbf{C.}#3}%
+			\makebox[\djy@optquarter][l]{\textbf{D.}#4}%
+		}%
+	}%
+}{% 环境结束无操作
+	\par
+}
+
+\makeatother
+% --- 选项快捷命令 ---
+%\newcommand{\djyxx}[5][1]{\begin{djyxuanxiang}[#1]{#2}{#3}{#4}{#5}\end{djyxuanxiang}}
+\newcommand{\djyxx}[5][1]{\begin{djyxuanxiang}{#2}{#3}{#4}{#5}\end{djyxuanxiang}}
+
+% --- 答案显示 ---
+\makeatletter
+
+% ==============================================
+% 1. 定义一个全局宏，用来存放所有答案（纯文本替换）
+% ==============================================
+\newcommand{\@allchoiceanswerlist}{}    % 空列表，初始无内容
+% --- 括号 (带答案/不带答案) ---
+\newcommand{\djykh}[1]{
+	\ifblank{#1}{}{\ifstrequal{#1}{答案}{}{%
+	\global\needprintchoiceanswerstrue
+	\ifexamenv
+	\edef\@tempa{%
+		\noexpand\g@addto@macro\noexpand\@allchoiceanswerlist{%
+			\noexpand\hitem [\noexpand\textbf{\theexamd }]\ignorespaces \unexpanded{~~~#1}\relax
+		}%
+	}% <-- 注意这里的闭合括号和百分号
+	\@tempa
+	\else
+	\edef\@tempa{%
+		\noexpand\g@addto@macro\noexpand\@allchoiceanswerlist{%
+			\noexpand\hitem [\noexpand\textbf{\theprob }]\ignorespaces \unexpanded{#1}\relax
+		}%
+	}% <-- 注意这里的闭合括号和百分号
+	\@tempa
+	\fi
+	}}%
+	\ifprintanswer
+	\hfill\null\hspace*{\fill}\textcolor{djycyan}{({\makebox[2.0em][c]{\bf #1}})}
+	\else
+	\hfill\null\hspace*{\fill}\textcolor{djycyan}{({\makebox[2.0em][c]{~}})}
+	\fi
+}
+\makeatother
+
+% --- 填空 (依赖 xeCJK 的 \CJKunderline) ---
+\RequirePackage{xeCJK,xeCJKfntef}
+% 填空答案也收集进答案页汇总表（与 \djykh 同机制）
+\makeatletter
+\newif\ifneedprintfillanswers
+\needprintfillanswersfalse
+\newcommand{\@allfillanswerlist}{}    % 空列表，初始无内容
+\newcommand{\djytk}[1]{
+	\ifblank{#1}{}{\ifstrequal{#1}{答案}{}{%
+	\global\needprintfillanswerstrue
+	\ifexamenv
+	\edef\@tempa{%
+		\noexpand\g@addto@macro\noexpand\@allfillanswerlist{%
+			\noexpand\hitem [\noexpand\textbf{\theexamd }]\ignorespaces \unexpanded{~~~#1}\relax
+		}%
+	}%
+	\@tempa
+	\else
+	\edef\@tempa{%
+		\noexpand\g@addto@macro\noexpand\@allfillanswerlist{%
+			\noexpand\hitem [\noexpand\textbf{\theprob }]\ignorespaces \unexpanded{#1}\relax
+		}%
+	}%
+	\@tempa
+	\fi
+	}}%
+	\ifprintanswer
+	{\kaishu\textcolor{djycyan}{\CJKunderline*{~#1~}}}
+	\else
+	\textcolor{djycyan}{\CJKunderline*[hidden = true]{~#1~}}
+	\fi
+}
+\makeatother
+
+% --- 答案显示 ---
+\makeatletter
+
+% ==============================================
+% 1. 定义一个全局宏，用来存放所有答案（纯文本替换）
+% ==============================================
+\newcommand{\@allanswerlist}{}    % 空列表，初始无内容
+\newcommand{\djyda}[1]{
+	\ifblank{#1}{}{\ifstrequal{#1}{答案}{}{%
+	\global\needprintdaanswerstrue
+	\ifexamenv
+		\edef\@tempa{%
+			\noexpand\g@addto@macro\noexpand\@allanswerlist{%
+				\noexpand\hitem [\noexpand\textbf{\theexamd }]\ignorespaces \unexpanded{~~~#1}\relax
+			}%
+		}% <-- 注意这里的闭合括号和百分号
+		\@tempa
+	\else
+		\edef\@tempa{%
+			\noexpand\g@addto@macro\noexpand\@allanswerlist{%
+				\noexpand\hitem [\noexpand\textbf{\theprob }]\ignorespaces \unexpanded{#1}\relax
+			}%
+		}% <-- 注意这里的闭合括号和百分号
+		\@tempa
+	\fi
+	}}%
+	\ifprintanswer
+	\par {\bfseries 答案：~}{\kaishu #1}\par
+	\else
+	% 不显示时什么都不做
+	\fi
+}
+\makeatother
+% ---------------- 解析
+\NewDocumentEnvironment{djyjiexi}{+b}{
+	\ifprintanswer
+	\par\noindent {\bfseries 解析~}{\kaishu #1} \par
+	\else
+	%
+	\fi
+}
+
+% ---------------- 答题区，参数说明：第一个可选参数，默认空，显示在答题区里的内容；第二个参数，正数表示答题区的高度，单位为cm，-1则表示答题区自动延展到页面底部
+\newcommand{\djydatiqu}[2][]{
+	\ifthenelse{\equal{#2}{-1}}
+	{
+		\begin{tcolorbox}[enhanced,height fill,size=fbox,colback=white,colframe=djycyan,
+			underlay={\begin{tcbclipinterior}
+					\draw[help lines,dashed,ystep=0.9cm,xstep=\linewidth,djycyan!85!white,shift={(interior.north east)}]([xshift=-2pt]interior.north east)  grid (interior.south west);
+			\end{tcbclipinterior}}]
+			#1
+		\end{tcolorbox}
+	}
+	{
+		\begin{tcolorbox}[enhanced,height=#2 cm,size=fbox,colback=white,colframe=djycyan,
+			underlay={\begin{tcbclipinterior}
+					\draw[help lines,dashed,ystep=0.9cm,xstep=\linewidth,djycyan!85!white,shift={(interior.north east)}] (interior.south west) grid ([xshift=-2pt]interior.north east);
+			\end{tcbclipinterior}}]
+			#1
+		\end{tcolorbox}
+	}
+}
+
+% ==============================================
+% 答案汇总系统（安全版：支持公式、符号、特殊字符）
+% ==============================================
+\makeatletter
+
+% 自动给题目加 label
+\AtBeginEnvironment{djyproblem}{%
+	\label{prob:\theprob}%
+}
+\AtBeginEnvironment{djyexample}{%
+	\label{examd:\theexamd}%
+}
+
+% -------------------------------
+% 4. printallanswers：安全读取文件，空文件也不报错
+% -------------------------------
+\newcommand{\printallanswers}{%
+
+	\clearpage
+	\pagestyle{empty}
+
+	% 1. 保存当前页码，冻结页码计数器
+	\edef\@savedpage{\thepage}
+	\let\thepage\relax % 临时解除页码显示
+	\let\origpage\thepage
+	\def\thepage{\origpage}
+
+	\begin{center}
+		\large\heiti\bfseries \@title $\cdot$ 参考答案\\
+		\@author
+	\end{center}
+
+	\ifneedprintchoiceanswers
+	\begin{hlist}[label={},topsep=8pt]5
+		\@allchoiceanswerlist
+	\end{hlist}
+	\fi
+
+	\ifneedprintfillanswers
+	\begin{hlist}[label={},topsep=8pt]3
+		\@allfillanswerlist
+	\end{hlist}
+	\fi
+
+	\ifneedprintdaanswers
+	\begin{hlist}[label={},topsep=8pt]1
+		\@allanswerlist
+	\end{hlist}
+	\fi
+
+	\clearpage
+
+	% 2. 恢复原来的页码，让后续页面继续计数
+	\setcounter{page}{\@savedpage}
+	\renewcommand{\thepage}{\arabic{page}}
+
+}
+
+\makeatother
+
+%—————————————————————————分栏线样式—————————————————————————%
+% 1. 设置分栏线的宽度
+\setlength{\columnseprule}{0.5pt}
+
+%—————————————————————————Tikz命令—————————————————————————%
+\tikzset{>=stealth}		% tikz arrows
+\tikzstyle{tc} = [pattern=north east lines]
+\tikzstyle{mline} = [very thick,djycyan]
+\tikzstyle{rline} = [very thick,dashed,djymidnight]
+\tikzstyle{axis} = [-stealth,thick]
+
+% 全局缩放，可以缩放node
+\tikzset{global scale/.style={
+		scale=#1,
+		every node/.append style={scale=#1}
+	}
+}
+
+% --- 弹簧 ---
+%自定义的弹簧。用法： pic [xscale=-1,rotate=90,name=pr] {tanhuang=1}
+\tikzset{
+	tanhuang/.pic={
+		\coordinate (-left) at (0,0);
+		\coordinate (-center) at ($ (0,0)!0.5!(#1,0) $);
+		\coordinate (-right) at ($(#1,0)$);
+		\foreach \x in {0.2,0.4,...,#1}{
+			\draw[xshift=-0.2cm] (\x,0)--++(0.05,-0.1)--++(0.1,0.2)--++(0.05,-0.1);
+		}
+	}
+}
+
+% --- 墙 ---
+\tikzset{
+	qiang/.pic={
+		\coordinate (-left) at (0,0);
+		\coordinate (-right) at (#1,0);
+		\draw (0,0) -- (#1,0);
+		\fill[pattern=north east lines] (0,0) rectangle (#1,-0.1);
+	}
+}
+
+% --- 接地 ---
+\tikzset{
+	jiedi/.pic={
+		\coordinate (-left) at (0,0);
+		\draw (0,0)--++(0,-0.4) ++(-0.2,0) --++(0.4,0) ++(-0.1,-0.1) --++(-0.2,0);
+	}
+}
+
+% --- 开关 ---
+\tikzset{
+	kaiguan/.pic={
+		\coordinate (-left) at (0,0);
+		\coordinate (-right) at (0.8,0);
+		\fill [white] (0,-0.1) rectangle ++(0.8,0.2);
+		\draw (0,0) -- ++(0.15,0) ++(0.05,0) circle(0.05) ++(20:0.05) -- (0.6,0.15) ++(0,-0.15)--++(0.2,0);
+	}
+}
+
+% --- 电源 ---
+\tikzset{
+	dianyuan/.pic={
+		\coordinate (-left) at (0,0);
+		\coordinate (-right) at (0.5,0);
+		\fill [white] (0.2,-0.2) rectangle (0.3,0.2);
+		\draw (0,0) -- (0.2,0) (0.2,0.1) -- (0.2,-0.1) (0.3,0.2) -- (0.3,-0.2) (0.3,0) -- (0.5,0);
+	}
+}
+
+% --- 二进制状态 (In/Out) ---
+\tikzset{
+	Bin/.pic={
+		\draw (0,0) ++(45:0.15) -- ++(-135:0.3) (0,0) ++(135:0.15) --++(-45:0.3);
+	}
+}
+\tikzset{
+	Bout/.pic={
+		\fill (0,0) circle(1.5pt);
+	}
+}
+
+% --- 电阻 ---
+\tikzset{
+	dianzu/.pic={
+		\coordinate (-left) at (0,0);
+		\coordinate (-right) at (0.8,0);
+		\draw [fill=white] (0,0) -- (0.15,0) (0.15,0.1) rectangle (0.65,-0.1) (0.65,0) -- (0.8,0);
+	}
+}
+
+% --- 箭头装饰样式 ---
+\tikzset{
+	on each segment/.style={
+		decorate,
+		decoration={
+			show path construction,
+			moveto code={},
+			lineto code={
+				\path [#1]
+				(\tikzinputsegmentfirst) -- (\tikzinputsegmentlast);
+			},
+			curveto code={
+				\path [#1] (\tikzinputsegmentfirst)
+				.. controls
+				(\tikzinputsegmentsupporta) and (\tikzinputsegmentsupportb)
+				..
+				(\tikzinputsegmentlast);
+			},
+			closepath code={
+				\path [#1]
+				(\tikzinputsegmentfirst) -- (\tikzinputsegmentlast);
+			},
+		},
+	},
+	mid arrow/.style={postaction={decorate,decoration={
+				markings,
+				mark=at position .5
+				with {\arrow[#1]{stealth}}
+	}}},
+}
+
+

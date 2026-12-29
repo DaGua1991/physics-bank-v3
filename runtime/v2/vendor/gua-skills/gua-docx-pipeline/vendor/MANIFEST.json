@@ -1,0 +1,64 @@
+{
+  "generated_by": "gua-docx-pipeline/scripts/sync_vendor.py",
+  "with_fonts": false,
+  "skills_root": "<origin-at-sync-time; see sync_vendor.py --skills-root>",
+  "mirrored": {
+    "docx-image-extractor": {
+      "role": "提图引擎",
+      "source_version": "2.2.0",
+      "file_count": 5,
+      "files": {
+        "README.md": "1ad569ad037493d741a948704cb5485bbba6f7214a4c114f31456b9bb8a32d99",
+        "GUIDE.md": "04c8369ea714cb7997c8fe8e07e1c2a4dafbfbab6f88ad550d07ec760927b250",
+        "references/algorithm.md": "b980cf7f048bd7724ee19656c19f3f3a5d6fed97c0cc806e0b8bdb2e0dbdc0a3",
+        "scripts/extract_docx_images.py": "705bf6a320164f2e9ea7b3a6d84725cd77baad405ed115f5245b362a3f28869b",
+        "scripts/selftest.py": "7ab67699eb97e5a73a4e5c2ed237dc4e177d09a057b0f5b20f4bb9d4cd9603cd"
+      }
+    },
+    "gua-learningplan-organizer": {
+      "role": "学案排版",
+      "source_version": "1.8.0",
+      "file_count": 15,
+      "files": {
+        "GUIDE.md": "6b05c4acc5a242f2ded94044b6409ffea9e3c7a9d2fdd3510cac3ae8679b3a92",
+        "assets/images/2026_04_30_17_10_02.png": "66e38d1e60c68441264b61adc4ac3438e2e07f61c13980499601d9aa2969ece8",
+        "assets/template/guaLearningPlan.cls.txt": "0e304bbb6f89b39daec9b1b8205d2ce6cfea39dcb402cb8fbd4eed1d148052e0",
+        "assets/template/guaStyles.sty.txt": "991bd6f06ac20a19feb9e75a50d3ba5712e0c1f77a9f43d40c39db63798ab46c",
+        "references/checklist.md": "e1e931c28f61b1ebdd313be3ecff4528adbe6345cf71f2da94ac426b71936b44",
+        "references/custom_commands.md": "d7d915923a5a2f5cb97724b9f6ec989be858cad72c71ed7473e0bca1c2732bb2",
+        "references/template_conventions.md": "7e716b9629b286de9d9cef8f2c576da35d83b2ba4440d41f152621f9cab56349",
+        "scripts/check_risky_glyphs.py": "b5862df4273dd803731f87db5f574a94a12206bfd2961a484eceed64fea8d950",
+        "scripts/extract_pdf.py": "c73f793a3e9ce80911b3d219799825b7630838a25e379ec48a739209e8ad47c9",
+        "scripts/preflight.py": "2f1d0f6af449a7bcde8102143056f6d3970302e076613147ce7c3f2f0fdc6fb4",
+        "scripts/probe.py": "75fe76e50d46d64357da3d087de1479d7dc503b0e66c035121bcc2664ceb73c5",
+        "scripts/selftest.py": "43240344d421a19ff40d6ad058332e9958b07cdf4b33783a1c295c0221f96387",
+        "scripts/stylelint.py": "5376df9b0d192d0695b6b542e9114b410a0e4dfe0c5de1e357b96a4fdb6a451f",
+        "scripts/verify_diff.py": "7a0e2d36e21325194ebca9bb71242f0bcc95cfb798deb567674cd5937b97068f",
+        "skillhub-README.md": "97a2eddfa8d9c084d7a67127cbbaff40f2bcdf28bff9051e186366e3dd74e680"
+      }
+    },
+    "gua-exam-organizer": {
+      "role": "试卷排版",
+      "source_version": "1.8.0",
+      "file_count": 16,
+      "files": {
+        "GUIDE.md": "a2c8bf50aee33a11912c65a56062924cbbeccec41c50a67a1ed2ea129df9f813",
+        "assets/images/2026_04_26_09_46_35.png": "bd44717cbb103cd04716474c7cff929ded735aba1fae7ad94ed84166fc0abe71",
+        "assets/images/2026_04_30_17_10_02.png": "66e38d1e60c68441264b61adc4ac3438e2e07f61c13980499601d9aa2969ece8",
+        "assets/template/guaExam.cls.txt": "d0d8fd5043c78b203d2a1b822702b626378615903cbb4594a5bb6d29c0e1fdbb",
+        "assets/template/guaStyles.sty.txt": "991bd6f06ac20a19feb9e75a50d3ba5712e0c1f77a9f43d40c39db63798ab46c",
+        "references/checklist.md": "e1e931c28f61b1ebdd313be3ecff4528adbe6345cf71f2da94ac426b71936b44",
+        "references/custom_commands.md": "9221d9b95968e5c8b5593df66b47f1dadbfa2a152c924b9f258f10192798b011",
+        "references/template_conventions.md": "cecde34c888e24d985763308f3882e5f63efb617ec89bd4fe8fc8c13732505b9",
+        "scripts/check_risky_glyphs.py": "b5862df4273dd803731f87db5f574a94a12206bfd2961a484eceed64fea8d950",
+        "scripts/extract_pdf.py": "c73f793a3e9ce80911b3d219799825b7630838a25e379ec48a739209e8ad47c9",
+        "scripts/preflight.py": "2f1d0f6af449a7bcde8102143056f6d3970302e076613147ce7c3f2f0fdc6fb4",
+        "scripts/probe.py": "75fe76e50d46d64357da3d087de1479d7dc503b0e66c035121bcc2664ceb73c5",
+        "scripts/selftest.py": "43240344d421a19ff40d6ad058332e9958b07cdf4b33783a1c295c0221f96387",
+        "scripts/stylelint.py": "5376df9b0d192d0695b6b542e9114b410a0e4dfe0c5de1e357b96a4fdb6a451f",
+        "scripts/verify_diff.py": "7a0e2d36e21325194ebca9bb71242f0bcc95cfb798deb567674cd5937b97068f",
+        "skillhub-README.md": "8f0b5ed2d9c42ee9e94e57036f38843782b431ac23dbd4ee153a0b6b2aa91761"
+      }
+    }
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://keyanke.local/schemas/rubric.schema.json",
+  "title": "KC Rubric 得分点表",
+  "description": "一道题一份，版本化。status=approved 才允许进判分。",
+  "type": "object",
+  "required": ["schema", "bank_id", "version", "status", "total_score", "meta", "points", "policy"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "kc.rubric/1" },
+    "bank_id": { "type": "string", "pattern": "^PHY-[0-9]{4}-[0-9]{4}$" },
+    "version": { "type": "integer", "minimum": 1 },
+    "status": { "enum": ["draft", "approved", "superseded"] },
+    "total_score": { "type": "number", "exclusiveMinimum": 0 },
+    "meta": {
+      "type": "object",
+      "required": ["no", "track", "type", "sub_questions"],
+      "additionalProperties": false,
+      "properties": {
+        "no": { "type": "integer", "minimum": 1, "description": "卡面题号" },
+        "track": { "enum": ["竞赛", "强基", "高考"] },
+        "type": { "enum": ["计算题", "选择题", "实验题", "填空题"] },
+        "source": { "type": "string" },
+        "stage": { "type": "string" },
+        "knowledge": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["library", "name"],
+            "additionalProperties": false,
+            "properties": {
+              "library": { "enum": ["points", "competition"] },
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "path": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "sub_questions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 2 },
+          "description": "逐小问原文，顺序即 sub 编号 1..n"
+        },
+        "figs": { "type": "array", "items": { "type": "string" } },
+        "has_choice": { "type": "boolean", "description": "是否含 \\djykh 选择括号（决定要不要走单字符识别）" }
+      }
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "final_answer": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "逐小问的最终答案，一句话一条；判分时随 rubric 送，不送完整解析"
+        },
+        "solutions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "steps"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "description": "解法名，如「速度分解」「坐标解析」" },
+              "steps": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "source": { "enum": ["bank", "ai", "teacher"], "description": "答案从哪来：题库原有 / AI 生成 / 教师补" }
+      }
+    },
+    "points": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "sub", "score", "desc", "criteria"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^P[0-9]+\\.[0-9]+$", "description": "P<小问>.<序号>" },
+          "sub": { "type": "string", "pattern": "^[0-9]+$" },
+          "score": { "type": "number", "exclusiveMinimum": 0 },
+          "desc": { "type": "string", "minLength": 4, "description": "必须出现的物理量/关系，不写解法步骤" },
+          "criteria": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" },
+            "description": "可核验的判据，越具体越好"
+          },
+          "equiv_ok": { "type": "string", "description": "允许的等价表述或替代解法" },
+          "common_errors": { "type": "array", "items": { "type": "string" } },
+          "knowledge": { "type": "string", "description": "挂靠的知识点 name，供错因统计" },
+          "manual": { "type": "boolean", "description": "true = 作图等人工判，AI 只判结论" }
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "required": ["partial_credit", "answer_only_ratio"],
+      "additionalProperties": false,
+      "properties": {
+        "partial_credit": { "type": "boolean" },
+        "answer_only_ratio": { "type": "number", "minimum": 0, "maximum": 1, "description": "只写最终答案、无过程时按满分的比例给" },
+        "unit_required": { "type": "boolean" },
+        "direction_required": { "type": "boolean" },
+        "note": { "type": "string" }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "model": { "type": "string" },
+        "prompt_version": { "type": "string" },
+        "generated_at": { "type": "string" },
+        "approved_by": { "type": "string" },
+        "approved_at": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

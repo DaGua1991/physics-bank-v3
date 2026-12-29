@@ -1,0 +1,2149 @@
+/* ============================================================
+   DaGua 物理题库 v3 · 三校色皮肤层
+   ------------------------------------------------------------
+   清华紫 #660874 = 结构色 / 二中蓝 #1D50A2 = 内容色 / 北大红 #8B0012 = 答案色
+   本文件追加在 styles.css 之后，只做视觉覆盖，不改任何 DOM 与功能。
+   作用域：html[data-skin="dagua"]，随时可整体关闭。
+   ============================================================ */
+
+/* ---------- 1. 三校色令牌（作用域内覆盖旧版青绿主题） ---------- */
+html[data-skin="dagua"] {
+  --thu:#660874; --thu-l:#853990; --thu-d:#4A0556; --thu-wash:#F6EFF8;
+  --pku:#8B0012; --pku-l:#A8001A; --pku-wash:#FAEEF0;
+  --sjz:#1D50A2; --sjz-l:#3E6FB5; --sjz-wash:#EEF3FB;
+  --gold:#C9A961; --gold-t:#87601A;
+  --paper:#FBFAF8; --paper-2:#F5F2EC; --grid:#EFEBE3;
+  --line:#E4DFD6; --white:#fff;
+  --ink:#1A1B1E; --ink-2:#565A61; --ink-3:#8A8D93;
+
+  /* 强调色 = 当前主色，默认清华紫 */
+  --accent:var(--thu); --accent-strong:var(--thu-d); --accent-bright:var(--thu-l);
+  --accent-soft:rgba(102,8,116,.12); --accent-line:rgba(102,8,116,.3);
+  --on-accent:#fff;
+  /* 语义色收编进三校色系 */
+  --mint:var(--sjz); --coral:var(--pku); --blue:var(--sjz);
+
+  /* 设计系统尺度：圆角 2/4/6、间距 8 基准 */
+  --radius:6px; --radius-sm:4px; --blur:12px;
+  --f-ui:"Source Han Sans SC","思源黑体","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --f-text:"Source Han Serif SC","思源宋体","Songti SC","STSong",serif;
+  --f-hand:"LXGW WenKai","霞鹜文楷","Kaiti SC","STKaiti",serif;
+  --font:var(--f-ui); --serif:var(--f-text);
+}
+
+/* 主色切换：三套主题 */
+html[data-skin="dagua"][data-accent="purple"]{
+  --accent:var(--thu); --accent-strong:var(--thu-d); --accent-bright:var(--thu-l);
+  --accent-soft:rgba(102,8,116,.12); --accent-line:rgba(102,8,116,.3);
+}
+html[data-skin="dagua"][data-accent="red"]{
+  --accent:var(--pku); --accent-strong:var(--pku-l); --accent-bright:var(--pku-l);
+  --accent-soft:rgba(139,0,18,.12); --accent-line:rgba(139,0,18,.3);
+}
+html[data-skin="dagua"][data-accent="blue"]{
+  --accent:var(--sjz); --accent-strong:var(--sjz-l); --accent-bright:var(--sjz-l);
+  --accent-soft:rgba(29,80,162,.12); --accent-line:rgba(29,80,162,.3);
+}
+
+/* 亮色：试卷纸底，去掉青绿 */
+html[data-skin="dagua"][data-tone="light"]{
+  color-scheme:light;
+  --bg:var(--paper); --text:var(--ink); --text-2:var(--ink-2); --text-3:var(--ink-3);
+  --glass:rgba(255,255,255,.92); --glass-strong:rgba(255,255,255,.98);
+  --glass-soft:rgba(255,255,255,.7); --glass-tint:rgba(255,255,255,.6);
+  --surface:rgba(255,255,255,.96); --surface-2:rgba(245,242,236,.9);
+  --stroke:var(--line); --stroke-strong:#D5CFC4; --hairline:rgba(26,27,30,.1);
+  --shadow:0 2px 12px rgba(26,27,30,.06); --shadow-soft:0 1px 4px rgba(26,27,30,.05);
+  --inner:none; --scrim:rgba(16,12,18,.32);
+}
+/* 暗色：墨底 + 提亮文本色（避免标签对比度崩塌） */
+html[data-skin="dagua"][data-tone="dark"]{
+  color-scheme:dark;
+  --grid:#222428; --paper:#141517; --paper-2:#1C1E21;
+  --bg:#141517; --text:#ECEAE6; --text-2:#ABADB2; --text-3:#8C9098;
+  --glass:rgba(28,30,33,.94); --glass-strong:rgba(27,29,32,.98);
+  --glass-soft:rgba(255,255,255,.05); --glass-tint:rgba(255,255,255,.035);
+  --surface:rgba(27,29,32,.96); --surface-2:rgba(28,30,33,.9);
+  --stroke:#33363B; --stroke-strong:#454950; --hairline:rgba(255,255,255,.09);
+  --shadow:0 8px 28px rgba(0,0,0,.34); --shadow-soft:0 3px 12px rgba(0,0,0,.22);
+  --inner:none; --scrim:rgba(0,0,0,.5);
+  --thu-wash:#2A1530; --pku-wash:#2C1116; --sjz-wash:#152238;
+  --accent:var(--thu-l);
+}
+html[data-skin="dagua"][data-tone="dark"][data-accent="red"]{--accent:var(--pku-l)}
+html[data-skin="dagua"][data-tone="dark"][data-accent="blue"]{--accent:var(--sjz-l)}
+
+/* ---------- 2. 试卷网格纸背景：取代场景渲染 ---------- */
+html[data-skin="dagua"] .scene-layer{
+  background-color:var(--paper);
+  background-image:
+    linear-gradient(to right,var(--grid) 1px,transparent 1px),
+    linear-gradient(to bottom,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px;
+}
+html[data-skin="dagua"][data-tone="dark"] .scene-layer{
+  background-color:var(--bg);
+}
+/* 隐藏动态场景元素（雨/火/森林/海浪），只留静态网格 */
+html[data-skin="dagua"] .scene-layer .scene > *:not(.scene-veil){display:none!important}
+html[data-skin="dagua"] .scene-layer .scene{opacity:0!important}
+html[data-skin="dagua"] .scene-layer .scene.is-active{opacity:1!important}
+html[data-skin="dagua"] .scene-veil{display:none}
+
+/* ---------- 3. 全局字体与字号 ---------- */
+html[data-skin="dagua"] body{font-family:var(--f-ui);line-height:1.65}
+html[data-skin="dagua"] h1,html[data-skin="dagua"] h2,
+html[data-skin="dagua"] h3,html[data-skin="dagua"] .home-head h1,
+html[data-skin="dagua"] .page-head h1{font-family:var(--f-text);font-weight:600;letter-spacing:-.01em}
+html[data-skin="dagua"] .fineprint,
+html[data-skin="dagua"] .hint{font-family:var(--f-ui)}
+
+/* ---------- 4. 边线 / 圆角 / 阴影：去掉大圆角与柔光堆叠 ---------- */
+html[data-skin="dagua"] .panel,
+html[data-skin="dagua"] .settings-card,
+html[data-skin="dagua"] .tool-card,
+html[data-skin="dagua"] .q-card,
+html[data-skin="dagua"] .drop-card,
+html[data-skin="dagua"] .compile-preview,
+html[data-skin="dagua"] .modal,
+html[data-skin="dagua"] .meta-modal{
+  border-radius:var(--radius)!important;
+  border:1px solid var(--stroke)!important;
+  box-shadow:var(--shadow-soft)!important;
+  backdrop-filter:none!important;
+}
+/* 面板标题：不靠彩色竖线，靠字重与间距建立层级 */
+html[data-skin="dagua"] .panel-head{
+  border-left:0!important;
+  padding-left:0;
+}
+/* 侧栏只留结构分隔（1px 中性线，非装饰） */
+html[data-skin="dagua"] .sidebar{
+  border-right:1px solid var(--stroke)!important;
+}
+/* 选中态：背景 + 字重，不用彩色左边线 */
+html[data-skin="dagua"] .nav-item.is-active{
+  border-left:0!important;
+  background:var(--accent-soft);
+  color:var(--accent);
+  font-weight:600;
+}
+
+/* ---------- 5. 按钮：5 变体 × 3 尺寸，主色跟随 ---------- */
+html[data-skin="dagua"] .btn{
+  border-radius:var(--radius-sm)!important;
+  font-family:var(--f-ui);font-weight:500;
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  transition:background .15s,border-color .15s,color .15s;
+}
+html[data-skin="dagua"] .btn--primary{
+  background:var(--accent)!important;color:var(--on-accent)!important;
+  border:1px solid var(--accent)!important;
+}
+html[data-skin="dagua"] .btn--primary:hover{background:var(--accent-bright)!important}
+html[data-skin="dagua"] .btn--ghost{color:var(--sjz)!important;background:transparent!important}
+html[data-skin="dagua"] .btn--ghost:hover{background:var(--sjz-wash)!important}
+html[data-skin="dagua"] .btn:disabled,
+html[data-skin="dagua"] .btn[aria-disabled="true"]{opacity:.42;cursor:not-allowed}
+
+/* ---------- 6. 表单控件：40px 高，聚焦 3px 主色柔光 ---------- */
+html[data-skin="dagua"] .field,
+html[data-skin="dagua"] .field-inline{
+  font-family:var(--f-ui);
+}
+html[data-skin="dagua"] input,
+html[data-skin="dagua"] select,
+html[data-skin="dagua"] textarea{
+  border-radius:var(--radius-sm)!important;
+  border:1px solid var(--stroke)!important;
+  background:var(--surface)!important;
+  color:var(--text)!important;
+}
+html[data-skin="dagua"] input:focus,
+html[data-skin="dagua"] select:focus,
+html[data-skin="dagua"] textarea:focus{
+  outline:none!important;
+  border-color:var(--accent)!important;
+  box-shadow:0 0 0 3px var(--accent-soft)!important;
+}
+html[data-skin="dagua"] input::placeholder,
+html[data-skin="dagua"] textarea::placeholder{color:var(--text-3)}
+
+/* ---------- 7. 题卡：宋体题干 + 制式题号 + 知识标签 ---------- */
+/* 卡片统一 1px 中性边框；选中靠边框色 + 背景，不用彩色左竖线 */
+html[data-skin="dagua"] .q-card{
+  border:1px solid var(--stroke)!important;
+}
+html[data-skin="dagua"] .q-card.is-selected{
+  border-color:var(--accent)!important;
+  background:var(--accent-soft)!important;
+}
+html[data-skin="dagua"] .q-card-id,
+html[data-skin="dagua"] .q-card-li-no{
+  font-family:var(--f-mono,ui-monospace,Menlo,Consolas,monospace);
+  color:var(--accent);
+  font-weight:600;
+}
+html[data-skin="dagua"] .q-card-body,
+html[data-skin="dagua"] .q-card-p,
+html[data-skin="dagua"] .q-card-excerpt{
+  font-family:var(--f-text)!important;
+  font-size:16px;line-height:1.95;
+}
+/* 数学公式字体绝不改动：KaTeX 保持原样 */
+
+/* ---------- 8. 知识点 / 标签：蓝=知识点，紫=结构，红=判定 ---------- */
+html[data-skin="dagua"] .kp-chip,
+html[data-skin="dagua"] .tag--type{
+  background:var(--sjz-wash)!important;
+  color:var(--sjz)!important;
+  border:1px solid var(--accent-line)!important;
+  border-radius:var(--r-xs,2px)!important;
+}
+html[data-skin="dagua"][data-tone="dark"] .kp-chip,
+html[data-skin="dagua"][data-tone="dark"] .tag--type{
+  color:var(--sjz-l)!important;
+}
+html[data-skin="dagua"] .tag{
+  border-radius:var(--r-xs,2px)!important;
+  font-family:var(--f-ui);
+}
+
+/* ---------- 9. 答案 / 解析：霞鹜文楷 + 北大红文字色（不用左边线） ---------- */
+html[data-skin="dagua"] .answer,
+html[data-skin="dagua"] .judge-answer,
+html[data-skin="dagua"] .solution,
+html[data-skin="dagua"] .analysis{
+  font-family:var(--f-hand)!important;
+  border-left:0!important;
+}
+
+/* ---------- 10. 开关 / 分段控件 ---------- */
+html[data-skin="dagua"] .switch input:checked + .switch__track,
+html[data-skin="dagua"] .switch.is-on{
+  background:var(--accent)!important;
+}
+html[data-skin="dagua"] .segmented button.is-active,
+html[data-skin="dagua"] .segmented button[aria-selected="true"]{
+  color:var(--accent)!important;
+  border-bottom:0!important;
+  background:var(--accent-soft)!important;
+  font-weight:600;
+}
+
+/* ---------- 11. 可访问性：聚焦态统一 ---------- */
+html[data-skin="dagua"] :focus-visible{
+  outline:2px solid var(--accent)!important;
+  outline-offset:2px;
+}
+
+/* ---------- 12. 主色切换圆点（皮肤注入控件） ---------- */
+html[data-skin="dagua"] .dagua-accent-bar{
+  display:inline-flex;align-items:center;gap:7px;padding-left:12px;margin-left:12px;
+  border-left:1px solid var(--stroke);
+}
+html[data-skin="dagua"] .dagua-accent-bar__label{
+  font-size:10px;color:var(--text-3);letter-spacing:.04em;
+}
+html[data-skin="dagua"] .dagua-dot{
+  width:16px;height:16px;border-radius:50%;border:2px solid transparent;
+  padding:0;cursor:pointer;transition:transform .15s,box-shadow .15s;
+}
+html[data-skin="dagua"] .dagua-dot:hover{transform:scale(1.15)}
+html[data-skin="dagua"] .dagua-dot.is-active{
+  box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--text-2);
+}
+html[data-skin="dagua"] .dagua-dot--purple{background:#660874}
+html[data-skin="dagua"] .dagua-dot--red{background:#8B0012}
+html[data-skin="dagua"] .dagua-dot--blue{background:#1D50A2}
+
+/* ---------- 13. 减少动效 ---------- */
+@media (prefers-reduced-motion:reduce){
+  html[data-skin="dagua"] *,
+  html[data-skin="dagua"] *::before,
+  html[data-skin="dagua"] *::after{
+    animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important;
+  }
+}
+
+/* ============================================================
+   14. 接管式清理 —— 彻底移除旧主题的渲染残留
+   ------------------------------------------------------------
+   放在文件最后，覆盖前面所有规则。目标：界面里只剩
+   三校色（紫/蓝/红）+ 亮/暗两套明暗，不再有青绿主题、
+   Liquid Glass 模糊、场景动画与 12/13px 大圆角。
+   ============================================================ */
+
+/* 14.1 全局关闭 Liquid Glass：模糊一律关掉（284 处残留） */
+html[data-skin="dagua"] *,
+html[data-skin="dagua"] *::before,
+html[data-skin="dagua"] *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 14.2 去模糊后给关键容器补不透明实色底，避免透出网格影响可读 */
+html[data-skin="dagua"] .sidebar,
+html[data-skin="dagua"] .topbar,
+html[data-skin="dagua"] .search,
+html[data-skin="dagua"] .model-chip,
+html[data-skin="dagua"] .scene-switch,
+html[data-skin="dagua"] .avatar,
+html[data-skin="dagua"] .flip-digit {
+  background: var(--surface) !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+html[data-skin="dagua"][data-tone="dark"] .sidebar,
+html[data-skin="dagua"][data-tone="dark"] .topbar,
+html[data-skin="dagua"][data-tone="dark"] .search,
+html[data-skin="dagua"][data-tone="dark"] .model-chip,
+html[data-skin="dagua"][data-tone="dark"] .scene-switch,
+html[data-skin="dagua"][data-tone="dark"] .avatar,
+html[data-skin="dagua"][data-tone="dark"] .flip-digit {
+  background: var(--surface) !important;
+  background-image: none !important;
+}
+
+/* 14.3 场景收敛：隐藏 4 个动态场景，只保留 light / dark */
+html[data-skin="dagua"] [data-scene-set="ocean"],
+html[data-skin="dagua"] [data-scene-set="rain"],
+html[data-skin="dagua"] [data-scene-set="fire"],
+html[data-skin="dagua"] [data-scene-set="forest"] {
+  display: none !important;
+}
+/* 场景层不渲染任何场景内容，只留网格纸底 */
+html[data-skin="dagua"] .scene-layer .scene { display: none !important; }
+
+/* 14.4 圆角归一：控件 12/13px → 4px（状态圆点/徽章保留圆形） */
+html[data-skin="dagua"] .nav-item,
+html[data-skin="dagua"] .search,
+html[data-skin="dagua"] .scene-switch,
+html[data-skin="dagua"] .model-chip,
+html[data-skin="dagua"] .flip-digit,
+html[data-skin="dagua"] .brand-mark,
+html[data-skin="dagua"] .status-chip,
+html[data-skin="dagua"] .tool-badge,
+html[data-skin="dagua"] .settings-card {
+  border-radius: var(--radius-sm) !important;
+}
+html[data-skin="dagua"] .avatar,
+html[data-skin="dagua"] .dot,
+html[data-skin="dagua"] .scene-dot,
+html[data-skin="dagua"] .q-ai-badge,
+html[data-skin="dagua"] .status-pill,
+html[data-skin="dagua"] .use-dot { border-radius: 999px !important; }
+
+/* 14.5 青绿残留：元数据面板开关改三校色 */
+html[data-skin="dagua"] .meta-palette-toggle {
+  background: var(--accent) !important;
+  color: #fff !important;
+  border-color: var(--accent-line) !important;
+  border-radius: var(--radius-sm) !important;
+}
+html[data-skin="dagua"] .meta-palette-toggle.is-open {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+}
+/* 时钟日期的杂色归一 */
+html[data-skin="dagua"] .clock-date { color: var(--text-3) !important; }
+
+/* 14.6 场景名：不再显示“大海蓝天”等旧场景名 */
+html[data-skin="dagua"] .scene-name::after { content: ""; }
+
+/* 14.7 清除硬编码青绿语义色：完成/正确态统一收敛到二中蓝 */
+html[data-skin="dagua"] .q-chip--rate,
+html[data-skin="dagua"] .meta-sheet-status.is-done,
+html[data-skin="dagua"] .judge-keys-chip.is-done,
+html[data-skin="dagua"] .judge-upload-status.is-done,
+html[data-skin="dagua"] .judge-verdict--correct,
+html[data-skin="dagua"] .judge-step.is-done b,
+html[data-skin="dagua"] .job-row[data-status="done"],
+html[data-skin="dagua"] .storage-job-row[data-status="done"] strong {
+  color: var(--sjz) !important;
+  border-color: var(--accent-line) !important;
+  background: var(--sjz-wash) !important;
+}
+html[data-skin="dagua"][data-tone="dark"] .q-chip--rate,
+html[data-skin="dagua"][data-tone="dark"] .meta-sheet-status.is-done,
+html[data-skin="dagua"][data-tone="dark"] .judge-keys-chip.is-done,
+html[data-skin="dagua"][data-tone="dark"] .judge-verdict--correct,
+html[data-skin="dagua"][data-tone="dark"] .judge-step.is-done b {
+  color: var(--sjz-l) !important;
+}
+/* 判卷左侧绿线 → 结构紫 */
+html[data-skin="dagua"] .judge-verdict--correct,
+html[data-skin="dagua"] .job-row[data-status="done"] { border-left-color: var(--sjz) !important; }
+/* 时钟完成态渐变 → 二中蓝 */
+html[data-skin="dagua"] .clock-overlay.is-finished .clock-progress-track i {
+  background: linear-gradient(90deg, var(--sjz), var(--sjz-l)) !important;
+}
+html[data-skin="dagua"] .clock-overlay.is-finished .clock-countdown strong {
+  color: var(--sjz) !important;
+}
+
+/* 14.8 内容操作固定二中蓝，不随主色漂移（修复红/蓝主色下筛选栏文字糊成一团） */
+html[data-skin="dagua"] .btn--ghost,
+html[data-skin="dagua"] .text-btn,
+html[data-skin="dagua"] .icon-btn,
+html[data-skin="dagua"] .field-inline > span,
+html[data-skin="dagua"] .filter-label,
+html[data-skin="dagua"] .filter-chip {
+  color: var(--sjz) !important;
+}
+html[data-skin="dagua"][data-tone="dark"] .btn--ghost,
+html[data-skin="dagua"][data-tone="dark"] .text-btn,
+html[data-skin="dagua"][data-tone="dark"] .icon-btn,
+html[data-skin="dagua"][data-tone="dark"] .filter-label,
+html[data-skin="dagua"][data-tone="dark"] .filter-chip {
+  color: var(--sjz-l) !important;
+}
+html[data-skin="dagua"] .btn--ghost:hover,
+html[data-skin="dagua"] .text-btn:hover,
+html[data-skin="dagua"] .icon-btn:hover { background: var(--sjz-wash) !important; }
+
+/* ============================================================
+   15. 样式规则重构 —— 去装饰边线 / 单层搜索框 / 实色背景
+   ------------------------------------------------------------
+   放在最末，作为最终裁决层。用户反馈的三类问题：
+   1) 半透明 rgba 背景透出网格 → 视觉上像残留毛玻璃 → 全部改实色
+   2) 搜索框外层 label 与内层 input 双重框 → 合并为单层
+   3) 卡片/面板的彩色左、上、下边线 → AI 味装饰 → 全部去掉，
+      选中态改用背景色 + 字重 + 1px 中性边框表达
+   ============================================================ */
+
+/* 15.1 背景令牌改实色：不再透出网格，彻底消除"毛玻璃感" */
+html[data-skin="dagua"][data-tone="light"]{
+  --glass:#FFFFFF; --glass-strong:#FFFFFF; --glass-soft:#F5F2EC; --glass-tint:#F5F2EC;
+  --surface:#FFFFFF; --surface-2:#F5F2EC;
+  --shadow:0 1px 2px rgba(26,27,30,.04); --shadow-soft:none;
+}
+html[data-skin="dagua"][data-tone="dark"]{
+  --glass:#1B1D20; --glass-strong:#141517; --glass-soft:#232529; --glass-tint:#232529;
+  --surface:#1B1D20; --surface-2:#232529;
+  --shadow:0 1px 2px rgba(0,0,0,.30); --shadow-soft:none;
+}
+/* 皮肤域内所有容器强制实色，压制旧版残留的 rgba 硬编码 */
+html[data-skin="dagua"] .panel,
+html[data-skin="dagua"] .bank-shell,
+html[data-skin="dagua"] .bank-toolbar,
+html[data-skin="dagua"] .workbench-toolbar,
+html[data-skin="dagua"] .filter-tree-bar,
+html[data-skin="dagua"] .filter-tree-search,
+html[data-skin="dagua"] .settings-card,
+html[data-skin="dagua"] .tool-card,
+html[data-skin="dagua"] .meta-sheet,
+html[data-skin="dagua"] .modal,
+html[data-skin="dagua"] .meta-modal{
+  background:var(--surface)!important;
+  background-image:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+
+/* 15.2 搜索框单层化：外层作唯一的框，内层 input 去边框透明铺满 */
+html[data-skin="dagua"] label.bank-search,
+html[data-skin="dagua"] .filter-tree-search{
+  display:flex!important;
+  align-items:center!important;
+  gap:8px!important;
+  border:1px solid var(--stroke)!important;
+  border-radius:var(--radius-sm)!important;
+  background:var(--surface)!important;
+  padding:0 10px!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  overflow:hidden;
+}
+html[data-skin="dagua"] label.bank-search input,
+html[data-skin="dagua"] .filter-tree-search input{
+  flex:1 1 auto!important;
+  min-width:0!important;
+  width:auto!important;
+  height:34px!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  padding:0!important;
+  outline:none!important;
+}
+html[data-skin="dagua"] label.bank-search input:focus,
+html[data-skin="dagua"] .filter-tree-search input:focus{
+  box-shadow:none!important;
+  outline:none!important;
+  border:0!important;
+}
+/* 搜索框内的快捷键标记去独立边框 */
+html[data-skin="dagua"] label.bank-search kbd,
+html[data-skin="dagua"] label.bank-search .kbd{
+  border:0!important;
+  background:var(--surface-2)!important;
+  border-radius:2px!important;
+  box-shadow:none!important;
+}
+
+/* 15.3 去装饰边线：卡片/面板/题卡/任务行的彩色左、上、下边线一律取消 */
+html[data-skin="dagua"] .panel-head,
+html[data-skin="dagua"] .q-card,
+html[data-skin="dagua"] .q-card.is-selected,
+html[data-skin="dagua"] .job-row,
+html[data-skin="dagua"] .storage-job-row,
+html[data-skin="dagua"] .judge-verdict,
+html[data-skin="dagua"] .judge-verdict--correct,
+html[data-skin="dagua"] .answer,
+html[data-skin="dagua"] .judge-answer,
+html[data-skin="dagua"] .solution,
+html[data-skin="dagua"] .analysis,
+html[data-skin="dagua"] .nav-item,
+html[data-skin="dagua"] .nav-item.is-active,
+html[data-skin="dagua"] .segmented button,
+html[data-skin="dagua"] .segmented button.is-active,
+html[data-skin="dagua"] .meta-sheet-status,
+html[data-skin="dagua"] .judge-keys-chip{
+  border-left:0!important;
+  border-top:0!important;
+  border-bottom:0!important;
+}
+/* 题卡/任务行保留一圈 1px 中性描边，作为唯一结构线 */
+html[data-skin="dagua"] .q-card,
+html[data-skin="dagua"] .job-row,
+html[data-skin="dagua"] .storage-job-row{
+  border:1px solid var(--stroke)!important;
+}
+html[data-skin="dagua"] .q-card.is-selected{
+  border:1px solid var(--accent)!important;
+  background:var(--accent-soft)!important;
+}
+
+/* 15.4 选中态表达：背景 + 字重，不靠下划线/侧线 */
+html[data-skin="dagua"] .segmented button.is-active,
+html[data-skin="dagua"] .segmented button[aria-selected="true"],
+html[data-skin="dagua"] button.is-active{
+  border-bottom:0!important;
+  background:var(--accent-soft)!important;
+  color:var(--accent)!important;
+  font-weight:600!important;
+}
+/* 知识点树 Tab 的紫色下划线也去掉 */
+html[data-skin="dagua"] .tree-tab.is-active,
+html[data-skin="dagua"] .kp-tab.is-active,
+html[data-skin="dagua"] [data-tree-tab].is-active{
+  border-bottom:0!important;
+  box-shadow:none!important;
+  background:var(--accent-soft)!important;
+}
+
+/* 15.5 阴影收敛：只留极淡一层，不堆叠柔光 */
+html[data-skin="dagua"] .panel,
+html[data-skin="dagua"] .q-card,
+html[data-skin="dagua"] .settings-card,
+html[data-skin="dagua"] .tool-card,
+html[data-skin="dagua"] .modal,
+html[data-skin="dagua"] .meta-modal,
+html[data-skin="dagua"] .drop-card,
+html[data-skin="dagua"] .compile-preview{
+  box-shadow:var(--shadow-soft)!important;
+}
+
+/* 15.6 品牌 logo 与时钟：去掉渐变高光、内外阴影，改实色块 */
+html[data-skin="dagua"] .brand-mark{
+  background:var(--accent)!important;
+  background-image:none!important;
+  box-shadow:none!important;
+  border:0!important;
+  border-radius:4px!important;
+}
+html[data-skin="dagua"] .clock-overlay{
+  background:var(--surface)!important;
+  background-image:none!important;
+}
+html[data-skin="dagua"][data-tone="dark"] .brand-mark{
+  background:var(--accent)!important;
+}
+/* 通用：皮肤域内元素不带内阴影与彩色发光 */
+html[data-skin="dagua"] .panel,
+html[data-skin="dagua"] .q-card,
+html[data-skin="dagua"] .settings-card,
+html[data-skin="dagua"] .scene-switch,
+html[data-skin="dagua"] .brand-mark{
+  box-shadow:none!important;
+}
+
+/* ============================================================
+   P0 常驻三栏编辑工作台（2026-12-01）
+   列表结构原样；原弹窗 DOM 搬入主界面，#wb-* ID 与事件绑定不变。
+   ============================================================ */
+html[data-skin="dagua"] [data-view="manage"] .edit-bar{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  margin-bottom:10px;padding:8px 10px;border:1px solid var(--stroke);
+  border-radius:var(--radius-sm);background:var(--surface);
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar__pos{
+  font-family:var(--f-mono);font-size:11px;color:var(--ink-3);
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar__spacer{flex:1}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar__dirty{
+  font-size:11px;color:var(--pku);font-weight:600;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar__dirty[hidden]{display:none}
+
+html[data-skin="dagua"] [data-view="manage"] .edit-shell{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.5fr);
+  gap:0;align-items:stretch;height:calc(100vh - var(--topbar,56px) - 250px);min-height:600px;
+  border:1px solid var(--stroke);border-radius:var(--radius);overflow:hidden;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-shell .workbench-browser{
+  grid-column:1;grid-row:1;height:100%;min-height:0;border-right:1px solid var(--stroke);border-radius:0;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-shell .workbench-inspector{
+  grid-column:3;grid-row:1;display:flex!important;position:static;height:100%;min-height:0;max-height:none;
+  overflow:auto;border-left:1px solid var(--stroke);border-radius:0;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-shell .workbench-inspector[hidden]{display:none!important}
+html[data-skin="dagua"] [data-view="manage"] .edit-main{
+  grid-column:2;grid-row:1;display:flex;flex-direction:column;min-width:0;min-height:0;border:0;border-radius:0;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-main .workbench-preview-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:8px;min-height:0;padding:9px;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-main .workbench-tex-editor{
+  flex:1;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--stroke);
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-shell .workbench-foot{
+  margin:10px -12px -12px;position:static;
+}
+@media(max-width:1100px){
+  html[data-skin="dagua"] [data-view="manage"] .edit-shell{
+    grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.5fr);
+  }
+}
+@media(max-width:860px){
+  html[data-skin="dagua"] [data-view="manage"] .edit-shell{
+    display:flex;flex-direction:column;height:auto;min-height:0;
+  }
+  html[data-skin="dagua"] [data-view="manage"] .edit-shell .workbench-browser,
+  html[data-skin="dagua"] [data-view="manage"] .edit-shell .workbench-inspector{
+    min-height:420px;border:0;border-bottom:1px solid var(--stroke);
+  }
+  html[data-skin="dagua"] [data-view="manage"] .edit-main{min-height:600px}
+}
+
+/* ============================================================
+   P0+ 布局修订（2026-12-01）：去重复页头 / 顶栏合并 / 中栏三选项卡 / 元数据平铺
+   ============================================================ */
+/* 1. 除首页外，去掉与顶部菜单栏重复的 eyebrow + 大标题 + 空白网格区 */
+html[data-skin="dagua"] .view:not([data-view="home"]) > .page-head{display:none!important}
+html[data-skin="dagua"] .view:not([data-view="home"]){padding-top:10px}
+
+/* 2. 顶栏：搜索 + 筛选 + 前后题 + 保存全部 合并成一条紧凑工具区 */
+html[data-skin="dagua"] [data-view="manage"] .edit-bar{
+  display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;
+  margin:0 0 8px;padding:6px 8px;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar{
+  flex:1 1 340px;display:flex;align-items:center;gap:8px;
+  padding:0;border:0;background:transparent;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar .bank-search{flex:0 1 210px}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-filters{
+  flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;padding:0;border:0;background:transparent;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-filters select{height:28px;min-width:88px}
+html[data-skin="dagua"] [data-view="manage"] .edit-shell{
+  height:calc(100vh - var(--topbar,56px) - 150px);min-height:540px;
+}
+
+/* 3. 中栏：预览选项卡（KaTeX / 题目信息 / XeLaTeX）+ 固定源码区，长题不再顶掉源码 */
+html[data-skin="dagua"] [data-view="manage"] .edit-main .edit-preview-tabs{
+  flex:0 0 auto;display:flex;align-items:center;gap:6px;
+  padding:6px 9px;border-bottom:1px solid var(--stroke);
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-main .edit-preview-tabs button{
+  border:1px solid transparent;background:transparent;color:var(--text-3);
+  border-radius:var(--radius-sm);padding:4px 10px;font-size:11px;cursor:pointer;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-main .edit-preview-tabs button.is-active{
+  border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent);font-weight:600;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-main .edit-preview-tabs button small{
+  margin-left:4px;font-size:9px;color:var(--text-3);font-weight:400;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-main .edit-preview-body{
+  flex:1 1 auto;min-height:0;overflow:hidden;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-main .edit-preview-pane{
+  height:100%;min-height:0;overflow:auto;padding:9px;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-main .edit-preview-pane[hidden]{display:none}
+html[data-skin="dagua"] [data-view="manage"] .edit-main .workbench-katex-preview{
+  min-height:0;overflow:auto;padding:0;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-main .workbench-xelatex-preview{
+  min-height:0;overflow:auto;padding:0;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-main .workbench-info-hint{margin-top:10px}
+html[data-skin="dagua"] [data-view="manage"] .edit-main .workbench-tex-editor{
+  flex:0 0 40%;min-height:170px;max-height:48%;border-top:1px solid var(--stroke);
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-main .workbench-tex-editor textarea{
+  flex:1;min-height:0;overflow:auto;
+}
+
+/* 4. 右栏：单列滚动；元数据下拉改平铺单选项；知识点/章节复用浮窗树结构 */
+html[data-skin="dagua"] [data-view="manage"] .workbench-inspector .workbench-editor{padding-bottom:14px}
+html[data-skin="dagua"] [data-view="manage"] .wb-legacy-kp{display:none!important}
+html[data-skin="dagua"] [data-view="manage"] .meta-form-grid{grid-template-columns:1fr 1fr}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .meta-palette-group{margin:8px 0 10px}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .meta-palette-group > header{
+  font-size:10px;color:var(--text-3);margin-bottom:5px;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .meta-value-list{
+  display:flex;flex-wrap:wrap;gap:4px;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .meta-value-chip{
+  border:1px solid var(--stroke);background:var(--surface);color:var(--text-2);
+  border-radius:var(--radius-sm);padding:4px 8px;font-size:10.5px;cursor:pointer;user-select:none;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .meta-value-chip:hover{
+  border-color:var(--accent-line);color:var(--text);
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .meta-value-chip.is-current{
+  background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent);font-weight:600;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .meta-palette-tree{
+  max-height:260px;overflow:auto;border:1px solid var(--stroke);border-radius:var(--radius-sm);
+  padding:4px 6px;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor input[type=search]{
+  width:100%;height:28px;border:1px solid var(--stroke);border-radius:var(--radius-sm);
+  padding:0 8px;font-size:11px;margin-bottom:6px;background:var(--surface);color:var(--text);
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .meta-tree-leaf button.is-current{
+  background:var(--accent-soft);color:var(--accent);font-weight:600;
+}
+
+/* ============================================================
+   UI3 修订（2026-12-01）：题库页撑满高度 / 编辑页工具条重排 / 列表项紧凑化
+   ============================================================ */
+/* 1) 题库页：view 铺满 main 可用高度，去掉底部空白，bank-main 用 flex 撑满而非 calc 固定值 */
+html[data-skin="dagua"] .view[data-view="bank"]{
+  display:flex;flex-direction:column;
+  height:calc(100vh - var(--topbar,60px));
+  padding:8px 14px 10px;overflow:hidden;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-shell{
+  flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-main{
+  flex:1 1 auto;height:auto;min-height:0;max-height:none;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-content,
+html[data-skin="dagua"] [data-view="bank"] .bank-body{
+  flex:1 1 auto;min-height:0;overflow:hidden;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-list-wrap{
+  display:flex;flex-direction:column;min-height:0;height:100%;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-list{
+  flex:1 1 auto;min-height:0;overflow-y:auto;
+}
+
+/* 2) 编辑页工具条：筛选紧邻搜索框，保存全部在最右（spacer 之后） */
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar{
+  flex-wrap:wrap;row-gap:6px;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-filters{
+  order:1;flex:0 0 auto;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar > .bank-search{order:0}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar > #workbench-refresh,
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar > .workbench-answer-toggle,
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar > label.filter-check:not(.workbench-answer-toggle),
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar > .workbench-batch-delete,
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar > .workbench-count{order:2}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar > .edit-bar__spacer,
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar > #wb-prev,
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar > #wb-next,
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar > #wb-pos,
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar > #wb-dirty,
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar > #wb-save-all{order:3}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar > .edit-bar__spacer{flex:1 1 auto}
+
+/* 3) 中栏：题目信息卡移到 KaTeX 顶部，去掉题目信息 Tab 后的紧凑头 */
+html[data-skin="dagua"] [data-view="manage"] .edit-main .edit-preview-tabs{
+  order:0;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-main .workbench-selected-card{
+  max-height:none;overflow:hidden;padding:5px 0 7px;margin:0 0 6px;
+  border:0;border-bottom:1px solid var(--stroke);border-radius:0;background:transparent;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-main .workbench-selected-card .workbench-current-head{
+  gap:6px;flex-wrap:wrap;font-size:10px;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-main .workbench-katex-preview{
+  padding-top:2px;
+}
+
+/* 4) 左栏列表项紧凑化：checkbox / 主体 / 删除 三列；题号单行不折断；题干主宽两行 */
+html[data-skin="dagua"] [data-view="manage"] .workbench-item{
+  grid-template-columns:16px minmax(0,1fr) 20px;
+  gap:6px;align-items:start;padding:7px 6px;
+}
+html[data-skin="dagua"] [data-view="manage"] .workbench-item-check{width:16px;height:20px}
+html[data-skin="dagua"] [data-view="manage"] .workbench-item-delete{width:20px;height:20px}
+html[data-skin="dagua"] [data-view="manage"] .workbench-item-main{min-width:0}
+html[data-skin="dagua"] [data-view="manage"] .workbench-item-head{
+  display:flex;align-items:baseline;gap:6px;flex-wrap:nowrap;min-width:0;
+}
+html[data-skin="dagua"] [data-view="manage"] .workbench-item-head .workbench-item-type{
+  font-size:10px;font-weight:600;color:var(--accent);flex:0 0 auto;
+}
+html[data-skin="dagua"] [data-view="manage"] .workbench-item-head .workbench-item-id{
+  flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-family:var(--f-mono,var(--mono));font-size:10px;
+}
+html[data-skin="dagua"] [data-view="manage"] .workbench-item-head .workbench-item-time{
+  margin-left:auto;flex:0 0 auto;font-size:9px;
+}
+html[data-skin="dagua"] [data-view="manage"] .workbench-item-title{
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  white-space:normal;overflow:hidden;font-size:11.5px;line-height:1.45;margin-top:3px;
+}
+html[data-skin="dagua"] [data-view="manage"] .workbench-item-meta{
+  flex-wrap:nowrap;overflow:hidden;white-space:nowrap;gap:3px;margin-top:4px;height:16px;
+}
+html[data-skin="dagua"] [data-view="manage"] .workbench-item-meta span{
+  flex:0 0 auto;padding:1px 5px;font-size:9px;line-height:13px;
+}
+
+/* ============================================================
+   小屏编辑页修正（2026-12-01 · 内屏 1270 反馈）
+   1) 导航按钮固定在工具条最右，永不折行；筛选区横向滚动可访问
+   2) 右栏基本信息改单列通栏；复核备注跟在「复核」后，来源随后
+   3) 编辑页占满主区高度，只在三栏内部滚动
+   ============================================================ */
+html[data-skin="dagua"] .view[data-view="manage"]{
+  display:flex;flex-direction:column;
+  height:calc(100dvh - var(--topbar,60px));min-height:0;
+  padding:8px 14px 10px;overflow:hidden;
+}
+html[data-skin="dagua"] [data-view="manage"] .manage-panel[data-manage-panel="edit"]{
+  display:flex;flex-direction:column;flex:1 1 auto;min-height:0;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar{
+  flex:0 0 auto;flex-wrap:wrap;align-items:center;gap:6px 10px;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar{
+  flex:1 1 420px;min-width:0;flex-wrap:wrap;row-gap:6px;overflow:visible;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .edit-bar-batch{
+  flex:0 0 auto;display:flex;align-items:center;gap:8px;white-space:nowrap;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar::-webkit-scrollbar{height:4px}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar > *{flex:0 0 auto;white-space:nowrap}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar .bank-search{flex:0 0 190px}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-filters{flex-wrap:wrap}
+html[data-skin="dagua"] .sidebar{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+html[data-skin="dagua"] [data-view="manage"] .edit-bar .edit-nav{
+  flex:0 0 auto;display:flex;align-items:center;gap:6px;white-space:nowrap;
+}
+html[data-skin="dagua"] [data-view="manage"] .edit-shell{
+  flex:1 1 auto;height:auto;min-height:0;
+}
+html[data-skin="dagua"] [data-view="manage"] .meta-form-grid{
+  grid-template-columns:minmax(0,1fr);gap:7px;
+}
+html[data-skin="dagua"] [data-view="manage"] .meta-form-grid .field--wide{grid-column:auto}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .meta-form-grid .field > span,
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .meta-follow-field > span{
+  font-size:10px;color:var(--text-3);margin-bottom:3px;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .meta-form-grid input,
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .meta-follow-field input{
+  width:100%;height:28px;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .meta-follow-field{
+  display:flex;flex-direction:column;margin:8px 0 10px;
+}
+@media(max-width:860px){
+  html[data-skin="dagua"] .view[data-view="manage"]{
+    height:auto;min-height:calc(100dvh - var(--topbar,60px));overflow:visible;
+  }
+  html[data-skin="dagua"] [data-view="manage"] .edit-bar{flex-wrap:wrap}
+  html[data-skin="dagua"] [data-view="manage"] .edit-bar .workbench-toolbar{flex-wrap:wrap;overflow:visible}
+  html[data-skin="dagua"] [data-view="manage"] .edit-shell{
+    display:flex;flex-direction:column;height:auto;min-height:0;
+  }
+}
+
+/* ============================================================
+   控件样式统一（2026-12-01 · 以题库组卷页为真源）
+   - 筛选：编辑页 select 复用题库 .filter-drop-trigger 视觉（透明、无框、文字式）
+   - 内容操作：透明底 + 二中蓝内容色；主操作仍用主题色填充
+   - 选中态：主题色柔光 + 主题色文字
+   ============================================================ */
+
+/* 1) 编辑页 6 个筛选：伪装成题库的「轨道 全部 ▾」文字式触发块 */
+html[data-skin="dagua"] [data-view="manage"] .workbench-filters{
+  display:flex;align-items:center;gap:2px;flex-wrap:nowrap;padding:0;border:0;background:transparent;
+}
+html[data-skin="dagua"] [data-view="manage"] .workbench-filters .filter-drop-trigger{
+  display:inline-flex;align-items:center;gap:4px;height:31px;padding:0 6px;
+  border:1px solid transparent;border-radius:9px;
+  background:transparent;color:var(--text-2);font-size:11.5px;white-space:nowrap;cursor:pointer;
+}
+html[data-skin="dagua"] [data-view="manage"] .workbench-filters .filter-drop-trigger:hover{
+  border-color:var(--stroke);background:var(--glass-soft);color:var(--text);
+}
+html[data-skin="dagua"] [data-view="manage"] .workbench-filters .filter-drop-trigger > span{color:var(--text-3)}
+html[data-skin="dagua"] [data-view="manage"] .workbench-filters .filter-drop-trigger > i{
+  margin-left:2px;color:var(--text-3);font-size:10px;font-style:normal;
+}
+html[data-skin="dagua"] [data-view="manage"] .workbench-filters .filter-drop-trigger > select{
+  appearance:none;-webkit-appearance:none;width:auto;min-width:0;max-width:none;height:auto;
+  padding:0;border:0!important;background:transparent!important;color:var(--text)!important;
+  font-size:inherit;font-family:inherit;box-shadow:none!important;cursor:pointer;
+}
+html[data-skin="dagua"][data-tone="dark"] [data-view="manage"] .workbench-filters .filter-drop-trigger > select{color:var(--text)!important}
+
+/* 2) 题卡「加入试题栏」：原 .q-edit 原为灰底灰字，皮肤层漏改；统一为内容操作色 */
+html[data-skin="dagua"] .q-edit{
+  background:transparent!important;border:1px solid var(--stroke)!important;
+  color:var(--sjz)!important;border-radius:var(--radius-sm)!important;
+}
+html[data-skin="dagua"] .q-edit:hover{
+  background:var(--sjz-wash)!important;border-color:var(--sjz)!important;color:var(--sjz)!important;
+}
+html[data-skin="dagua"] .q-edit[aria-pressed="true"]{
+  background:var(--accent-soft)!important;border-color:var(--accent-line)!important;color:var(--accent)!important;
+}
+html[data-skin="dagua"][data-tone="dark"] .q-edit,
+html[data-skin="dagua"][data-tone="dark"] .q-edit:hover{color:var(--sjz-l)!important}
+
+/* 3) 分页：翻页 / 跳转 / 每页条数 与题库筛选同款（透明底 + 内容蓝） */
+html[data-skin="dagua"] .bank-pager button:not(.is-active),
+html[data-skin="dagua"] .pager-btns button:not(.is-active),
+html[data-skin="dagua"] .workbench-pager button:not(.is-active){
+  background:transparent!important;border-color:transparent!important;color:var(--sjz)!important;
+}
+html[data-skin="dagua"] .bank-pager button:not(.is-active):hover,
+html[data-skin="dagua"] .pager-btns button:not(.is-active):hover,
+html[data-skin="dagua"] .workbench-pager button:not(.is-active):hover{
+  background:var(--sjz-wash)!important;border-color:var(--stroke)!important;
+}
+html[data-skin="dagua"] .bank-pager select{
+  background:transparent!important;border-color:transparent!important;
+  color:var(--sjz)!important;width:auto;height:26px;box-shadow:none!important;
+}
+html[data-skin="dagua"][data-tone="dark"] .bank-pager button,
+html[data-skin="dagua"][data-tone="dark"] .pager-btns button,
+html[data-skin="dagua"][data-tone="dark"] .bank-pager select{color:var(--sjz-l)!important}
+
+/* 4) 编辑页平铺选项：未选中去白底，与题库筛选多选一致；选中态仍是主题色柔光 */
+html[data-skin="dagua"] #workbench-editor .meta-value-chip:not(.is-current){
+  background:transparent!important;border-color:var(--stroke)!important;color:var(--text-2)!important;
+}
+
+/* 5) 题库列表头：恢复单行（修正上一版拆成两行的问题），窄屏隐藏重复信息保行 */
+html[data-skin="dagua"] [data-view="bank"] .bank-list-sticky{
+  flex-wrap:nowrap;gap:8px;padding:7px 12px;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-list-sticky .bank-list-head{
+  order:1;flex:1 1 auto;min-width:max-content;padding:0;border:0;gap:8px;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-list-sticky .bank-list-head > *{
+  flex:0 0 auto;white-space:nowrap;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-list-sticky .bank-pager--top{
+  order:2;flex:0 0 auto;width:auto;min-width:0;justify-content:flex-end;
+  padding:0;margin:0;border:0;gap:6px;
+}
+html[data-skin="dagua"] [data-view="bank"] .bank-list-sticky #bank-pager-info-top{display:none}
+/* 排序标签为非交互文本；题数在顶部工具条已有，窄屏隐藏以保单行 */
+html[data-skin="dagua"] [data-view="bank"] .bank-list-sticky .bank-sort-label{display:none}
+/* 顶部分页导航已隐去（只保留底部分页）：列表头不重复显示页码/题数 */
+html[data-skin="dagua"] [data-view="bank"] .bank-list-sticky #bank-result{display:none}
+@media (max-width:1250px){
+  html[data-skin="dagua"] [data-view="bank"] .bank-list-sticky .pager-tools > label + label,
+  html[data-skin="dagua"] [data-view="bank"] .bank-list-sticky .pager-tools > button{display:none}
+}
+
+/* ============================================================
+   第 10 批 + 第 11 批修订：智能入库满高布局
+   - 第 11 批起 TeX 导入是「智能入库」的第三个子 Tab
+   - 原 .view[data-view="fastintake"] / .tex-work 的高度规则随 DOM 搬迁失效
+   - 这里在皮肤层补等价选择器，不改 styles.css
+   ============================================================ */
+html[data-skin="dagua"] [data-view="manage"] .manage-panel{
+  display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden;
+}
+html[data-skin="dagua"] [data-view="manage"] [data-smart-panel="tex"]{
+  flex:1 1 auto;min-height:0;height:100%;overflow:hidden;
+}
+html[data-skin="dagua"] [data-view="manage"] [data-smart-panel="tex"] .tex-work{
+  height:100%;min-height:0;flex:1 1 auto;
+}
+html[data-skin="dagua"] [data-view="manage"] .fastintake-shell{
+  flex:1 1 auto;min-height:0;height:auto;overflow:hidden;
+}
+html[data-skin="dagua"] [data-view="manage"] .smart-onestep{
+  flex:1 1 auto;min-height:0;height:100%;
+}
+@media (max-width:1050px){
+  html[data-skin="dagua"] [data-view="manage"] .manage-panel.manage-panel--intake{overflow:auto}
+  html[data-skin="dagua"] [data-view="manage"] [data-smart-panel="tex"]{display:block;height:auto;overflow:visible}
+  html[data-skin="dagua"] [data-view="manage"] [data-smart-panel="tex"] .tex-work{height:auto;min-height:0}
+  html[data-skin="dagua"] [data-view="manage"] .fastintake-shell{display:block;height:auto;overflow:visible}
+  html[data-skin="dagua"] [data-view="manage"] .fast-sidebar{height:auto;display:flex;overflow:visible}
+  html[data-skin="dagua"] [data-view="manage"] .smart-onestep{height:auto}
+}
+
+/* ============================================================
+   第 12 批：采集与拆题 / 待入库校对 迁入 manage 顶层 Tab
+   - 两页原 .view[data-view="inbox"|"intake"] 外壳已删，DOM 整块进 manage panel
+   - 采集页满高铺满（内部各 panel 自己滚动）；校对页内容天然超高，面板内滚动
+   ============================================================ */
+html[data-skin="dagua"] [data-view="manage"] .manage-panel[data-manage-panel="collect"],
+html[data-skin="dagua"] [data-view="manage"] .manage-panel[data-manage-panel="proof"]{
+  overflow:auto;
+}
+html[data-skin="dagua"] [data-view="manage"] .manage-panel[data-manage-panel="collect"] .segmented--lg{
+  display:none; /* 仅剩「手动采集」一个可见项，无切换意义；#inbox-tex-count 空壳保留 */
+}
+html[data-skin="dagua"] [data-view="manage"] .manage-panel[data-manage-panel="collect"] .collect-work{
+  flex:1 1 auto;height:100%;min-height:0;overflow:hidden;
+}
+@media (max-width:1050px){
+  html[data-skin="dagua"] [data-view="manage"] .manage-panel[data-manage-panel="collect"] .collect-work{
+    display:block;height:auto;overflow:visible;
+  }
+}
+
+/* ============================================================
+   第 13 批：元数据入口改 FAB（仅题库页）+ 右侧抽屉（仿试题栏）
+   - 保留 #meta-palette-toggle / #meta-palette 全部 ID 与事件绑定
+   - 按钮可拖动位置；抽屉与试题栏互斥、带遮罩
+   ============================================================ */
+html[data-skin="dagua"] .meta-palette-toggle{
+  right:18px;bottom:18px;left:auto;top:auto;
+  display:inline-flex;align-items:center;gap:7px;
+  height:46px;padding:0 16px;border-radius:999px!important;
+  background:var(--accent)!important;color:#fff!important;
+  border:1px solid var(--accent-line)!important;
+  font-size:12px;font-weight:600;letter-spacing:.02em;
+  box-shadow:0 12px 34px color-mix(in srgb, var(--accent) 28%, transparent),inset 0 1px 0 rgba(255,255,255,.22);
+  transition:transform .2s var(--ease),opacity .2s ease,box-shadow .2s ease;
+  touch-action:none;user-select:none;
+}
+html[data-skin="dagua"] .meta-palette-toggle .icon{width:17px;height:17px;fill:currentColor}
+html[data-skin="dagua"] .meta-palette-toggle:hover{transform:translateY(-2px);box-shadow:0 16px 40px color-mix(in srgb, var(--accent) 34%, transparent)}
+html[data-skin="dagua"] .meta-palette-toggle.is-dragging{cursor:grabbing;transform:scale(1.04);box-shadow:0 20px 46px color-mix(in srgb, var(--accent) 38%, transparent)}
+html[data-skin="dagua"] .meta-palette-toggle.is-hidden{display:none!important}
+html[data-skin="dagua"] .meta-palette-toggle.is-open{background:var(--accent-soft)!important;color:var(--accent)!important;border-color:var(--accent)!important}
+
+/* 抽屉本体：右侧抽出，与 .cart-drawer 同构 */
+html[data-skin="dagua"] .meta-palette{
+  position:fixed;top:10px;right:10px;bottom:10px;left:auto;z-index:2147482001;
+  width:min(414px,calc(100vw - 20px));max-width:none;max-height:none;height:auto;
+  border:1px solid var(--stroke-strong);border-radius:27px;overflow:hidden;
+  background:linear-gradient(160deg,var(--glass-strong),color-mix(in srgb,var(--glass-strong) 72%,var(--glass-soft)));
+  box-shadow:0 40px 100px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.26);
+  transform:translateX(calc(100% + 30px));visibility:hidden;
+  transition:transform .45s var(--ease),visibility .45s;
+}
+html[data-skin="dagua"] .meta-palette.is-open{transform:none;visibility:visible}
+html[data-skin="dagua"] .meta-palette.is-in-modal{position:fixed;top:10px;right:10px;bottom:10px;left:auto}
+html[data-skin="dagua"] .meta-palette-head{cursor:default;background:transparent;border-bottom:1px solid var(--stroke)}
+html[data-skin="dagua"] .meta-palette-head strong{font-size:14px;color:var(--text)}
+html[data-skin="dagua"] .meta-palette-head small{font-size:10px;color:var(--text-3)}
+html[data-skin="dagua"] .meta-palette-body{padding:4px 14px 12px}
+html[data-skin="dagua"] .meta-palette-foot{padding:10px 14px;background:transparent;border-top:1px solid var(--stroke)}
+
+/* 遮罩：与试题栏遮罩同语义，层级略高以盖住 FAB */
+html[data-skin="dagua"] .meta-palette-scrim{
+  position:fixed;inset:0;z-index:2147481999;
+  background:var(--scrim);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+  animation:scrim-in .3s ease both;
+}
+@media (max-width:720px){
+  html[data-skin="dagua"] .meta-palette{top:8px;right:8px;bottom:8px;width:calc(100vw - 16px);border-radius:18px}
+  html[data-skin="dagua"] .meta-palette-toggle{right:12px;bottom:12px}
+}
+
+/* ---------- 15. PDF→高清图：放开旧版在网页版隐藏的工具卡 ----------
+   旧版规则：html:not(.electron-standalone) [data-pdf2img-open]{display:none}
+   不给 <html> 加 electron-standalone（会触发整套 Electron 专有样式），
+   只在工具箱内精确放开这一张卡。 */
+html[data-skin="dagua"] [data-view="tools"] [data-pdf2img-open]{display:flex!important}
+
+/* ============================================================
+   16. 判卷三栏（2026-12-02）：与编辑页同构，DOM / ID / 事件委托不变
+   ============================================================ */
+html[data-skin="dagua"] .view[data-view="judge"]{
+  display:flex;flex-direction:column;
+  height:calc(100dvh - var(--topbar,60px));min-height:0;padding:8px 14px 10px;overflow:hidden;
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-workflow{
+  display:grid;grid-template-columns:minmax(240px,22%) minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr);gap:10px;flex:1 1 auto;min-height:0;
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-workflow-bar{
+  grid-column:1 / -1;grid-row:1;flex:0 0 auto;flex-wrap:nowrap;overflow-x:auto;
+  padding:7px 10px;border:1px solid var(--stroke);border-radius:var(--radius-sm);
+  background:var(--surface);scrollbar-width:thin;
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-workflow-bar > *{flex:0 0 auto}
+html[data-skin="dagua"] [data-view="judge"] .judge-workflow-search{margin-left:auto}
+html[data-skin="dagua"] [data-view="judge"] #judge-cards-list{
+  grid-column:1;grid-row:2;align-content:start;overflow:auto;min-height:0;padding-right:4px;scrollbar-width:thin;
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-workflow-modal{
+  position:static;display:block;width:auto;height:auto;max-width:none;max-height:none;margin:0;
+  padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible;
+  grid-column:2;grid-row:2;min-height:0;
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-workflow-modal[hidden]{display:none!important}
+html[data-skin="dagua"] [data-view="judge"] .judge-workflow-modal-box{display:block;height:100%;min-height:0}
+html[data-skin="dagua"] [data-view="judge"] .judge-workflow-detail{
+  display:flex;flex-direction:column;height:100%;min-height:0;
+  border:1px solid var(--stroke);border-radius:var(--radius);background:var(--surface);overflow:hidden;
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-workflow-detail-head{
+  display:grid;grid-template-columns:auto minmax(140px,200px) minmax(0,1fr);gap:8px;
+  flex:0 0 auto;padding:8px 10px;background:transparent;border-bottom:1px solid var(--stroke);
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-step-rail{flex-wrap:nowrap;overflow-x:auto}
+html[data-skin="dagua"] [data-view="judge"] .judge-step{
+  flex:1 0 84px;min-width:84px;background:var(--surface);border-color:var(--stroke);
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-step.is-current{
+  border-color:var(--accent);background:var(--accent-soft);color:var(--text);
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-step.is-current b{background:var(--accent);color:#fff}
+html[data-skin="dagua"] [data-view="judge"] .judge-step.is-done b{background:var(--sjz-wash);color:var(--sjz)}
+html[data-skin="dagua"] [data-view="judge"] .judge-step-host{
+  flex:1 1 auto;min-height:0;overflow:auto;padding:10px;overscroll-behavior:contain;scrollbar-width:thin;
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-step-hint{
+  background:var(--sjz-wash);border-color:var(--accent-line);color:var(--text-2);font-size:11px;
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-parse-layout{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,26%);gap:10px;align-items:start;
+}
+html[data-skin="dagua"] [data-view="judge"] #judge-keys-list{display:flex;flex-direction:column;gap:10px;min-width:0}
+html[data-skin="dagua"] [data-view="judge"] .judge-aside{
+  position:sticky;top:0;display:flex;flex-direction:column;gap:8px;
+  padding:10px;border:1px solid var(--stroke);border-radius:var(--radius-sm);background:var(--surface-2);
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-batch-bar{
+  display:flex;flex-direction:column;gap:4px;padding:0;border:0;background:transparent;
+  font-size:11px;color:var(--text-2);
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-batch-ids{font-family:var(--f-mono,var(--mono,ui-monospace));word-break:break-all;line-height:1.5}
+html[data-skin="dagua"] [data-view="judge"] .judge-parse-actions{
+  display:flex;flex-direction:column;align-items:stretch;gap:6px;
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-parse-actions .btn{width:100%}
+html[data-skin="dagua"] [data-view="judge"] .judge-aside-note{
+  margin:0;font-size:10px;line-height:1.6;color:var(--text-3);
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-qcard{
+  border:1px solid var(--stroke);border-radius:var(--radius-sm);background:var(--surface);padding:10px;
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-qcard-head{align-items:flex-start}
+html[data-skin="dagua"] [data-view="judge"] .judge-qcard-head .judge-card-actions{justify-content:flex-end}
+html[data-skin="dagua"] [data-view="judge"] .judge-qcard-body{
+  border:1px solid var(--stroke);border-radius:var(--radius-sm);background:var(--paper);padding:8px 10px;
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-status--failed,
+html[data-skin="dagua"] [data-view="judge"] .judge-batch-row .judge-status--failed{color:var(--pku)}
+html[data-skin="dagua"] [data-view="judge"] .judge-batch-row{
+  grid-template-columns:minmax(0,1fr);gap:6px;padding:9px 10px;
+  border:1px solid var(--stroke);border-radius:var(--radius-sm);background:var(--surface);
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-batch-row.is-expanded{
+  border-color:var(--accent);background:var(--accent-soft);
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-batch-actions{justify-content:flex-start}
+html[data-skin="dagua"] [data-view="judge"] .judge-batch-chips span{
+  font-size:10px;border-radius:var(--radius-sm);background:var(--surface-2);
+}
+html[data-skin="dagua"] [data-view="judge"] .judge-workflow-filters button.is-active{
+  background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent);
+}
+@media(max-width:1100px){
+  html[data-skin="dagua"] [data-view="judge"] .judge-parse-layout{grid-template-columns:minmax(0,1fr)}
+  html[data-skin="dagua"] [data-view="judge"] .judge-aside{position:static}
+}
+@media(max-width:860px){
+  html[data-skin="dagua"] [data-view="judge"] .judge-workflow{
+    grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;
+  }
+  html[data-skin="dagua"] [data-view="judge"] #judge-cards-list,
+  html[data-skin="dagua"] [data-view="judge"] .judge-workflow-modal{grid-column:1}
+  html[data-skin="dagua"] [data-view="judge"] #judge-cards-list{max-height:220px}
+}
+
+/* ---------- 18. 入库页四个入口副标题：区分重叠流程 ---------- */
+html[data-skin="dagua"] [data-view="manage"] .manage-tabs{
+  flex:0 0 auto;flex-wrap:wrap;gap:6px;margin:6px 0 8px;
+}
+html[data-skin="dagua"] [data-view="manage"] .manage-tabs button{
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+  flex:1 1 150px;min-width:0;max-width:100%;
+  padding:6px 12px;line-height:1.25;font-size:12px;
+}
+html[data-skin="dagua"] [data-view="manage"] .manage-tabs button > span,
+html[data-skin="dagua"] [data-view="manage"] .manage-tabs button small{
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;
+}
+html[data-skin="dagua"] [data-view="manage"] .manage-tabs button small{
+  font-size:11px;font-weight:400;color:var(--text-2);white-space:nowrap;
+}
+html[data-skin="dagua"] [data-view="manage"] .manage-tabs button.is-active small{color:var(--accent)}
+/* 18.1 四个入口 tab 补实色底：选中态不再透出网格纸 */
+html[data-skin="dagua"][data-tone="light"] [data-view="manage"] .manage-tabs button,
+html[data-skin="dagua"][data-tone="dark"] [data-view="manage"] .manage-tabs button{
+  background:var(--surface-2);
+  border:1px solid var(--stroke);
+  border-radius:var(--radius-sm);
+}
+html[data-skin="dagua"] [data-view="manage"] .manage-tabs button.is-active{
+  background:var(--surface)!important;
+  border-color:var(--accent-line)!important;
+}
+@media(max-width:900px){
+  html[data-skin="dagua"] [data-view="manage"] .manage-tabs button small{display:none}
+}
+
+/* ============================================================
+   19. UI 清理（2026-12-02）：土色底归一 / 时钟滚动条 / 侧栏状态条
+   ------------------------------------------------------------
+   依据 docs/design/dagua-design-system.html v1.0：
+   实色纸底、圆角 2/4/6、不用渐变堆叠与彩色发光。
+   全部只改视觉；DOM 与事件入口零改动。
+   ============================================================ */
+
+/* ---------- 19.1 全屏时钟：隐藏滚动条视觉，保留滚动能力 ---------- */
+html[data-skin="dagua"] .clock-stage{
+  scrollbar-width:none;
+  -ms-overflow-style:none;
+}
+html[data-skin="dagua"] .clock-stage::-webkit-scrollbar{width:0;height:0;display:none}
+/* 淡紫雾伪元素 → 去掉（.clock-overlay 本体 skin 已是实色） */
+html[data-skin="dagua"] .clock-overlay::before{display:none!important}
+/* 数字卡：米黄渐变 → 规范实色 + 6px 圆角 */
+html[data-skin="dagua"] .big-digit{
+  background:var(--surface)!important;
+  background-image:none!important;
+  border-radius:var(--radius)!important;
+  box-shadow:none!important;
+}
+/* 进度条：渐变 + 发光 + 扫光 → 纯色实条 */
+html[data-skin="dagua"] .clock-progress-track i{
+  background:var(--accent)!important;
+  box-shadow:none!important;
+}
+html[data-skin="dagua"] .clock-progress-track i::after{display:none!important}
+
+/* ---------- 19.2 土色底归一：旧版通用渐变规则全收敛到规范实色 ---------- */
+html[data-skin="dagua"] .quick,
+html[data-skin="dagua"] .stat-card,
+html[data-skin="dagua"] .stat-card--hero,
+html[data-skin="dagua"] .quick-icon,
+html[data-skin="dagua"] .cart-drawer,
+html[data-skin="dagua"] .cart-launcher,
+html[data-skin="dagua"] .meta-palette,
+html[data-skin="dagua"] .toast{
+  background:var(--surface)!important;
+  background-image:none!important;
+  border-radius:var(--radius)!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+/* 悬停光斑与柔和投影：规范「不用投影堆叠层级」 */
+html[data-skin="dagua"] .quick::after{display:none!important}
+html[data-skin="dagua"] .quick:hover{transform:none!important;box-shadow:none!important}
+html[data-skin="dagua"] .stat-card[data-goto]:hover{transform:none!important}
+/* 状态点发光 → 去掉（状态靠文字，不靠发光） */
+html[data-skin="dagua"] .dot{box-shadow:none!important}
+/* 导航分隔：渐变 → 1px 中性实线 */
+html[data-skin="dagua"] .nav-divider{
+  height:1px!important;
+  background:var(--stroke)!important;
+  background-image:none!important;
+  margin:6px 10px!important;
+}
+/* 保留：.scene-layer 的 24px 试卷网格是规范明确元素，不动 */
+
+/* ---------- 19.3 侧栏：存储 / 任务收成底部一行状态条 ----------
+   纯 CSS grid 重排：brand / nav / 状态条 / foot 四行；
+   两张卡各占状态条半列，ID、data-storage-open、data-jobs-open 全保留。
+   ---------------------------------------------------------- */
+html[data-skin="dagua"] .sidebar{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr) auto auto;
+  align-content:start;
+}
+html[data-skin="dagua"] .sidebar > .brand{grid-column:1 / -1;grid-row:1}
+html[data-skin="dagua"] .sidebar > .nav{grid-column:1 / -1;grid-row:2}
+html[data-skin="dagua"] .sidebar > .sidebar-storage-card{grid-column:1;grid-row:3}
+html[data-skin="dagua"] .sidebar > .sidebar-task-card{grid-column:2;grid-row:3}
+html[data-skin="dagua"] .sidebar > .sidebar-foot{grid-column:1 / -1;grid-row:4}
+
+html[data-skin="dagua"] .sidebar-storage-card,
+html[data-skin="dagua"] .sidebar-task-card{
+  flex-direction:row!important;
+  flex-wrap:nowrap;
+  align-items:center;
+  gap:6px;
+  min-width:0;
+  margin:8px 8px 6px!important;
+  padding:7px 9px!important;
+  background:var(--surface)!important;
+  background-image:none!important;
+  border:1px solid var(--stroke)!important;
+  border-radius:var(--radius)!important;
+  box-shadow:none!important;
+}
+/* 明细行隐藏（DOM 与 id 保留，JS 更新不报错）；只留标题 + 总数 */
+html[data-skin="dagua"] .sidebar-storage-card .sidebar-task-row,
+html[data-skin="dagua"] .sidebar-task-card .sidebar-task-row{display:none!important}
+html[data-skin="dagua"] .sidebar-task-head{
+  flex-wrap:nowrap;gap:5px;min-width:0;font-size:11px;font-weight:500;
+}
+html[data-skin="dagua"] .sidebar-task-head strong{
+  font-size:11px;font-weight:500;color:var(--text-2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+html[data-skin="dagua"] .sidebar-task-head em{
+  font-family:var(--f-mono);font-size:10px;color:var(--text);white-space:nowrap;
+}
+html[data-skin="dagua"] .sidebar-storage-card:hover,
+html[data-skin="dagua"] .sidebar-task-card:hover{
+  background:var(--sjz-wash)!important;border-color:var(--sjz)!important;
+}
+
+/* ===== 2026-12-02 精品试卷树 / 来源树 ===== */
+html[data-skin="dagua"] #filter-tree-tabs{
+  flex-wrap:nowrap;overflow-x:auto;max-width:100%;
+}
+html[data-skin="dagua"] #filter-tree-tabs button{
+  flex:0 0 auto;padding:4px 8px;font-size:11.5px;white-space:nowrap;
+}
+/* 试卷节点的操作按钮（改名/删除）与来源、试卷共用 */
+html[data-skin="dagua"] .tree-actions{
+  flex:0 0 auto;display:inline-flex;gap:2px;margin-left:2px;
+}
+html[data-skin="dagua"] .tree-actions button{
+  width:17px;height:17px;line-height:1;padding:0;
+  border:1px solid transparent;border-radius:4px;background:transparent;
+  color:var(--text-3);font-size:11px;cursor:pointer;
+}
+html[data-skin="dagua"] .tree-actions button:hover{
+  border-color:var(--stroke);background:var(--surface);color:var(--pku);
+}
+/* 试卷树顶部工具条 */
+html[data-skin="dagua"] .tree-tools{
+  display:flex;flex-wrap:wrap;gap:5px;padding:6px 4px 8px;
+  border-bottom:1px solid var(--stroke);margin-bottom:4px;
+}
+html[data-skin="dagua"] .tree-tools button{
+  padding:3px 7px;border:1px solid var(--stroke);border-radius:var(--radius);
+  background:var(--surface);color:var(--text-2);font-size:10.5px;cursor:pointer;
+  white-space:nowrap;
+}
+html[data-skin="dagua"] .tree-tools button:hover{
+  border-color:var(--sjz);background:var(--sjz-wash);color:var(--sjz);
+}
+
+/* ===== 2026-12-02 试卷移动到文件夹弹窗 ===== */
+html[data-skin="dagua"] .paper-move-overlay{
+  position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;
+  background:rgba(28,20,36,.28);
+}
+html[data-skin="dagua"] .paper-move-dialog{
+  width:min(440px,calc(100vw - 32px));padding:18px 20px 16px;
+  border:1px solid var(--stroke);border-radius:var(--radius);
+  background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.14);color:var(--text-2);
+}
+html[data-skin="dagua"] .paper-move-list{
+  max-height:min(340px,60vh);overflow:auto;padding:5px;
+  border:1px solid var(--stroke);border-radius:var(--radius);
+  background:var(--surface-2,#F5F2EC);
+}
+html[data-skin="dagua"] .paper-move-item{
+  display:flex;align-items:center;gap:7px;width:100%;box-sizing:border-box;min-height:30px;
+  padding:4px 8px 4px calc(8px + var(--pg-move-depth,0)*16px);
+  border:1px solid transparent;border-radius:var(--radius-sm,4px);
+  background:transparent;color:var(--text-2);font-size:12.5px;line-height:1.5;text-align:left;cursor:pointer;
+  position:relative;
+}
+html[data-skin="dagua"] .paper-move-item + .paper-move-item{margin-top:1px}
+html[data-skin="dagua"] .paper-move-item:hover{background:var(--surface,#fff);border-color:var(--stroke)}
+html[data-skin="dagua"] .paper-move-item.is-selected{
+  background:var(--accent-soft,rgba(102,8,116,.12));border-color:var(--accent,#660874);color:var(--accent,#660874);font-weight:600;
+}
+html[data-skin="dagua"] .paper-move-item[style*="--pg-move-depth:0"]{--pg-move-guide:transparent}
+html[data-skin="dagua"] .paper-move-item:not([style*="--pg-move-depth:0"])::before{
+  content:"";position:absolute;left:calc(14px + (var(--pg-move-depth,0) - 1)*16px);top:50%;
+  width:9px;height:1px;background:var(--stroke,#E4DFD6);pointer-events:none;
+}
+html[data-skin="dagua"] .paper-move-radio{
+  flex:none;width:13px;height:13px;border-radius:50%;border:1.5px solid var(--stroke,#C9C3B8);
+  background:var(--surface,#fff);box-sizing:border-box;position:relative;
+}
+html[data-skin="dagua"] .paper-move-item.is-selected .paper-move-radio{border-color:var(--accent,#660874)}
+html[data-skin="dagua"] .paper-move-item.is-selected .paper-move-radio::after{
+  content:"";position:absolute;inset:2px;border-radius:50%;background:var(--accent,#660874);
+}
+html[data-skin="dagua"] .paper-move-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-skin="dagua"] .paper-move-meta{flex:none;font-size:10px;font-weight:400;color:var(--text-3,#8A8D93)}
+html[data-skin="dagua"] .paper-move-item.is-selected .paper-move-meta{color:var(--accent,#660874);opacity:.75}
+html[data-skin="dagua"] .paper-move-title{
+  font-weight:600;font-size:14px;color:var(--pku);margin-bottom:12px;
+}
+html[data-skin="dagua"] .paper-move-label{
+  display:block;font-size:12px;color:var(--text-3);margin-bottom:6px;
+}
+html[data-skin="dagua"] .paper-move-dialog select{
+  width:100%;padding:7px 8px;border:1px solid var(--stroke);border-radius:var(--radius);
+  background:var(--surface);color:var(--text-2);font-size:12.5px;
+}
+html[data-skin="dagua"] .paper-move-actions{
+  display:flex;justify-content:flex-end;gap:8px;margin-top:14px;
+}
+html[data-skin="dagua"] .paper-move-actions button{
+  padding:5px 14px;border:1px solid var(--stroke);border-radius:var(--radius);
+  background:var(--surface);color:var(--text-2);font-size:12px;cursor:pointer;
+}
+html[data-skin="dagua"] .paper-move-actions button:hover{
+  border-color:var(--sjz);color:var(--sjz);
+}
+html[data-skin="dagua"] .paper-move-actions button.is-primary{
+  border-color:var(--sjz);background:var(--sjz);color:#fff;
+}
+html[data-skin="dagua"] .paper-move-actions button.is-primary:hover{
+  color:#fff;opacity:.9;
+}
+
+/* 试卷行勾选框（批量移动） */
+html[data-skin="dagua"] .tree-actions .paper-check{
+  flex:0 0 auto;width:13px;height:13px;margin:0 2px 0 0;
+  accent-color:var(--sjz);cursor:pointer;vertical-align:middle;
+}
+
+/* ===== 2026-12-03 题库根目录设置 + 首启强制向导 ===== */
+html[data-skin="dagua"] .bank-root-editor{
+  display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 6px;
+}
+html[data-skin="dagua"] .bank-root-editor input{
+  flex:1 1 260px;min-width:0;padding:7px 9px;border:1px solid var(--stroke);
+  border-radius:var(--radius);background:var(--surface);color:var(--text-2);font-size:12px;
+}
+html[data-skin="dagua"] .bank-root-editor input:focus{outline:none;border-color:var(--sjz)}
+html[data-skin="dagua"] .bank-root-msg{
+  margin:2px 0 8px;font-size:11.5px;color:var(--text-3);line-height:1.5;
+}
+html[data-skin="dagua"] .bank-root-msg.is-error{color:var(--pku)}
+html[data-skin="dagua"] body.setup-locked{overflow:hidden}
+html[data-skin="dagua"] .setup-gate{
+  position:fixed;inset:0;z-index:20000;display:flex;align-items:center;justify-content:center;
+  padding:24px;background:var(--bg);
+}
+html[data-skin="dagua"] .setup-gate[hidden]{display:none !important}
+html[data-skin="dagua"] .setup-card{
+  width:min(560px,100%);padding:30px 32px 26px;border:1px solid var(--stroke);
+  border-radius:var(--radius);background:var(--surface);box-shadow:0 18px 48px rgba(0,0,0,.12);
+}
+html[data-skin="dagua"] .setup-mark{
+  width:36px;height:36px;display:grid;place-items:center;margin-bottom:14px;
+  border-radius:var(--radius);background:var(--pku);color:#fff;font-weight:600;font-size:17px;
+}
+html[data-skin="dagua"] .setup-card h2{margin:0 0 8px;font-size:19px;color:var(--pku)}
+html[data-skin="dagua"] .setup-lead{margin:0 0 20px;font-size:12.5px;line-height:1.7;color:var(--text-3)}
+html[data-skin="dagua"] .setup-lead code,
+html[data-skin="dagua"] .setup-foot code{padding:1px 4px;border-radius:4px;background:var(--sjz-wash);color:var(--sjz)}
+html[data-skin="dagua"] .setup-label{display:block;margin-bottom:6px;font-size:12px;color:var(--text-2)}
+html[data-skin="dagua"] .setup-row{display:flex;gap:7px}
+html[data-skin="dagua"] .setup-row input{
+  flex:1;min-width:0;padding:9px 10px;border:1px solid var(--stroke);
+  border-radius:var(--radius);background:var(--surface);color:var(--text-2);font-size:12.5px;
+}
+html[data-skin="dagua"] .setup-row input:focus{outline:none;border-color:var(--sjz)}
+html[data-skin="dagua"] .setup-msg{margin:9px 0 0;font-size:12px;color:var(--text-3)}
+html[data-skin="dagua"] .setup-msg.is-error{color:var(--pku)}
+html[data-skin="dagua"] .setup-actions{display:flex;justify-content:flex-end;margin-top:18px}
+html[data-skin="dagua"] .setup-foot{margin:18px 0 0;font-size:11px;line-height:1.6;color:var(--text-3)}
+
+/* ============================================================
+   精品卷页（2026-12-09）：左侧文件夹/来源树 + 右侧试卷列表 + 详情
+   变量全部带 fallback：非 dagua 皮肤也能正常显示。
+   ============================================================ */
+.pg-shell{min-width:0}
+.pg-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;flex-wrap:wrap}
+.pg-toolbar-left,.pg-toolbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pg-count{font-size:12.5px;color:var(--text-2,#565A61)}
+.pg-selection{font-size:11.5px;color:var(--accent,#660874)}
+.pg-toolbar-right{flex-wrap:nowrap}
+.pg-toolbar-right input[type=search],
+.pg-toolbar-right select,
+.pg-toolbar-right .btn{height:30px;min-height:30px;box-sizing:border-box;margin:0;flex:none}
+.pg-toolbar-right input[type=search]{width:180px;min-width:180px;padding:0 9px;border:1px solid var(--stroke,#E4DFD6);border-radius:var(--radius-sm,4px);background:var(--surface,#fff);color:var(--text,#1A1B1E);font-size:12px}
+.pg-toolbar-right input[type=search]:focus{outline:none;border-color:var(--sjz,#1D50A2)}
+.pg-toolbar-right label{display:inline-flex;align-items:center;gap:5px;flex:none;white-space:nowrap;font-size:11.5px;color:var(--text-3,#8A8D93)}
+.pg-toolbar-right select{width:96px;min-width:0;padding:0 22px 0 7px;border:1px solid var(--stroke,#E4DFD6);border-radius:var(--radius-sm,4px);background:var(--surface,#fff);color:var(--text-2,#565A61);font-size:11.5px}
+/* 两栏固定 1:2（左文件夹栏约 1/3、右试卷列表约 2/3）；书架/列表共用，仅左栏内容不同 */
+.pg-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;align-items:start}
+.pg-side{position:sticky;top:12px;min-width:0;background:var(--surface,#fff);border:1px solid var(--stroke,#E4DFD6);border-radius:var(--radius,6px);padding:10px 12px}
+.pg-side-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;font-size:12.5px;color:var(--accent,#660874)}
+.pg-side-search input{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--stroke,#E4DFD6);border-radius:var(--radius-sm,4px);background:var(--surface-2,rgba(245,242,236,.9));color:var(--text,#1A1B1E);font-size:12px}
+.pg-side-search input:focus{outline:none;border-color:var(--sjz,#1D50A2)}
+.pg-tree{max-height:52vh;overflow:auto;margin:10px 0}
+.pg-tree-group{margin:14px 0 5px;padding-top:10px;border-top:1px solid var(--stroke,#E4DFD6);font-size:10px;letter-spacing:.08em;color:var(--text-3,#8A8D93)}
+.pg-tree-row{display:flex;align-items:center;gap:4px;min-height:27px;padding:3px 6px 3px calc(6px + var(--pg-depth,0)*12px);border-radius:var(--radius-sm,4px);cursor:pointer;font-size:12px;color:var(--text-2,#565A61)}
+.pg-tree-row:hover{background:var(--sjz-wash,#EEF3FB)}
+.pg-tree-row.is-active{background:var(--accent-soft,rgba(102,8,116,.12));color:var(--accent,#660874);font-weight:600}
+.pg-tree-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pg-tree-toggle{width:17px;flex:none;border:0;background:transparent;color:var(--text-3,#8A8D93);cursor:pointer;font-size:11px;padding:0}
+.pg-side-foot{display:flex;flex-direction:row;align-items:center;gap:6px;border-top:1px solid var(--stroke,#E4DFD6);padding-top:10px}
+.pg-side-foot .btn{flex:1 1 0;width:auto;min-width:0;padding:4px 6px;gap:4px;font-size:11px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center}
+.pg-cart-badge{display:inline-flex;align-items:center;flex:none;padding:0 4px;border-radius:7px;background:var(--accent-soft,rgba(102,8,116,.12));color:var(--accent,#660874);font-size:9.5px;font-weight:600;line-height:1.6}
+.pg-cart-badge.is-zero{background:var(--surface-2,#F5F2EC);color:var(--text-3,#8A8D93)}
+.btn--primary .pg-cart-badge{background:rgba(255,255,255,.22);color:#fff}
+.pg-main{min-width:0}
+.pg-list{display:flex;flex-direction:column;gap:9px}
+.pg-card{background:var(--surface,rgba(255,255,255,.96));border:1px solid var(--stroke,#E4DFD6);border-radius:var(--radius,6px);padding:12px 14px;box-shadow:var(--shadow-soft,0 1px 4px rgba(0,0,0,.05));transition:border-color .15s,box-shadow .15s}
+.pg-card:hover{border-color:var(--sjz,#1D50A2);box-shadow:var(--shadow,0 2px 12px rgba(0,0,0,.06))}
+.pg-card-main{cursor:pointer}
+.pg-card-title{font-size:14.5px;font-weight:700;color:var(--text,#1A1B1E);line-height:1.4;margin-bottom:6px}
+.pg-card-main:hover .pg-card-title{color:var(--sjz,#1D50A2)}
+.pg-card-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px}
+.pg-chip{display:inline-block;padding:2px 7px;border-radius:9px;background:var(--sjz-wash,#EEF3FB);color:var(--sjz,#1D50A2);font-size:10.5px;line-height:1.5}
+.pg-chip--tag{background:var(--accent-soft,rgba(102,8,116,.12));color:var(--accent,#660874)}
+.pg-card-meta{display:flex;flex-wrap:wrap;gap:12px;font-size:10.5px;color:var(--text-3,#8A8D93)}
+.pg-card-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:9px;border-top:1px dashed var(--stroke,#E4DFD6)}
+.pg-card-actions .btn{padding:3px 9px;font-size:10.5px}
+.pg-card-actions .btn[disabled]{opacity:.4;cursor:not-allowed}
+/* 书架本层试卷：拖拽排序 + 序号 */
+.pg-card[draggable="true"]{position:relative;cursor:grab;padding-left:34px}
+.pg-card[draggable="true"]:active{cursor:grabbing}
+.pg-card.is-dragging{opacity:.4}
+.pg-card.is-drop-target{outline:2px dashed var(--sjz,#1D50A2);outline-offset:2px}
+.pg-card-seq{position:absolute;left:9px;top:12px;font-size:10px;font-weight:700;line-height:1;color:var(--text-3,#8A8D93);font-variant-numeric:tabular-nums;letter-spacing:.02em;pointer-events:none}
+.pg-card[draggable="true"]::before{content:"⋮⋮";position:absolute;left:9px;top:27px;font-size:10px;line-height:1;letter-spacing:-2px;color:var(--stroke-strong,#C9C3B8);pointer-events:none}
+/* 精品卷分页：复用题库 .bank-pager/.pager-btns/.pager-tools，按皮肤 §15.1 补实色底（防网格透出） */
+.pg-pager{margin-top:13px;padding:9px 12px;background:var(--surface,#fff);border:1px solid var(--stroke,#E4DFD6);border-radius:var(--radius,6px)}
+/* 皮肤对 .bank-pager 内的 select/button 有 transparent!important，这里同优先级覆盖 */
+html[data-skin="dagua"] .pg-pager .pager-tools select,
+html[data-skin="dagua"] .pg-pager .pager-tools input{background:var(--surface-2,#F5F2EC)!important;color:var(--text-2,#565A61)!important;border:1px solid var(--stroke,#E4DFD6)!important;box-sizing:border-box}
+html[data-skin="dagua"] .pg-pager .pager-btns button{background:var(--surface-2,#F5F2EC)!important;color:var(--text-2,#565A61)!important}
+html[data-skin="dagua"] .pg-pager .pager-btns button.is-active{background:var(--accent-soft,rgba(102,8,116,.12))!important;color:var(--accent,#660874)!important}
+.pg-empty{padding:34px 18px;text-align:center;color:var(--text-3,#8A8D93);font-size:12.5px;line-height:1.7}
+.pg-empty strong{display:block;margin-bottom:5px;color:var(--text-2,#565A61);font-size:14px}
+.pg-error{padding:18px;border:1px solid var(--pku,#8B0012);border-radius:var(--radius,6px);background:var(--pku-wash,#FAEEF0);font-size:12.5px;color:var(--pku,#8B0012)}
+/* 精品卷读取失败提示：三栏顶部通栏，不挤占书架「文件夹」区 */
+.pg-gallery-alert{flex:none;display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:9px 12px;border:1px solid var(--pku,#8B0012);border-radius:var(--radius,6px);background:var(--pku-wash,#FAEEF0);color:var(--pku,#8B0012);font-size:12px;line-height:1.5}
+.pg-gallery-alert[hidden]{display:none}
+.pg-gallery-alert strong{flex:none;font-weight:700}
+.pg-gallery-alert-msg{flex:1 1 auto;min-width:0;word-break:break-word}
+.pg-gallery-alert .btn{flex:none}
+.pg-detail-top{display:flex;align-items:center;gap:12px;font-size:11.5px;color:var(--text-3,#8A8D93);margin-bottom:14px}
+.pg-detail-head h1{font-size:20px;margin:0 0 8px;color:var(--text,#1A1B1E)}
+.pg-detail-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px}
+.pg-detail-meta{display:flex;gap:14px;font-size:11px;color:var(--text-3,#8A8D93)}
+.pg-detail-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0 18px;padding:11px 0;border-top:1px solid var(--stroke,#E4DFD6);border-bottom:1px solid var(--stroke,#E4DFD6)}
+.pg-detail-actions .btn[disabled]{opacity:.4;cursor:not-allowed}
+.pg-answers{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--text-2,#565A61);cursor:pointer}
+.pg-detail-group{margin:0 0 24px}
+.pg-detail-group h2{font-size:14px;margin:0 0 10px;padding:6px 10px;background:var(--accent-soft,rgba(102,8,116,.12));border-left:3px solid var(--accent,#660874);border-radius:0 var(--radius-sm,4px) var(--radius-sm,4px) 0;color:var(--accent,#660874)}
+.pg-detail-note{margin:0 0 12px;padding:9px 12px;border-radius:var(--radius-sm,4px);background:var(--pku-wash,#FAEEF0);color:var(--pku,#8B0012);font-size:11.5px}
+.pg-detail-list .q-card{margin-bottom:9px}
+.pg-modal-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:var(--scrim,rgba(16,12,18,.32));backdrop-filter:blur(3px)}
+.pg-modal{width:min(560px,94vw);max-height:88vh;overflow:auto;background:var(--surface,#fff);border:1px solid var(--stroke,#E4DFD6);border-radius:var(--radius,6px);box-shadow:0 12px 40px rgba(0,0,0,.2)}
+.pg-modal-head{display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid var(--stroke,#E4DFD6);font-size:14px;color:var(--accent,#660874)}
+.pg-modal-body{padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pg-modal-body .field{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--text-3,#8A8D93)}
+.pg-modal-body .field--wide{grid-column:1/-1}
+.pg-modal-body input,.pg-modal-body select,.pg-modal-body textarea{padding:7px 9px;border:1px solid var(--stroke,#E4DFD6);border-radius:var(--radius-sm,4px);background:var(--surface,#fff);color:var(--text,#1A1B1E);font-size:12px;font-family:inherit}
+.pg-modal-body input:focus,.pg-modal-body select:focus,.pg-modal-body textarea:focus{outline:none;border-color:var(--sjz,#1D50A2)}
+.pg-modal-hint{grid-column:1/-1;margin:2px 0 0;font-size:10.5px;color:var(--text-3,#8A8D93)}
+.pg-modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--stroke,#E4DFD6)}
+@media (max-width:900px){
+  .pg-layout{grid-template-columns:1fr}
+  .pg-side{position:static}
+  .pg-tree{max-height:220px}
+}
+
+/* ============================================================
+   智能入库三卡片 · 排版统一（2026-12-13）
+   - 只统一层级/字号/间距/卡片质感，不动 DOM、不动业务状态
+   - 圆角取 --r-lg(18px)：与 crop/tex 现有 .panel 一致，避免局部突变
+   ============================================================ */
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .smart-onestep-input,
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .smart-onestep-results{
+  background:var(--surface,#fff);
+  border-radius:var(--r-lg,18px);
+}
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .smart-onestep,
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .fastintake-shell,
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .tex-work{gap:16px}
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .smart-onestep-head h2,
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .smart-results-head h2,
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .tex-source-pane header h3,
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake #tex-current-file,
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .fast-section-head strong{font-size:16px!important;line-height:1.4}
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .smart-onestep-head p,
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .smart-results-head p,
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .tex-source-pane header p,
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake #tex-current-meta,
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .fast-section-head span{font-size:11px!important}
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .smart-onestep-input .field > span,
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .tex-source-form .field > span,
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .tex-batch .field > span,
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .fast-meta-grid .field > span{font-size:11px!important}
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake #onestep-start{height:32px;min-height:32px;padding:0 13px}
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .fast-actions,
+html[data-skin="dagua"] [data-view="manage"] .manage-panel--intake .tex-source-form .collect-action-row{gap:8px}
+
+/* ============================================================
+   精品卷 · 书架视图 / 文件夹管理（2026-12-23）
+   - 封面为纯 CSS 色块，不上传图片
+   - 所有容器实色底，避免透出网格纸
+   ============================================================ */
+.pg-view{min-width:0}
+.pg-view-switch{display:inline-flex;align-items:center;height:30px;flex:none;border:1px solid var(--stroke,#E4DFD6);border-radius:var(--radius-sm,4px);background:var(--surface-2,#F5F2EC);overflow:hidden}
+.pg-view-switch button{height:28px;padding:0 10px;border:0;background:transparent;color:var(--text-2,#565A61);font-size:11.5px;line-height:28px;cursor:pointer;white-space:nowrap}
+.pg-view-switch button:hover{color:var(--sjz,#1D50A2)}
+.pg-view-switch button.is-active{background:var(--surface,#fff);color:var(--accent,#660874);font-weight:600}
+.pg-tree-row{gap:3px;position:relative;padding-right:6px}
+.pg-tree-activities-pad{display:none}
+.pg-tree-actions{display:inline-flex;align-items:center;gap:1px;flex:none;position:absolute;right:2px;top:50%;transform:translateY(-50%);padding:2px 3px;border-radius:4px;background:var(--surface,#fff);box-shadow:0 1px 5px rgba(0,0,0,.14);opacity:0;pointer-events:none;transition:opacity .12s;z-index:2}
+.pg-tree-row:hover .pg-tree-actions,.pg-tree-row:focus-within .pg-tree-actions,.pg-tree-row.is-active .pg-tree-actions{opacity:1;pointer-events:auto}
+.pg-tree-row:not(:hover):not(:focus-within) .pg-tree-actions{opacity:0;pointer-events:none}
+.pg-tree-actions button{width:20px;height:20px;padding:0;border:0;border-radius:3px;background:transparent;color:var(--text-3,#8A8D93);font-size:11px;line-height:20px;cursor:pointer}
+.pg-tree-actions button:hover{background:var(--surface-2,#F5F2EC);color:var(--sjz,#1D50A2)}
+.pg-tree-actions button[data-pg-action="delete"]:hover{color:var(--pku,#8B0012)}
+.pg-breadcrumb{display:flex;flex-wrap:wrap;align-items:center;gap:3px;min-height:28px;margin:0 0 14px;font-size:12px;color:var(--text-3,#8A8D93)}
+.pg-breadcrumb button{padding:3px 6px;border:0;border-radius:var(--radius-sm,4px);background:transparent;color:var(--text-2,#565A61);font-size:12px;cursor:pointer}
+.pg-breadcrumb button:hover{background:var(--sjz-wash,#EEF3FB);color:var(--sjz,#1D50A2)}
+.pg-breadcrumb .pg-crumb-current{padding:3px 6px;color:var(--text,#1A1B1E);font-weight:600}
+.pg-breadcrumb .pg-crumb-sep{color:var(--text-3,#8A8D93);user-select:none}
+/* 书架视图左栏：与列表左栏同一 .pg-side 面板，内置面包屑 + 3:4 色块书卡；中间/右栏与列表完全共用 */
+.pg-side[hidden]{display:none!important}
+.pg-side--shelf{display:flex;flex-direction:column;gap:6px}
+.pg-side--shelf .pg-side-head{margin-bottom:0}
+.pg-side--shelf .pg-breadcrumb{margin:0}
+.pg-shelf-drag-hint{margin-left:auto;font-style:normal;font-size:10px;color:var(--text-3,#8A8D93);white-space:nowrap}
+.pg-side--shelf .pg-side-foot{margin-top:auto;flex:none}
+/* 书架合并栏：上部子文件夹（书籍封面）+ 下部本层试卷，两区各自独立滚动、互不联动 */
+html[data-skin="dagua"] #pg-page-list #pg-view-list.is-shelf-view .pg-side--shelf{overflow:hidden;padding:10px 10px 10px 12px}
+.pg-shelf-section{display:flex;flex-direction:column;min-height:0;flex:1 1 0;overflow:hidden}
+.pg-shelf-section--folders{flex:1 1 auto;min-height:0;max-height:none}
+.pg-shelf-sec-head{flex:none;display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin:0 0 6px;font-size:11px;color:var(--text-2,#565A61)}
+.pg-shelf-sec-head strong{font-weight:700;color:var(--accent,#660874);font-size:11.5px;letter-spacing:.02em}
+.pg-shelf-sec-head span{font-size:10px;color:var(--text-3,#8A8D93)}
+.pg-shelf-folders{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:max-content;gap:10px;align-items:start;align-content:start;flex:1 1 auto;min-height:0;overflow-y:auto;padding:3px 4px 4px 2px;margin:0}
+.pg-shelf-folders[hidden]{display:none}
+.pg-shelf-folders .pg-empty{padding:16px 4px;text-align:left}
+.pg-shelf-papers{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:3px 4px 4px 2px}
+.pg-shelf-papers[hidden]{display:none}
+/* 书架试卷卡：信息在左、操作按钮收拢到右侧（横排），压缩卡片高度；列表视图窄栏仍沿用竖排 */
+.pg-shelf-papers .pg-card{flex:none;display:flex;align-items:center;gap:12px;padding:9px 12px 9px 14px}
+.pg-shelf-papers .pg-card[draggable="true"]{padding-left:34px}
+.pg-shelf-papers .pg-card-main{flex:1 1 auto;min-width:0}
+.pg-shelf-papers .pg-card-title{margin-bottom:5px;text-wrap:balance}
+.pg-shelf-papers .pg-card-chips{margin-bottom:5px}
+.pg-shelf-papers .pg-card-meta{gap:3px 10px}
+.pg-shelf-papers .pg-card-actions{flex:0 0 52%;display:flex;flex-wrap:wrap;justify-content:flex-end;align-content:center;gap:4px;max-width:52%;margin:0;padding:0 0 0 12px;border-top:0;border-left:1px solid var(--sep,#E4DFD6)}
+/* 小屏（卡片过窄）回退竖排：信息在上、操作在下 */
+@media (max-width:560px){
+  .pg-shelf-papers .pg-card{display:block;padding:12px 14px}
+  .pg-shelf-papers .pg-card[draggable="true"]{padding-left:34px}
+  .pg-shelf-papers .pg-card-actions{max-width:none;margin-top:10px;padding:9px 0 0;border-left:0}
+}
+.pg-shelf-folders,.pg-shelf-papers{scrollbar-width:thin;scrollbar-color:var(--stroke-strong,#C9C3B8) transparent}
+.pg-shelf-folders::-webkit-scrollbar,.pg-shelf-papers::-webkit-scrollbar{width:6px}
+.pg-shelf-folders::-webkit-scrollbar-thumb,.pg-shelf-papers::-webkit-scrollbar-thumb{background:var(--stroke-strong,#C9C3B8);border-radius:3px}
+.pg-shelf-folders::-webkit-scrollbar-thumb:hover,.pg-shelf-papers::-webkit-scrollbar-thumb:hover{background:var(--text-3,#8A8D93)}
+.pg-shelf-divider{position:relative;flex:none;height:3px;margin:6px 0 2px;border-radius:2px;background:linear-gradient(90deg,transparent 0,var(--stroke-strong,#C9C3B8) 6%,var(--stroke-strong,#C9C3B8) 94%,transparent 100%)}
+.pg-shelf-divider::after{content:"";position:absolute;left:6%;right:6%;top:4px;height:1px;border-radius:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75) 12%,rgba(255,255,255,.75) 88%,transparent)}
+.pg-shelf-papers .pg-shelf-empty{margin:auto 0}
+.pg-shelf-empty{margin:0;padding:10px 6px;border:1px dashed var(--stroke,#E4DFD6);border-radius:var(--radius,6px);font-size:11px;line-height:1.5;color:var(--text-3,#8A8D93);text-align:center}
+/* 书卡：固定 3:4 书形，文字/备注/按钮均为覆盖层，不参与高度计算 */
+.pg-book{position:relative;min-width:0;aspect-ratio:3/4;overflow:hidden;border-radius:3px 7px 7px 3px;background-color:var(--pg-book-color,#1D50A2);background-image:linear-gradient(155deg,rgba(255,255,255,.2),rgba(0,0,0,.26));box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),2px 2px 0 -1px rgba(255,255,255,.94),3px 3px 0 0 rgba(0,0,0,.10),0 4px 10px rgba(0,0,0,.16);transition:box-shadow .15s,transform .15s}
+.pg-book[draggable="true"]{cursor:grab}
+.pg-book[draggable="true"]:active{cursor:grabbing}
+.pg-book:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.4),2px 2px 0 -1px rgba(255,255,255,.96),3px 3px 0 0 rgba(0,0,0,.12),0 8px 18px rgba(0,0,0,.22);transform:translateY(-1px)}
+.pg-book.is-dragging{opacity:.4}
+.pg-book.is-drop-target{outline:2px dashed var(--sjz,#1D50A2);outline-offset:3px}
+.pg-book::before{content:"";position:absolute;left:0;top:0;bottom:0;width:10px;z-index:3;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.34),rgba(255,255,255,.16) 42%,rgba(0,0,0,.18)),repeating-linear-gradient(180deg,rgba(255,255,255,.16) 0 1px,transparent 1px 14px);border-right:1px solid rgba(255,255,255,.26);box-shadow:1px 0 2px rgba(0,0,0,.18)}
+.pg-book::after{content:"";position:absolute;left:15px;top:7px;right:7px;bottom:7px;border:1px solid rgba(255,255,255,.26);border-radius:2px;z-index:2;pointer-events:none}
+.pg-book-seq{position:absolute;z-index:4;right:7px;top:6px;font-size:8px;font-weight:700;letter-spacing:.04em;color:rgba(255,255,255,.75);text-shadow:0 1px 2px rgba(0,0,0,.4);font-variant-numeric:tabular-nums;pointer-events:none}
+.pg-book-main{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;min-width:0;cursor:pointer}
+.pg-book-main::before{content:"";position:absolute;left:0;right:0;top:0;height:46%;background:linear-gradient(to bottom,rgba(0,0,0,.46),rgba(0,0,0,0));pointer-events:none}
+.pg-book-main::after{content:"";position:absolute;left:0;right:0;bottom:0;height:44%;background:linear-gradient(to top,rgba(0,0,0,.5),rgba(0,0,0,0));pointer-events:none}
+.pg-book-initial{position:relative;z-index:1;display:flex;align-items:baseline;gap:2px;margin-top:18px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.28);user-select:none}
+.pg-book-num{font-size:20px;font-weight:700;line-height:1;letter-spacing:.01em;font-family:"Xiaolai SC","LXGW WenKai","Kaiti SC",serif;font-variant-numeric:tabular-nums}
+.pg-book-unit{font-size:8px;line-height:1;color:rgba(255,255,255,.82)}
+.pg-book-info{position:absolute;z-index:1;left:18px;right:8px;top:12px;min-width:0;display:flex;flex-direction:column;gap:3px}
+.pg-book-title{font-size:10.5px;font-weight:700;color:#fff;line-height:1.3;height:calc(1.3em * 2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;text-shadow:0 1px 3px rgba(0,0,0,.35)}
+.pg-book-meta{display:flex;flex-wrap:wrap;gap:0 4px;font-size:8px;line-height:1.42;color:rgba(255,255,255,.84);text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.pg-book-meta span{white-space:nowrap}
+.pg-book-note{position:absolute;z-index:1;left:18px;right:8px;bottom:29px;font-size:8.5px;line-height:1.35;max-height:calc(1.35em * 2);color:rgba(255,255,255,.92);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.pg-book-actions{position:absolute;z-index:4;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:1px;padding:8px 2px 4px;background:linear-gradient(to top,rgba(0,0,0,.66),rgba(0,0,0,0));opacity:0;pointer-events:none;transition:opacity .15s}
+.pg-book:hover .pg-book-actions,.pg-book:focus-within .pg-book-actions{opacity:1;pointer-events:auto}
+.pg-book-actions button{width:17px;height:17px;padding:0;border:1px solid transparent;border-radius:4px;background:rgba(255,255,255,.18);color:#fff;font-size:10px;line-height:15px;cursor:pointer}
+.pg-book-actions button:hover{border-color:rgba(255,255,255,.5);background:#fff;color:var(--text,#1A1B1E)}
+.pg-book-actions button[data-pg-action="delete"]:hover{background:var(--pku,#8B0012);border-color:var(--pku,#8B0012);color:#fff}
+@media (hover:none){.pg-book-actions{opacity:1;pointer-events:auto}}
+/* 书架空态占位书卡：沿用书卡外观（书脊/内框/叠层/封面渐变），无任何交互 */
+.pg-book--empty{pointer-events:none;cursor:default}
+.pg-book--empty .pg-book-main{cursor:default}
+.pg-book--empty .pg-book-title{height:auto;max-height:calc(1.3em * 2);text-wrap:balance}
+.pg-book-empty-icon{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;margin-top:10px;color:rgba(255,255,255,.92);text-shadow:0 1px 3px rgba(0,0,0,.3)}
+.pg-book-empty-icon svg{display:block;width:28px;height:28px}
+.pg-folder-modal .pg-modal-body{grid-template-columns:1fr 1fr}
+.pg-folder-parent{grid-column:1/-1;margin:0;padding:7px 9px;border-radius:var(--radius-sm,4px);background:var(--surface-2,#F5F2EC);color:var(--text-2,#565A61);font-size:11px}
+.pg-delete-text{grid-column:1/-1;margin:0;font-size:12px;line-height:1.8;color:var(--text-2,#565A61)}
+.pg-delete-text strong{color:var(--text,#1A1B1E)}
+.pg-delete-warn{grid-column:1/-1;margin:0;padding:8px 10px;border-radius:var(--radius-sm,4px);background:var(--pku-wash,#FAEEF0);color:var(--pku,#8B0012);font-size:11px;line-height:1.6}
+.pg-modal-foot .pg-danger-btn{background:var(--pku,#8B0012)!important;border-color:var(--pku,#8B0012)!important;color:#fff!important}
+@media (max-width:900px){
+  .pg-view-switch{height:28px}
+  .pg-toolbar-right{flex-wrap:wrap}
+}
+.pg-pager[hidden]{display:none!important}
+
+/* ============================================================
+   精品卷 · 三列列表视图 + 文件夹视图递归分组（2026-12-23）
+   - 左：文件夹导航（目录树 / 书架书卡）；中：仅按层级递归展示试卷；右：完整详情
+   ============================================================ */
+.pg-folder-view{display:flex;flex-direction:column;gap:12px}
+.pg-level-block{display:flex;flex-direction:column;gap:10px;min-width:0;padding:10px 12px;background:var(--surface,#fff);border:1px solid var(--stroke,#E4DFD6);border-radius:var(--radius,6px);box-shadow:var(--shadow-soft,0 1px 4px rgba(0,0,0,.05))}
+.pg-level-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;padding-bottom:8px;border-bottom:1px solid var(--stroke,#E4DFD6)}
+.pg-level-title{min-width:0;max-width:100%;padding:0;border:0;background:transparent;color:var(--accent,#660874);font-size:13px;font-weight:700;line-height:1.4;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.pg-level-title{cursor:pointer}
+button.pg-level-title:hover{color:var(--sjz,#1D50A2);text-decoration:underline}
+.pg-level-meta{flex:1 0 100%;font-size:10.5px;color:var(--text-3,#8A8D93)}
+.pg-level-group{display:flex;flex-direction:column;gap:7px;min-width:0}
+.pg-level-group-label{font-size:11px;font-weight:700;color:var(--text-2,#565A61);line-height:1.5}
+.pg-level-papers{display:flex;flex-direction:column;gap:9px}
+.pg-card.is-active{border-color:var(--accent,#660874);box-shadow:0 0 0 1px var(--accent,#660874),var(--shadow-soft,0 1px 4px rgba(0,0,0,.05))}
+/* 三列右栏：完整题卡详情（与独立详情页同一套渲染） */
+.pg-detail-pane{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;box-sizing:border-box;padding:12px 14px;overflow:auto;background:var(--surface,#fff);border:1px solid var(--stroke,#E4DFD6);border-radius:var(--radius,6px);box-shadow:var(--shadow-soft,0 1px 4px rgba(0,0,0,.05))}
+.pg-detail-pane-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:30px 18px;text-align:center;color:var(--text-3,#8A8D93);font-size:12px;line-height:1.7}
+.pg-detail-pane-empty strong{font-size:14px;color:var(--text-2,#565A61)}
+.pg-detail-pane-empty[hidden],.pg-detail-pane-body[hidden]{display:none!important}
+.pg-detail-pane-body{min-width:0;display:flex;flex-direction:column}
+.pg-detail-pane .pg-detail-top{flex:none}
+.pg-detail-pane .pg-detail-head h1{font-size:17px;line-height:1.35}
+.pg-detail-pane .pg-detail-actions{gap:6px;margin:10px 0 12px;padding:8px 0}
+.pg-detail-pane .pg-detail-actions .btn{padding:3px 8px;font-size:10.5px}
+.pg-detail-pane .pg-detail-list{min-width:0}
+.pg-detail-pane .q-card{min-width:0;box-sizing:border-box;margin-bottom:9px}
+/* 中栏分页：单行紧凑布局，不换行、不错位 */
+#pg-view-list .pg-pager{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;padding:6px 6px;margin-top:8px;justify-content:space-between;overflow:hidden}
+#pg-view-list .pg-pager > [data-pager-info]{flex:1 1 auto;min-width:0;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pg-view-list .pg-pager .pager-tools{display:flex;flex:none;flex-wrap:nowrap;align-items:center;gap:3px;margin:0;font-size:10px;white-space:nowrap}
+#pg-view-list .pg-pager .pager-tools label{display:inline-flex;align-items:center;gap:2px;margin:0;font-size:10px;line-height:1;white-space:nowrap}
+html[data-skin="dagua"] #pg-view-list .pg-pager .pager-tools select{width:auto!important;min-width:36px!important;height:22px!important;min-height:22px!important;padding:0 12px 0 4px!important;font-size:10px!important;line-height:22px!important}
+html[data-skin="dagua"] #pg-view-list .pg-pager .pager-tools input{width:36px!important;height:22px!important;min-height:22px!important;padding:0 3px!important;font-size:10px!important;line-height:20px!important;box-sizing:border-box;text-align:center}
+html[data-skin="dagua"] #pg-view-list .pg-pager .pager-tools button{height:22px!important;min-height:22px!important;padding:0 4px!important;font-size:10px!important;line-height:20px!important;white-space:nowrap}
+#pg-view-list .pg-pager .pager-btns{display:flex;flex:none;flex-wrap:nowrap;align-items:center;gap:2px}
+#pg-view-list .pg-pager .pager-btns button{width:20px;min-width:20px;height:20px;min-height:20px;padding:0;font-size:11px;line-height:18px}
+.pg-page-indicator{flex:none;padding:0 1px;font-size:10px;line-height:1;color:var(--text-2,#565A61);white-space:nowrap;font-variant-numeric:tabular-nums}
+@media (max-width:960px){
+  html[data-skin="dagua"] #pg-page-list .pg-layout{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,54vh) minmax(0,1fr);
+  }
+  html[data-skin="dagua"] #pg-page-list .pg-side.pg-left{height:auto;max-height:none;min-height:0;overflow:hidden}
+}
+
+/* 评审 P2-05：精品卷详情题目操作条（上移/下移/移除） */
+.pg-item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
+.pg-item-tools { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.pg-item-tools .btn { padding: 2px 8px; font-size: 12px; line-height: 1.4; }
+
+/* 评审 P1-04 / P2-02：导出结果里的浏览器下载按钮 */
+.export-downloads { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+/* ============================================================================
+   建卷选题面板：左栏（文件夹 / 书架列）展开（JS 对齐 #pg-side-left，不遮挡右栏列表与详情抽屉）
+   ============================================================================ */
+.pg-pick-sheet{position:fixed;bottom:0;left:0;width:320px;z-index:70;display:flex;flex-direction:column;
+  height:min(86vh,760px);box-sizing:border-box;background:var(--surface,#fff);
+  border:1px solid var(--stroke,#E4DFD6);border-bottom:0;border-radius:10px 10px 0 0;
+  box-shadow:0 -10px 28px rgba(20,30,50,.16);overflow:hidden;
+  transform:translateY(105%);visibility:hidden;
+  transition:transform .22s ease,visibility 0s linear .22s}
+.pg-pick-sheet[hidden]{display:none!important}
+.pg-pick-sheet.is-open{transform:translateY(0);visibility:visible;transition:transform .22s ease,visibility 0s}
+.pg-pick-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:9px 10px 6px;flex:none}
+.pg-pick-head-text{display:flex;flex-direction:column;gap:1px;min-width:0}
+.pg-pick-head-text strong{font-size:12.5px;color:var(--accent,#660874);line-height:1.4}
+.pg-pick-sub{font-size:10.5px;color:var(--text-3,#8A8D93);line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pg-pick-head .icon-btn{flex:none;width:22px;height:22px;min-height:22px;line-height:1}
+.pg-pick-bar{display:flex;gap:5px;padding:0 10px 6px;flex:none}
+.pg-pick-bar input{flex:1 1 auto;min-width:0;height:26px;min-height:26px;padding:0 7px;box-sizing:border-box;
+  border:1px solid var(--stroke,#E4DFD6);border-radius:4px;background:var(--surface-2,#F5F2EC);
+  color:var(--text,#1A1B1E);font-size:11.5px}
+.pg-pick-bar input:focus{outline:none;border-color:var(--sjz,#1D50A2);background:var(--surface,#fff)}
+.pg-pick-bar select{flex:none;width:78px;height:26px;min-height:26px;padding:0 14px 0 5px;box-sizing:border-box;
+  border:1px solid var(--stroke,#E4DFD6);border-radius:4px;background:var(--surface,#fff);
+  color:var(--text-2,#565A61);font-size:11px}
+.pg-pick-status{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 10px 5px;
+  flex:none;font-size:10.5px;color:var(--text-3,#8A8D93);border-bottom:1px solid var(--stroke,#E4DFD6)}
+.pg-pick-hint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px}
+.pg-pick-list{flex:1 1 auto;min-height:0;overflow:auto;padding:7px 8px;display:flex;flex-direction:column;gap:6px;
+  background:var(--surface-2,#F5F2EC)}
+.pg-pick-list .pg-pick-card{flex:none;border-radius:5px}
+.pg-pick-list .pg-pick-card .q-card-head{flex-wrap:wrap;row-gap:2px}
+.pg-pick-list .q-edit.q-pick{display:inline-flex;align-items:center;gap:2px;padding:1px 7px;border:1px solid var(--sjz,#1D50A2);
+  border-radius:9px;background:var(--surface,#fff);color:var(--sjz,#1D50A2);font-size:10.5px;line-height:1.6;
+  white-space:nowrap;cursor:pointer}
+.pg-pick-list .q-edit.q-pick:hover{background:var(--sjz,#1D50A2);color:#fff}
+.pg-pick-list .q-edit.q-pick.is-in{border-color:var(--stroke,#E4DFD6);background:var(--surface-2,#F5F2EC);color:var(--text-2,#565A61)}
+.pg-pick-list .q-edit.q-pick.is-in:hover{border-color:#B94A48;color:#B94A48;background:#fff}
+#pg-pick-sheet .pg-pick-card.is-in-paper{box-shadow:inset 0 0 0 1px rgba(29,80,162,.35)}
+#pg-pick-sheet .bank-loading,#pg-pick-sheet .bank-error,#pg-pick-sheet .bank-empty{padding:16px 8px;font-size:11.5px}
+.pg-pick-foot{display:flex;flex-direction:column;gap:5px;padding:7px 6px;flex:none;
+  border-top:1px solid var(--stroke,#E4DFD6);background:var(--surface,#fff)}
+.pg-pick-pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px}
+.pg-pick-pagenums{display:inline-flex;align-items:center;gap:2px}
+.pg-pick-pager button{height:22px;min-height:22px;min-width:20px;padding:0 3px;box-sizing:border-box;
+  border:1px solid var(--stroke,#E4DFD6);border-radius:4px;background:var(--surface,#fff);
+  color:var(--text-2,#565A61);font-size:10px;line-height:20px;white-space:nowrap;cursor:pointer}
+.pg-pick-pager button:hover:not(:disabled){border-color:var(--sjz,#1D50A2);color:var(--sjz,#1D50A2)}
+.pg-pick-pager button.is-active{background:var(--sjz,#1D50A2);border-color:var(--sjz,#1D50A2);color:#fff;font-weight:600;cursor:default}
+.pg-pick-pager button:disabled{opacity:.4;cursor:default}
+.pg-pick-ellipsis{display:inline-flex;align-items:center;justify-content:center;min-width:8px;height:22px;
+  font-size:10px;color:var(--text-3,#8A8D93);user-select:none}
+.pg-pick-footrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.pg-pick-pageinfo{font-size:10.5px;color:var(--text-2,#565A61);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pg-pick-jump{display:inline-flex;align-items:center;gap:3px;font-size:10px;color:var(--text-3,#8A8D93);white-space:nowrap}
+.pg-pick-jump input{width:34px;height:22px;min-height:22px;padding:0 3px;box-sizing:border-box;text-align:center;
+  border:1px solid var(--stroke,#E4DFD6);border-radius:4px;background:var(--surface-2,#F5F2EC);
+  color:var(--text,#1A1B1E);font-size:10.5px;font-variant-numeric:tabular-nums}
+.pg-pick-jump input:focus{outline:none;border-color:var(--sjz,#1D50A2);background:var(--surface,#fff)}
+.pg-pick-jump input.is-invalid{border-color:var(--pku,#8B0012);background:var(--pku-wash,#FAEEF0)}
+.pg-pick-jump-btn{height:22px;min-height:22px;padding:0 7px;box-sizing:border-box;border:1px solid var(--sjz,#1D50A2);
+  border-radius:4px;background:var(--surface,#fff);color:var(--sjz,#1D50A2);font-size:10px;line-height:20px;white-space:nowrap;cursor:pointer}
+.pg-pick-jump-btn:hover:not(:disabled){background:var(--sjz,#1D50A2);color:#fff}
+.pg-pick-jump-btn:disabled{opacity:.4;cursor:default}
+.pg-pick-done{margin-left:auto;flex:none}
+.pg-pick-jump-err{font-size:10.5px;line-height:1.5;color:var(--pku,#8B0012)}
+.pg-pick-jump-err[hidden]{display:none!important}
+
+/* ============================================================================
+   下载整卷弹窗：标签列 + 控件列两列对齐；标题输入框随控件列铺满
+   ============================================================================ */
+.ask-modal-box.pgdl-box{width:min(480px,92vw);gap:9px}
+.ask-modal-box .pgdl-tip{margin:0 0 2px}
+.ask-modal-box .pgdl-row{display:grid;grid-template-columns:106px minmax(0,1fr);align-items:center;column-gap:10px;row-gap:0;margin:0;width:100%;box-sizing:border-box}
+.ask-modal-box .pgdl-label{min-width:0;font-size:11.5px;line-height:1.4;color:var(--text-3,#8A8D93);white-space:nowrap}
+.ask-modal-box .pgdl-row input:not([type="checkbox"]),
+.ask-modal-box .pgdl-row select{width:100%;min-width:0;max-width:100%;height:32px;box-sizing:border-box;padding:0 10px;border:1px solid var(--stroke,#E4DFD6);border-radius:var(--radius-sm,8px);background:var(--surface,#fff);color:var(--text,#1A1B1E);font-size:12px}
+.ask-modal-box .pgdl-row select{padding:0 26px 0 10px;cursor:pointer}
+.ask-modal-box .pgdl-check{display:flex;align-items:center;gap:7px;min-width:0;font-size:11.5px;line-height:1.5;color:var(--text-2,#565A61);cursor:pointer}
+.ask-modal-box .pgdl-check input[type="checkbox"]{flex:none;width:15px;height:15px;min-width:15px;margin:0}
+.ask-modal-box .pgdl-card-note{margin:0 0 1px;font-size:11px}
+
+/* ============================================================================
+   精品卷左栏统一（2026-12-24）：顶部工具条收进左栏
+   - 标题行（视图切换）+ 搜索/排序/刷新 + 统计一行 + 文件夹区/目录树 + 底部操作行
+   - 书架与列表共用同一左栏外壳，释放顶部 ~46px 给三栏内容
+   ============================================================================ */
+.pg-side.pg-left{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0;padding:10px 10px 10px 12px;position:static}
+html[data-skin="dagua"] #pg-page-list .pg-side.pg-left{position:static;height:100%;min-height:0;max-height:none;overflow:hidden}
+.pg-left-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;min-height:24px}
+.pg-left-title{margin:0;min-width:0;font-size:12.5px;line-height:1.3;color:var(--accent,#660874);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg-left-title--tree{font-weight:700}
+.pg-left-title--shelf{display:none;margin-left:0;font-style:normal;font-size:10px;font-weight:400;color:var(--text-3,#8A8D93)}
+#pg-view-list.is-shelf-view .pg-left-title--tree{display:none}
+#pg-view-list.is-shelf-view .pg-left-title--shelf{display:block}
+.pg-left .pg-view-switch{height:24px;flex:none;margin-left:auto}
+.pg-left .pg-view-switch button{height:22px;padding:0 8px;font-size:11px;line-height:22px}
+.pg-left-controls{display:flex;align-items:center;gap:4px;flex:none;min-width:0}
+.pg-left-controls input[type=search]{flex:1 1 auto;width:auto;min-width:0;height:26px;min-height:26px;box-sizing:border-box;
+  padding:0 8px;border:1px solid var(--stroke,#E4DFD6);border-radius:var(--radius-sm,4px);
+  background:var(--surface,#fff);color:var(--text,#1A1B1E);font-size:11.5px}
+.pg-left-controls input[type=search]:focus{outline:none;border-color:var(--sjz,#1D50A2)}
+.pg-left-controls .pg-sort{display:inline-flex;align-items:center;flex:none;margin:0}
+.pg-left-controls select{flex:none;width:76px;min-width:0;height:26px;min-height:26px;box-sizing:border-box;
+  padding:0 14px 0 4px;border:1px solid var(--stroke,#E4DFD6);border-radius:var(--radius-sm,4px);
+  background:var(--surface,#fff);color:var(--text-2,#565A61);font-size:10.5px;cursor:pointer}
+.pg-left-controls select:focus{outline:none;border-color:var(--sjz,#1D50A2)}
+.pg-refresh-btn{flex:none;width:26px;height:26px;min-height:26px;padding:0;box-sizing:border-box;
+  border:1px solid var(--stroke,#E4DFD6);border-radius:var(--radius-sm,4px);
+  background:var(--surface,#fff);color:var(--text-2,#565A61);font-size:14px;line-height:24px;cursor:pointer}
+.pg-refresh-btn:hover{border-color:var(--sjz,#1D50A2);color:var(--sjz,#1D50A2)}
+.pg-left-stats{display:flex;align-items:center;gap:8px;flex:none;min-width:0;min-height:14px}
+.pg-left-stats .pg-count{flex:1 1 auto;min-width:0;font-size:10px;line-height:1.3;color:var(--text-3,#8A8D93);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg-shelf-body{display:flex;flex-direction:column;gap:6px;flex:1 1 auto;min-height:0;overflow:hidden}
+.pg-shelf-body[hidden]{display:none!important}
+.pg-left-tree{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;padding-right:2px}
+.pg-left-tree[hidden]{display:none!important}
+.pg-left-tree .pg-tree{flex:none;margin:0;max-height:none;overflow:visible}
+html[data-skin="dagua"] #pg-page-list .pg-left-tree .pg-tree{max-height:none;overflow:visible}
+.pg-left .pg-side-foot{margin-top:auto;flex:none;gap:4px;padding-top:8px}
+.pg-left .pg-side-foot .btn{flex:1 1 auto;min-width:0;padding:4px 3px;gap:2px;font-size:10px;white-space:nowrap}
+.pg-left .pg-side-foot .pg-cart-badge{font-size:8.5px;padding:0 2px}
+/* 新建文件夹：列表末尾的虚线书卡 / 目录树末尾的虚线框（唯一入口） */
+.pg-book-new{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  width:100%;min-width:0;aspect-ratio:3/4;box-sizing:border-box;padding:6px;
+  border:1.5px dashed var(--stroke-strong,#C9C3B8);border-radius:3px 7px 7px 3px;
+  background:var(--surface-2,#F5F2EC);color:var(--text-2,#565A61);font-family:inherit;font-size:11px;line-height:1.35;
+  cursor:pointer;-webkit-appearance:none;appearance:none;transition:border-color .15s,background-color .15s,color .15s}
+.pg-book-new:hover{border-color:var(--sjz,#1D50A2);background:var(--sjz-wash,#EEF3FB);color:var(--sjz,#1D50A2)}
+.pg-book-new:focus-visible{outline:2px solid var(--sjz,#1D50A2);outline-offset:2px}
+.pg-book-new-plus{font-size:22px;line-height:1;font-weight:400}
+.pg-book-new-label{text-align:center}
+.pg-tree-new{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;margin:6px 0 0;padding:7px 8px;
+  box-sizing:border-box;border:1px dashed var(--stroke-strong,#C9C3B8);border-radius:var(--radius-sm,4px);
+  background:transparent;color:var(--text-2,#565A61);font-family:inherit;font-size:11.5px;line-height:1.4;cursor:pointer}
+.pg-tree-new:hover{border-color:var(--sjz,#1D50A2);color:var(--sjz,#1D50A2);background:var(--sjz-wash,#EEF3FB)}
+.pg-tree-new:focus-visible{outline:2px solid var(--sjz,#1D50A2);outline-offset:1px}
+
+/* ============================================================================
+   试卷详情页：固定顶栏 + 吸顶操作条 + 简化列表 / 悬浮预览（2026-12-25）
+   ============================================================================ */
+/* 滚动架构：顶栏固定，标题与操作条/题卡在内层滚动；桌面端操作条吸顶，窄屏只固定顶栏 */
+.pg-detail-pane{overflow:hidden}
+.pg-detail-pane-body{flex:1 1 auto;min-height:0;overflow:hidden}
+.pg-detail-bar{flex:none;min-width:0;background:var(--surface,#fff);position:relative;z-index:8}
+.pg-detail-top{display:flex;align-items:center;gap:10px;min-width:0;margin-bottom:10px;font-size:11.5px;color:var(--text-3,#8A8D93)}
+.pg-detail-top .btn{flex:none}
+.pg-detail-crumb,.pg-detail-compact-title{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg-detail-compact-title{font-size:12.5px;font-weight:600;color:var(--text-2,#565A61)}
+.pg-detail-crumb[hidden],.pg-detail-compact-title[hidden]{display:none!important}
+.pg-detail-scroll{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+#pg-page-detail:not([hidden]){display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#pg-page-detail .pg-detail-bar{padding-bottom:2px}
+
+/* 操作条：主操作行 + 视图控制行，桌面端在滚动区内吸顶 */
+.pg-detail-actions{position:sticky;top:0;z-index:6;display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:6px;margin:0 0 12px;padding:8px 0;background:var(--surface,#fff);border-top:1px solid var(--stroke,#E4DFD6);border-bottom:1px solid var(--stroke,#E4DFD6)}
+.pg-detail-pane .pg-detail-actions{gap:6px;margin:0 0 12px;padding:8px 0}
+.pg-da-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.pg-da-group{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.pg-da-row--main .pg-da-menu--right{margin-left:auto}
+.pg-da-row--view .pg-answers{margin-left:auto}
+.pg-detail-actions .btn{height:32px;min-height:32px;box-sizing:border-box;white-space:nowrap}
+.pg-da-menu{position:relative;display:inline-flex;align-items:center}
+.pg-da-menu-panel{position:absolute;top:calc(100% + 4px);right:0;z-index:40;display:flex;flex-direction:column;gap:1px;min-width:196px;max-width:min(280px,calc(100vw - 28px));padding:4px;background:var(--surface,#fff);border:1px solid var(--stroke,#E4DFD6);border-radius:10px;box-shadow:0 10px 28px rgba(20,30,50,.16)}
+.pg-da-menu-panel[hidden]{display:none!important}
+.pg-da-menu-panel--left{left:0;right:auto}
+.pg-da-menu-item{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:30px;padding:6px 9px;box-sizing:border-box;border:0;border-radius:6px;background:transparent;color:var(--text-2,#565A61);font-family:var(--f-ui,inherit);font-size:12px;line-height:1.4;text-align:left;white-space:nowrap;cursor:pointer}
+.pg-da-menu-item:hover{background:var(--surface-2,#F5F2EC);color:var(--text,#1A1B1E)}
+.pg-da-menu-item[disabled]{opacity:.42;cursor:not-allowed}
+.pg-da-menu-item[disabled]:hover{background:transparent;color:var(--text-2,#565A61)}
+.pg-da-menu-item--danger{color:var(--pku,#8B0012)}
+.pg-da-menu-item--danger:hover{background:var(--pku-wash,#FAEEF0);color:var(--pku,#8B0012)}
+
+/* 分段控件：统一 32px 高，两个按钮垂直对齐，不靠空白间隙 */
+.pg-seg{display:inline-flex;align-items:center;gap:2px;height:32px;padding:2px;box-sizing:border-box;border-radius:9px;flex:none}
+.pg-seg button{display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 9px;border-radius:6px;font-family:var(--f-ui,inherit);font-size:11.5px;line-height:1;white-space:nowrap}
+.pg-answers{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 3px;box-sizing:border-box;font-size:11.5px;color:var(--text-2,#565A61);cursor:pointer;user-select:none}
+.pg-answers input{width:15px;height:15px;margin:0;accent-color:var(--accent,#660874);cursor:pointer}
+.pg-answers:hover{color:var(--text,#1A1B1E)}
+
+/* 简化列表行 */
+.pg-detail-list--simple{display:flex;flex-direction:column;gap:6px}
+.pg-simple-item{position:relative;display:flex;align-items:center;gap:8px;min-height:52px;padding:7px 8px 7px 6px;box-sizing:border-box;background:var(--surface,#fff);border:1px solid var(--stroke,#E4DFD6);border-radius:10px;cursor:grab}
+.pg-simple-item:hover{border-color:var(--stroke-strong,#C9C3B8);box-shadow:0 1px 4px rgba(20,30,50,.06)}
+.pg-simple-item:active{cursor:grabbing}
+.pg-simple-item.is-dragging{opacity:.42}
+.pg-simple-item.is-drop-before::before,.pg-simple-item.is-drop-after::after{content:'';position:absolute;left:8px;right:8px;height:2px;border-radius:2px;background:var(--accent,#660874);pointer-events:none}
+.pg-simple-item.is-drop-before::before{top:-4px}
+.pg-simple-item.is-drop-after::after{bottom:-4px}
+.pg-simple-handle{flex:none;width:11px;text-align:center;color:var(--text-3,#8A8D93);font-size:12px;line-height:1;letter-spacing:-2px;user-select:none}
+.pg-simple-seq{flex:none;display:grid;place-items:center;min-width:24px;height:24px;padding:0 5px;box-sizing:border-box;border-radius:6px;background:var(--accent-soft,rgba(102,8,116,.12));color:var(--accent,#660874);font-family:var(--f-mono,ui-monospace,monospace);font-size:11px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.pg-simple-main{flex:1 1 auto;min-width:0}
+.pg-simple-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text,#1A1B1E);font-size:12.5px;font-weight:600;line-height:1.45}
+.pg-simple-sub{display:flex;align-items:center;gap:5px;min-width:0;margin-top:3px;overflow:hidden;white-space:nowrap;font-size:10.5px;color:var(--text-3,#8A8D93)}
+.pg-simple-sub .tag{flex:none;height:16px;padding:0 5px;font-size:10px}
+.pg-simple-id{flex:none;font-family:var(--f-mono,ui-monospace,monospace);font-size:10px;color:var(--text-3,#8A8D93)}
+.pg-simple-source{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pg-simple-ops{flex:none;display:flex;align-items:center;gap:2px}
+.pg-simple-ops .btn{height:26px;min-height:26px;padding:0 6px;font-size:11px;line-height:1}
+.pg-detail-list--simple .pg-detail-group{margin:0 0 14px}
+.pg-detail-list--simple .pg-detail-group h2{font-size:13px;margin:0 0 8px;padding:6px 10px}
+
+@media (max-width:720px){
+  .pg-detail-actions{position:static}
+  .pg-detail-top{margin-bottom:6px}
+  .pg-da-row--main .pg-da-menu--right{margin-left:0}
+  .pg-da-row--view .pg-answers{margin-left:0}
+  .pg-simple-source{display:none}
+}
+
+/* 1024 左右右栏变窄：收紧主操作行间距，避免「更多」单独掉到第二行 */
+@media (max-width:1100px) and (min-width:721px){
+  .pg-da-row,.pg-da-group{gap:4px}
+  .pg-detail-pane .pg-detail-actions .btn,
+  #pg-page-detail .pg-detail-actions .btn{padding-left:6px;padding-right:6px}
+}
+
+/* 题卡元数据条（文本 + 分隔符）在皮肤下的微调 */
+.tray-preview-card .q-meta-strip{font-size:11px;margin:0 0 3px}
+.workbench-current-head + .q-meta-strip{margin-top:4px}
+.pg-pick-list .pg-pick-card .q-meta-strip{font-size:11px}
+
+/* 简化列表：有答案 / 无答案（与完整题卡同一判定来源） */
+.pg-simple-answer{flex:none;font-size:10px;line-height:1}
+.pg-simple-answer.is-yes{color:var(--text-2,#565A61);font-weight:600}
+.pg-simple-answer.is-yes::before{content:'';display:inline-block;width:4px;height:4px;margin-right:3px;border-radius:50%;background:var(--accent);vertical-align:1px}
+.pg-simple-answer.is-no{color:var(--text-3,#8A8D93)}
+/* 超窄屏：副行优先保留「题型 + 有答案」，题号让位（避免被截成半截 ID） */
+@media (max-width:440px){
+  .pg-simple-id{display:none}
+}
+
+
+/* ============================================================
+   题目精修：源码迁入右栏 + 右栏表单分组 + 左栏精简（2026-12-26）
+   ============================================================ */
+html[data-skin="dagua"] [data-view="manage"] .workbench-panel--tex{
+  display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden;
+}
+html[data-skin="dagua"] [data-view="manage"] .workbench-panel--tex[hidden]{display:none!important}
+html[data-skin="dagua"] [data-view="manage"] .workbench-panel--tex .workbench-tex-editor{
+  flex:1 1 auto;min-height:0;border-top:0;
+}
+html[data-skin="dagua"] [data-view="manage"] .workbench-panel--tex .workbench-tex-editor > header{
+  justify-content:flex-end;gap:8px;
+}
+html[data-skin="dagua"] [data-view="manage"] .workbench-panel--tex .workbench-tex-editor > header .filter-check{margin-right:auto}
+html[data-skin="dagua"] [data-view="manage"] .workbench-panel--tex textarea{
+  flex:1 1 auto;min-height:0;width:100%;overflow:auto;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor[data-wb-tab-active="tex"] .workbench-foot{display:none}
+html[data-skin="dagua"] [data-view="manage"] .workbench-foot{justify-content:flex-end;margin:10px 0 0}
+html[data-skin="dagua"] [data-view="manage"] .workbench-panel .wb-form-group{margin:0 0 12px}
+html[data-skin="dagua"] [data-view="manage"] .wb-form-group-title{
+  margin:0 0 6px;padding-bottom:4px;border-bottom:1px solid var(--stroke);
+  color:var(--text-3);font-size:10px;font-weight:600;letter-spacing:.04em;
+}
+html[data-skin="dagua"] [data-view="manage"] .workbench-panel .wb-form-group .meta-palette-group{margin:0 0 8px}
+html[data-skin="dagua"] [data-view="manage"] .workbench-panel .wb-form-group:last-child{margin-bottom:0}
+html[data-skin="dagua"] [data-view="manage"] .workbench-tabs button{white-space:nowrap}
+
+/* ============================================================
+   精修 · 答案/解析 & 知识点卡片：控件高度统一（2026-12-26）
+   单行控件（下拉/搜索/操作按钮）统一 34px = 全站 --control-height；
+   多行内容区（答案/解析 textarea、知识点/章节树）统一 140px（可容纳 5 行文本，内部滚动）。
+   仅作用两卡片内部，不改宽度、间距、交互与其他区域。
+   ============================================================ */
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="answer"] .workbench-solve-toolbar select,
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"] input[type="search"]{
+  height:var(--control-height,34px);
+  min-height:var(--control-height,34px);
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="answer"] .workbench-solve-toolbar .btn{
+  height:var(--control-height,34px);
+  min-height:var(--control-height,34px);
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="answer"] textarea{
+  height:140px;
+}
+
+/* ============================================================
+   精修 · 知识点卡片：知识点树 / 章节树左右并排 + 高度自适应（2026-12-26）
+   两列等宽，各自顶部保留标题与搜索框；树区域 flex 撑满剩余高度，
+   随父容器高度变化伸缩并在内部滚动；不改变原有 ID、交互与内容。
+   ============================================================ */
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"]{
+  display:flex;flex-direction:column;gap:8px;
+  min-height:0;overflow:hidden;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"][hidden]{
+  display:none!important;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"] > .meta-palette-group{
+  flex:0 0 auto;margin:0;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"] .wb-kp-trees{
+  flex:1 1 auto;min-height:0;min-width:0;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);gap:10px;align-items:stretch;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"] .wb-kp-trees > .meta-palette-group{
+  display:flex;flex-direction:column;min-width:0;min-height:0;margin:0;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"] .wb-kp-trees > .meta-palette-group > header{
+  flex:0 0 auto;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"] .wb-kp-trees input[type="search"]{
+  flex:0 0 auto;width:100%;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"] .wb-kp-trees .meta-palette-tree{
+  flex:1 1 auto;min-height:0;height:auto;max-height:none;width:100%;overflow:auto;
+}
+@media(max-width:900px){
+  html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"]{
+    overflow:visible;
+  }
+  html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"] .wb-kp-trees{
+    min-height:220px;
+  }
+}
+
+/* ============================================================
+   精修 · 中栏 XeLaTeX 预览区隐藏（2026-12-26）
+   仅从展示层隐藏 XeLaTeX 预览标签与面板；DOM、前端脚本、后端接口与行为保持不变。
+   ============================================================ */
+html[data-skin="dagua"] [data-view="manage"] .edit-main .edit-preview-tabs [data-edit-pane="xelatex"],
+html[data-skin="dagua"] [data-view="manage"] .edit-main .edit-preview-pane[data-edit-pane-body="xelatex"]{
+  display:none!important;
+}
+
+/* ============================================================
+   精修 · 知识点卡片：当前知识点 / 当前章节顶部并排（2026-12-26）
+   两列等宽、标题与胶囊顶部对齐；胶囊在各自列内自动换行，
+   超长文本在胶囊内折行，不重叠、不遮挡、不挤压下方树区域。
+   ============================================================ */
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"] .wb-kp-currents{
+  flex:0 0 auto;min-width:0;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:8px 10px;align-items:start;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"] .wb-kp-currents > .meta-palette-group{
+  display:flex;flex-direction:column;min-width:0;min-height:0;margin:0;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"] .wb-kp-currents > .meta-palette-group > header{
+  flex:0 0 auto;white-space:nowrap;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"] .wb-kp-currents .kp-chips{
+  display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 8px;
+  min-width:0;max-width:100%;height:auto;margin:0;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"] .wb-kp-currents .kp-chip{
+  display:inline-flex;align-items:center;gap:4px;
+  min-width:0;max-width:100%;height:auto;box-sizing:border-box;
+  white-space:normal;overflow-wrap:anywhere;word-break:break-word;
+  line-height:1.45;text-align:left;padding:4px 6px 4px 8px;
+}
+html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"] .wb-kp-currents .kp-chip > button{
+  flex:0 0 auto;line-height:1;padding:0 2px;
+}
+@media(max-width:640px){
+  html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"] .wb-kp-currents{
+    grid-template-columns:minmax(0,1fr);gap:8px;
+  }
+}
+@media(max-width:860px){
+  html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"] .wb-kp-trees{
+    flex:0 0 auto;height:260px;min-height:0;
+  }
+  html[data-skin="dagua"] [data-view="manage"] #workbench-editor .workbench-panel[data-wb-panel="knowledge"] .wb-kp-trees .meta-palette-tree{
+    max-height:none;overflow:auto;
+  }
+}

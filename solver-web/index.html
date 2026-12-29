@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scene="light" data-tone="light" data-surface="static" data-skin="dagua" data-accent="purple">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DaGua 物理题求解器</title>
+<link rel="stylesheet" href="./vendor/katex/katex.min.css">
+<link rel="stylesheet" href="./vendor/v3/styles.css">
+<link rel="stylesheet" href="./vendor/v3/dagua-skin.css">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="scene-layer" aria-hidden="true"><div class="scene scene-light is-active"></div></div>
+
+<!-- 顶栏 -->
+<header class="bar">
+  <div class="bar__brand">
+    <span class="bar__mark">物</span>
+    <span>DaGua 物理题求解器<small>图片转标准解析</small></span>
+  </div>
+  <div class="bar__right">
+    <span class="bar__model" id="model-chip" title="在设置里修改">模型：未设置</span>
+    <div class="swatches" role="group" aria-label="切换主色">
+      <button class="swatch swatch--purple" data-accent-set="purple" aria-label="紫色" aria-pressed="true" title="紫色"></button>
+      <button class="swatch swatch--red" data-accent-set="red" aria-label="红色" aria-pressed="false" title="红色"></button>
+      <button class="swatch swatch--blue" data-accent-set="blue" aria-label="蓝色" aria-pressed="false" title="蓝色"></button>
+    </div>
+    <button class="btn btn--sm" id="tone-btn" title="切换明暗">暗色</button>
+    <button class="btn btn--sm" id="settings-open">设置</button>
+  </div>
+</header>
+
+<main class="workspace">
+  <!-- ===== 左：输入 ===== -->
+  <section class="col col--in" aria-labelledby="in-title">
+    <h2 class="col__title" id="in-title"><span>① 图片输入</span><span class="col__hint">拖拽 / 粘贴 / 选择</span></h2>
+
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="拖入或点击选择题目图片">
+      <div class="drop__icon">＋</div>
+      <b>拖入题目图片</b>
+      <span>点击选择 · 或 ⌘/Ctrl+V 粘贴</span>
+      <small>PNG / JPG / WEBP · 可多图 · 拍照亦可</small>
+    </div>
+    <input type="file" id="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+
+    <div class="fig-list" id="fig-list" aria-live="polite"></div>
+
+    <div class="in-actions">
+      <button class="btn btn--primary" id="solve" disabled>开始求解</button>
+      <button class="btn btn--ghost btn--sm" id="clear">清空</button>
+    </div>
+
+    <div class="progress" id="progress" hidden>
+      <div class="progress__track"><div class="progress__bar" id="progress-bar"></div></div>
+      <div class="progress__meta">
+        <span class="progress__text" id="progress-text">准备中…</span>
+        <span class="progress__time" id="progress-time">已用 00:00 · 预计 —</span>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ===== 中：题目 ===== -->
+  <section class="col col--mid" aria-labelledby="mid-title">
+    <h2 class="col__title" id="mid-title"><span>② 题目</span></h2>
+
+    <div class="panel">
+      <div class="panel__hd">
+        <span>原图 · 框选题图（可选）</span>
+        <div class="seg" id="fig-tabs" role="tablist"></div>
+      </div>
+      <div class="canvas-wrap" id="canvas-wrap">
+        <canvas id="fig-canvas" width="720" height="420" aria-label="在图片上拖拽框选题图"></canvas>
+        <p class="canvas-empty" id="canvas-empty">导入图片后可在此框选题图，记录相对坐标与显示宽度。</p>
+      </div>
+      <div class="canvas-foot">
+        <label>显示宽度 <input type="number" id="width-cm" min="1" max="18" step="0.5" value="8" class="mini-input"> cm</label>
+        <button class="btn btn--ghost btn--sm" id="box-add" disabled>记为题图</button>
+        <button class="btn btn--ghost btn--sm" id="box-clear" disabled>清除框选</button>
+        <span class="canvas-coord" id="box-coord">未框选</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel__hd">
+        <span>题目渲染</span>
+        <div class="seg" role="tablist">
+          <button class="seg-btn is-active" data-qtab="render" role="tab" aria-selected="true">渲染</button>
+          <button class="seg-btn" data-qtab="source" role="tab" aria-selected="false">源码</button>
+        </div>
+      </div>
+      <div class="panel__bd quest" id="q-render"><p class="placeholder">求解后在此显示题目。</p></div>
+      <pre class="panel__bd source" id="q-source" hidden>等待求解…</pre>
+    </div>
+
+    <div class="panel panel--warn" id="warn-panel" hidden>
+      <div class="panel__hd"><span>提示 / 存疑</span></div>
+      <div class="panel__bd" id="warn-body"></div>
+    </div>
+  </section>
+
+  <!-- ===== 右：解析 + 历史 ===== -->
+  <section class="col col--ans" aria-labelledby="ans-title">
+    <h2 class="col__title" id="ans-title"><span>③ 解析 + 历史</span></h2>
+
+    <div class="answer-box">
+      <div class="answer-box__lbl">答案</div>
+      <div class="answer-box__res" id="a-result">—</div>
+    </div>
+
+    <div class="panel">
+      <div class="panel__hd">
+        <span>解析渲染</span>
+        <div class="seg" role="tablist">
+          <button class="seg-btn is-active" data-atab="render" role="tab" aria-selected="true">渲染</button>
+          <button class="seg-btn" data-atab="source" role="tab" aria-selected="false">源码</button>
+        </div>
+      </div>
+      <div class="panel__bd analysis" id="a-render"><p class="placeholder">求解后在此显示标准解析。</p></div>
+      <pre class="panel__bd source" id="a-source" hidden>等待求解…</pre>
+    </div>
+
+    <div class="save-row">
+      <button class="btn btn--primary" id="save" disabled>存入历史</button>
+      <button class="btn btn--ghost btn--sm" id="export" disabled>导出源码</button>
+    </div>
+
+    <div class="panel">
+      <div class="panel__hd">
+        <span>历史记录（本机浏览器）</span>
+        <span style="display:flex;align-items:center;gap:6px">
+          <span class="panel__meta" id="hist-count">0 条</span>
+          <button class="btn btn--ghost btn--sm" id="hist-clear" title="清空全部历史">清空</button>
+        </span>
+      </div>
+      <div class="hist-list" id="hist-list"></div>
+    </div>
+  </section>
+</main>
+
+<!-- 设置弹窗 -->
+<div class="mask" id="settings-mask" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <h3 id="settings-title">接口设置</h3>
+    <p class="modal__intro">填写 DeepSeek（或任意 OpenAI 兼容）接口。自定义密钥只保存在本机浏览器；勾选服务端默认密钥需输入管理员密码。</p>
+
+    <div class="field">
+      <label for="cfg-url">Base URL</label>
+      <input class="input" id="cfg-url" value="https://api.deepseek.com" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="cfg-key">API Key</label>
+      <input class="input" id="cfg-key" type="password" placeholder="sk-…" autocomplete="off" spellcheck="false">
+      <small>仅存本机 localStorage；清除浏览器数据会一并清除。</small>
+    </div>
+    <div class="field">
+      <label for="cfg-model">视觉模型名</label>
+      <input class="input" id="cfg-model" value="deepseek-flash" spellcheck="false">
+      <small>默认 <code>deepseek-flash</code>（非推理，读图更稳）。也可填其他支持图片输入的模型名；纯文本模型无法读图。</small>
+    </div>
+    <div class="field field--admin">
+      <label class="checkline"><input type="checkbox" id="cfg-use-default"> 使用服务端默认密钥</label>
+      <input class="input" id="cfg-admin" type="password" placeholder="管理员密码" autocomplete="off" spellcheck="false">
+      <small id="cfg-key-mode">当前使用：自定义密钥</small>
+    </div>
+    <div class="modal__status" id="cfg-status" aria-live="polite"></div>
+    <div class="modal__actions">
+      <button class="btn btn--ghost btn--sm" id="cfg-test">测试连接</button>
+      <button class="btn btn--sm" id="cfg-cancel">取消</button>
+      <button class="btn btn--primary btn--sm" id="cfg-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+<script src="./vendor/katex/katex.min.js"></script>
+<script src="./vendor/js/gua-markdown.js"></script>
+<script src="./prompts.js"></script>
+<script src="./config.local.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

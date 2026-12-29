@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://keyanke.local/schemas/answer_key.schema.json",
+  "title": "KC Answer Key 冻结后的判定基准",
+  "description": "一题一份、只读、带版本与 sha256。判分时随学生答题卡一起下发。不给分：只有逐问答案行 + 得分公式行 + 是否得分点的标记。",
+  "type": "object",
+  "required": ["schema", "bank_id", "version", "status", "sha256", "source", "policy", "subs"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "kc.answer_key/1"},
+    "bank_id": {"type": "string", "pattern": "^PHY-\\d{4}-\\d+$"},
+    "bank_type": {"enum": ["计算题", "实验题", "选择题", "填空题", ""]},
+    "version": {"type": "integer", "minimum": 1},
+    "status": {"enum": ["frozen", "superseded"]},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "warn": {"type": "string", "description": "求解阶段留下的警告；非空时该基准只能人工用"},
+    "source": {
+      "type": "object",
+      "required": ["solution_sha256", "split_rule", "frozen_at", "frozen_by"],
+      "additionalProperties": true,
+      "properties": {
+        "solution": {"type": "string"},
+        "solution_sha256": {"type": "string"},
+        "split_rule": {"type": "string"},
+        "qtex": {"type": "string"},
+        "solution_version": {"type": "integer"},
+        "frozen_at": {"type": "string"},
+        "frozen_by": {"type": "string"},
+        "edited": {"type": "boolean"}
+      }
+    },
+    "policy": {
+      "type": "object",
+      "required": ["answer_line_required", "min_points_per_sub", "scoring"],
+      "additionalProperties": false,
+      "properties": {
+        "answer_line_required": {"type": "boolean"},
+        "min_points_per_sub": {"type": "integer", "minimum": 0},
+        "scoring": {"const": "verdict_only"}
+      }
+    },
+    "stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "subs": {"type": "integer"},
+        "lines": {"type": "integer"},
+        "points": {"type": "integer"}
+      }
+    },
+    "subs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["sub", "ask", "lines"],
+        "additionalProperties": false,
+        "properties": {
+          "sub": {"type": "string", "pattern": "^[0-9]+$"},
+          "ask": {"type": "string"},
+          "needs_edit": {"type": "boolean"},
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"$ref": "#/$defs/line"}
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "line": {
+      "type": "object",
+      "required": ["line_id", "kind", "text", "is_point", "ref", "judge"],
+      "additionalProperties": false,
+      "properties": {
+        "line_id": {"type": "string", "minLength": 1},
+        "kind": {"enum": ["answer", "eq", "note", "head"]},
+        "text": {"type": "string", "minLength": 1, "maxLength": 200,
+                 "description": "纯文本 + $…$ 行内公式；不存 \\[ \\] 与任何环境"},
+        "is_point": {"type": "boolean", "description": "只对 eq 行有意义；answer 行恒 false"},
+        "ref": {"type": ["string", "null"], "pattern": "^[0-9]+$",
+                "description": "冻结时按勾选顺序重排，跨小问连续；非得分点为 null"},
+        "type": {"enum": ["规律", "约束", "结果", "说明", "答案", ""]},
+        "role": {"enum": ["必答", "辅助"]},
+        "src_ref": {"type": ["string", "null"],
+                    "description": "原解析 \\circled{n} 编号，只作追溯，判分不用"},
+        "judge": {"type": "boolean", "description": "false = 不进判分 prompt（说明行）"},
+        "accept": {"type": "array", "items": {"type": "string"},
+                   "description": "等价写法，判分时任一成立即命中"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"const": "answer"}}},
+          "then": {"properties": {"is_point": {"const": false}, "ref": {"const": null}}}
+        },
+        {
+          "if": {"properties": {"is_point": {"const": true}}},
+          "then": {"required": ["ref"],
+                   "properties": {"kind": {"const": "eq"}, "ref": {"type": "string"}}}
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://keyanke.local/schemas/judgment.schema.json",
+  "title": "KC Judgment 一份作业的判分结果",
+  "description": "一次调用可含多名学生（4–6 人/批）。annotations 用「相对答区左上角的 mm」，可本地叠回原图。",
+  "type": "object",
+  "required": ["schema", "rubric_version", "run", "results", "check"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "kc.judgment/1" },
+    "rubric_version": { "type": "integer", "minimum": 1 },
+    "run": {
+      "type": "object",
+      "required": ["model", "prompt_version", "at"],
+      "additionalProperties": false,
+      "properties": {
+        "model": { "type": "string" },
+        "prompt_version": { "type": "string" },
+        "temp": { "type": "number", "minimum": 0, "maximum": 2 },
+        "at": { "type": "string" },
+        "batch": { "type": "string" },
+        "bank_id": { "type": "string" },
+        "no": { "type": "integer" },
+        "run_id": { "type": "string", "description": "同一输入重跑用同 run_id 前缀，便于比差异" }
+      }
+    },
+    "results": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["student", "no", "bank_id", "attempt", "total", "subs"],
+        "additionalProperties": false,
+        "properties": {
+          "student": { "type": "string", "pattern": "^S[0-9]{2,3}$" },
+          "no": { "type": "integer", "minimum": 1 },
+          "bank_id": { "type": "string" },
+          "attempt": {
+            "enum": ["none", "transcribe", "partial", "full"],
+            "description": "none=空白；transcribe=只抄题干/结论名；partial=有推导但残缺；full=完整"
+          },
+          "legibility": { "enum": ["high", "medium", "low"] },
+          "total": { "type": "number", "minimum": 0 },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "needs_human": { "type": "boolean" },
+          "teacher_note": { "type": "string", "description": "给老师的整体评语" },
+          "choice": {
+            "type": ["string", "null"],
+            "pattern": "^[ABCD]$",
+            "description": "选择题识别结果，非选择题为 null"
+          },
+          "subs": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["sub", "score", "max"],
+              "additionalProperties": false,
+              "properties": {
+                "sub": { "type": "string", "pattern": "^[0-9]+$" },
+                "score": { "type": "number", "minimum": 0 },
+                "max": { "type": "number", "exclusiveMinimum": 0 },
+                "points": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["id", "got"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": { "type": "string" },
+                      "got": { "type": "number", "minimum": 0 },
+                      "evidence": { "type": "string", "description": "依据：引用学生写的原式，或说明为什么没给" }
+                    }
+                  }
+                },
+                "error_tags": {
+                  "type": "array",
+                  "items": { "type": "string" },
+                  "description": "只能从 schemas/error_tags.json 里选"
+                },
+                "annotations": {
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/annotation" }
+                },
+                "comment": { "type": "string" }
+              }
+            }
+          },
+          "flags": {
+            "type": "array",
+            "items": { "enum": ["rubric_suspect", "answer_mismatch", "handwriting", "out_of_area", "extra_solution"] },
+            "description": "rubric_suspect：多个学生错在同一处，可能是得分点本身有问题"
+          }
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "required": ["sum_ok"],
+      "additionalProperties": false,
+      "properties": {
+        "sum_ok": { "type": "boolean" },
+        "sum": { "type": "number" },
+        "expected": { "type": "number" },
+        "note": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "annotation": {
+      "type": "object",
+      "required": ["type", "page", "x_mm", "y_mm", "w_mm", "h_mm"],
+      "additionalProperties": false,
+      "description": "坐标相对答区矩形左上角，单位 mm（不是相对裁块，裁块还有 2.5mm 白边）",
+      "properties": {
+        "type": { "enum": ["tick", "cross", "underline", "circle", "bracket", "text"] },
+        "page": { "type": "integer", "minimum": 1 },
+        "x_mm": { "type": "number" },
+        "y_mm": { "type": "number" },
+        "w_mm": { "type": "number", "minimum": 0 },
+        "h_mm": { "type": "number", "minimum": 0 },
+        "text": { "type": "string", "description": "text 图元的文字；其他图元也可带短标注" },
+        "score_ref": { "type": ["string", "null"], "description": "关联的得分点 id" },
+        "label": { "type": "string", "description": "bracket 图元显示的分值，如 +2" }
+      }
+    }
+  }
+}

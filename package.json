@@ -1,0 +1,26 @@
+{
+  "name": "physics-bank-v3",
+  "version": "3.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "commonjs",
+  "description": "物理题库 v3 —— 本地网站形态的题库系统（v2 独立宿主逐字基线，无 Electron、无 DSH 依赖）",
+  "author": "DaGua Physics",
+  "scripts": {
+    "start": "node scripts/service-cli.cjs start",
+    "stop": "node scripts/service-cli.cjs stop",
+    "restart": "node scripts/service-cli.cjs restart",
+    "status": "node scripts/service-cli.cjs status",
+    "health": "node scripts/service-cli.cjs health",
+    "logs": "node scripts/service-cli.cjs logs",
+    "url": "node scripts/service-cli.cjs url",
+    "serve": "node runtime/server.cjs --port=8799",
+    "test:gua-markdown": "node runtime/test/gua-markdown-commands.cjs",
+    "test:fingerprint": "node runtime/test/fingerprint-consistency.cjs",
+    "sync:gua-markdown": "node scripts/sync-gua-markdown.mjs",
+    "check:gua-markdown": "node scripts/sync-gua-markdown.mjs --check"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

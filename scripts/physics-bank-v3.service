@@ -1,0 +1,19 @@
+[Unit]
+Description=Physics Bank v3 local server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=@@ROOT@@
+Environment=NODE_OPTIONS=
+Environment=PB3_STATE_DIR=@@HOME@@/.physics-bank-v3
+Environment=DSH_HOME=@@HOME@@/.physics-bank-v3/dsh
+ExecStart=@@NODE@@ @@ROOT@@/runtime/server.cjs --port=@@PORT@@
+Restart=always
+RestartSec=3
+StandardOutput=append:@@HOME@@/.physics-bank-v3/launchd.out.log
+StandardError=append:@@HOME@@/.physics-bank-v3/launchd.err.log
+
+[Install]
+WantedBy=default.target
