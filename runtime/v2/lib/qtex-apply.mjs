@@ -25,8 +25,9 @@ export function applyPythonBin() { return platform.pythonBin(); }
  * 对已有题目目录运行 apply.py（就地更新 q.tex 与 meta.yml，自动备份）。
  * 返回 { out, err }；out 含「备份：…」行供调用方解析。
  */
-export async function applySolutionToDir(qdir, resultFile, { cwd = undefined, timeout = 180000, backup = true } = {}) {
+export async function applySolutionToDir(qdir, resultFile, { cwd = undefined, timeout = 180000, backup = true, analysisOnly = false } = {}) {
     const args = [applyScriptPath(), String(qdir), String(resultFile)];
+    if (analysisOnly === true) args.push('--analysis-only');
     if (backup === false) args.push('--no-backup');
     const out = await execFileAsync(applyPythonBin(), args, {
         timeout,

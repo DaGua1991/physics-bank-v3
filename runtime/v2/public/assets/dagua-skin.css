@@ -335,17 +335,6 @@ html[data-skin="dagua"] .q-ai-badge,
 html[data-skin="dagua"] .status-pill,
 html[data-skin="dagua"] .use-dot { border-radius: 999px !important; }
 
-/* 14.5 青绿残留：元数据面板开关改三校色 */
-html[data-skin="dagua"] .meta-palette-toggle {
-  background: var(--accent) !important;
-  color: #fff !important;
-  border-color: var(--accent-line) !important;
-  border-radius: var(--radius-sm) !important;
-}
-html[data-skin="dagua"] .meta-palette-toggle.is-open {
-  background: var(--accent-soft) !important;
-  color: var(--accent) !important;
-}
 /* 时钟日期的杂色归一 */
 html[data-skin="dagua"] .clock-date { color: var(--text-3) !important; }
 
@@ -692,7 +681,7 @@ html[data-skin="dagua"] [data-view="manage"] .edit-main .workbench-tex-editor te
   flex:1;min-height:0;overflow:auto;
 }
 
-/* 4. 右栏：单列滚动；元数据下拉改平铺单选项；知识点/章节复用浮窗树结构 */
+/* 4. 右栏：单列滚动；元数据下拉改平铺单选项；知识点/章节树复用 meta-tree 结构 */
 html[data-skin="dagua"] [data-view="manage"] .workbench-inspector .workbench-editor{padding-bottom:14px}
 html[data-skin="dagua"] [data-view="manage"] .wb-legacy-kp{display:none!important}
 html[data-skin="dagua"] [data-view="manage"] .meta-form-grid{grid-template-columns:1fr 1fr}
@@ -1022,58 +1011,6 @@ html[data-skin="dagua"] [data-view="manage"] .manage-panel[data-manage-panel="co
   }
 }
 
-/* ============================================================
-   第 13 批：元数据入口改 FAB（仅题库页）+ 右侧抽屉（仿试题栏）
-   - 保留 #meta-palette-toggle / #meta-palette 全部 ID 与事件绑定
-   - 按钮可拖动位置；抽屉与试题栏互斥、带遮罩
-   ============================================================ */
-html[data-skin="dagua"] .meta-palette-toggle{
-  right:18px;bottom:18px;left:auto;top:auto;
-  display:inline-flex;align-items:center;gap:7px;
-  height:46px;padding:0 16px;border-radius:999px!important;
-  background:var(--accent)!important;color:#fff!important;
-  border:1px solid var(--accent-line)!important;
-  font-size:12px;font-weight:600;letter-spacing:.02em;
-  box-shadow:0 12px 34px color-mix(in srgb, var(--accent) 28%, transparent),inset 0 1px 0 rgba(255,255,255,.22);
-  transition:transform .2s var(--ease),opacity .2s ease,box-shadow .2s ease;
-  touch-action:none;user-select:none;
-}
-html[data-skin="dagua"] .meta-palette-toggle .icon{width:17px;height:17px;fill:currentColor}
-html[data-skin="dagua"] .meta-palette-toggle:hover{transform:translateY(-2px);box-shadow:0 16px 40px color-mix(in srgb, var(--accent) 34%, transparent)}
-html[data-skin="dagua"] .meta-palette-toggle.is-dragging{cursor:grabbing;transform:scale(1.04);box-shadow:0 20px 46px color-mix(in srgb, var(--accent) 38%, transparent)}
-html[data-skin="dagua"] .meta-palette-toggle.is-hidden{display:none!important}
-html[data-skin="dagua"] .meta-palette-toggle.is-open{background:var(--accent-soft)!important;color:var(--accent)!important;border-color:var(--accent)!important}
-
-/* 抽屉本体：右侧抽出，与 .cart-drawer 同构 */
-html[data-skin="dagua"] .meta-palette{
-  position:fixed;top:10px;right:10px;bottom:10px;left:auto;z-index:2147482001;
-  width:min(414px,calc(100vw - 20px));max-width:none;max-height:none;height:auto;
-  border:1px solid var(--stroke-strong);border-radius:27px;overflow:hidden;
-  background:linear-gradient(160deg,var(--glass-strong),color-mix(in srgb,var(--glass-strong) 72%,var(--glass-soft)));
-  box-shadow:0 40px 100px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.26);
-  transform:translateX(calc(100% + 30px));visibility:hidden;
-  transition:transform .45s var(--ease),visibility .45s;
-}
-html[data-skin="dagua"] .meta-palette.is-open{transform:none;visibility:visible}
-html[data-skin="dagua"] .meta-palette.is-in-modal{position:fixed;top:10px;right:10px;bottom:10px;left:auto}
-html[data-skin="dagua"] .meta-palette-head{cursor:default;background:transparent;border-bottom:1px solid var(--stroke)}
-html[data-skin="dagua"] .meta-palette-head strong{font-size:14px;color:var(--text)}
-html[data-skin="dagua"] .meta-palette-head small{font-size:10px;color:var(--text-3)}
-html[data-skin="dagua"] .meta-palette-body{padding:4px 14px 12px}
-html[data-skin="dagua"] .meta-palette-foot{padding:10px 14px;background:transparent;border-top:1px solid var(--stroke)}
-
-/* 遮罩：与试题栏遮罩同语义，层级略高以盖住 FAB */
-html[data-skin="dagua"] .meta-palette-scrim{
-  position:fixed;inset:0;z-index:2147481999;
-  background:var(--scrim);
-  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
-  animation:scrim-in .3s ease both;
-}
-@media (max-width:720px){
-  html[data-skin="dagua"] .meta-palette{top:8px;right:8px;bottom:8px;width:calc(100vw - 16px);border-radius:18px}
-  html[data-skin="dagua"] .meta-palette-toggle{right:12px;bottom:12px}
-}
-
 /* ---------- 15. PDF→高清图：放开旧版在网页版隐藏的工具卡 ----------
    旧版规则：html:not(.electron-standalone) [data-pdf2img-open]{display:none}
    不给 <html> 加 electron-standalone（会触发整套 Electron 专有样式），
@@ -1257,7 +1194,6 @@ html[data-skin="dagua"] .stat-card--hero,
 html[data-skin="dagua"] .quick-icon,
 html[data-skin="dagua"] .cart-drawer,
 html[data-skin="dagua"] .cart-launcher,
-html[data-skin="dagua"] .meta-palette,
 html[data-skin="dagua"] .toast{
   background:var(--surface)!important;
   background-image:none!important;

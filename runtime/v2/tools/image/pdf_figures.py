@@ -18,12 +18,19 @@ r"""从 PDF 提取每道题内嵌插图的精确裁切坐标，供一键入库�
      "width_cm": w, "height_cm": h, # 由 pt 换算，给 \includegraphics width
      "pixel_w": .., "pixel_h": ..,  # 内嵌图真实像素
      "xref": ..}
+  ],
+  "full_page": [                  # 整页扫描图（不算题图；调用方用 layout_probe.py 在渲染页上找局部图块）
+    {"page": 1, "bbox_pt": [...], "frac_w": .., "frac_h": .., "frac_area": ..,
+     "pixel_w": .., "pixel_h": .., "xref": ..}
   ]
 }
 
 过滤（对齐 skill 的"页眉 logo / 行内公式不算题图"）：
   - 宽或高 < 20pt 的碎片（行内公式、装饰）丢弃；
-  - 每页重复出现（相同 xref 且 bbox 接近页顶）的页眉/页脚 logo 丢弃。
+  - 每页重复出现（相同 xref 且 bbox 接近页顶）的页眉/页脚 logo 丢弃；
+  - 整页扫描图（宽 ≥ 0.60 页宽且高 ≥ 0.60 页高，或面积 ≥ 0.50 页面积）不算题图，
+    记入 full_page[] 返回：这类页是"整页即一张扫描图"，题图位置交给调用方用
+    layout_probe.py 在渲染页上检测局部图块。
 """
 import argparse
 import json
@@ -41,6 +48,12 @@ def main():
                     help="渲染 DPI，需与 gs -r 一致（默认 150）")
     ap.add_argument("--min-pt", type=float, default=20.0,
                     help="宽/高小于此值(pt)的碎片不算题图（默认 20）")
+    ap.add_argument("--page-fig-w", type=float, default=0.60,
+                    help="内嵌图宽占页宽 ≥ 此值且高占页高 ≥ page-fig-h 视为整页扫描图（默认 0.60）")
+    ap.add_argument("--page-fig-h", type=float, default=0.60,
+                    help="整页扫描图判定：高占页高下限（默认 0.60）")
+    ap.add_argument("--page-fig-area", type=float, default=0.50,
+                    help="内嵌图面积占页面积 ≥ 此值也视为整页扫描图（默认 0.50）")
     args = ap.parse_args()
 
     try:
@@ -78,8 +91,10 @@ def main():
     header_xrefs = {x for x, pages in header_xrefs.items() if len(set(pages)) >= 2}
 
     figures = []
+    full_page = []
     for i in range(doc.page_count):
         page = doc[i]
+        pw, ph = page.rect.width, page.rect.height
         for im in page.get_image_info(xrefs=True):
             b = im["bbox"]
             x0, y0, x1, y1 = b[0], b[1], b[2], b[3]
@@ -88,6 +103,21 @@ def main():
                 continue
             xref = im.get("xref")
             if xref in header_xrefs and y0 <= 90:
+                continue
+            frac_w = w / pw if pw > 0 else 0.0
+            frac_h = h / ph if ph > 0 else 0.0
+            frac_area = (w * h) / (pw * ph) if pw > 0 and ph > 0 else 0.0
+            if (frac_w >= args.page_fig_w and frac_h >= args.page_fig_h) or frac_area >= args.page_fig_area:
+                # 整页扫描图：不是题图，单独列出供调用方用 layout_probe 找局部图块
+                full_page.append({
+                    "page": i + 1,
+                    "bbox_pt": [round(x0, 2), round(y0, 2), round(x1, 2), round(y1, 2)],
+                    "frac_w": round(frac_w, 3), "frac_h": round(frac_h, 3),
+                    "frac_area": round(frac_area, 3),
+                    "pixel_w": int(im.get("width", 0) or 0),
+                    "pixel_h": int(im.get("height", 0) or 0),
+                    "xref": xref
+                })
                 continue
             figures.append({
                 "index": len(figures) + 1,
@@ -106,7 +136,8 @@ def main():
     figures.sort(key=lambda f: (f["page"], f["bbox_pt"][1], f["bbox_pt"][0]))
     for n, f in enumerate(figures, 1):
         f["index"] = n
-    print(json.dumps({"dpi": args.dpi, "page_size_pt": page_size, "figures": figures},
+    print(json.dumps({"dpi": args.dpi, "page_size_pt": page_size, "figures": figures,
+                      "full_page": full_page},
                      ensure_ascii=False))
 
 

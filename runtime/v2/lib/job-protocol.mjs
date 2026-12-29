@@ -45,6 +45,7 @@ export const JOB_TYPE_LABELS = {
     'judge-keys': '整卷解析',
     'intake': '统一识别',
     'solve-draft': '快速求解',
+    'solve-batch': '批量求解',
     'exam-export': '生成考试卷',
     'exam-cards': '生成答题卡',
     'exam-keys': '批量解析答案',

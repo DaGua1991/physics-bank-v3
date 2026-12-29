@@ -432,6 +432,7 @@ function resetExamState(examId, stage) {
   S.activeJobs = fresh.activeJobs;
   S.sideQuery = fresh.sideQuery;
   S.jobs = {};
+  syncExamTrackerTasks();
 }
 
 /* ---------- 轮询管理 ---------- */
@@ -461,8 +462,77 @@ function updateJobProgress(jobId, job) {
   }
 }
 
+/** 统一进度跟踪器（assets/job-tracker.js，先于本模块加载）。 */
+function examJobTracker() {
+  return (typeof window !== 'undefined' && window.PBJobTracker) || null;
+}
+
+/** 走统一弹窗的考试任务：keys-solve / grade-objective / grade-ai（卷卡生成 artifact 维持原轮询）。 */
+function examTrackedJobMeta(key) {
+  if (key === 'keys-solve') return { title: '批量解析答案', kind: '考试 · AI 解析', targetStage: 'keys' };
+  if (key === 'grade-objective') return { title: '客观题自动判分', kind: '考试 · 判分', targetStage: 'grading' };
+  if (key === 'grade-ai') return { title: 'AI 判分', kind: '考试 · 判分', targetStage: 'grading' };
+  return null;
+}
+
+function inferExamJobKey(task) {
+  const ctx = task?.context || {};
+  if (ctx.jobKey) return ctx.jobKey;
+  const type = task?.job?.type || '';
+  if (type === 'exam-keys') return 'keys-solve';
+  if (type === 'exam-grade') return 'grade-objective';
+  return '';
+}
+
+/** 打开考试页时，把 tracker 里仍在运行的该考试任务回填到页面内状态（按钮/进度条）。 */
+function syncExamTrackerTasks() {
+  const tracker = examJobTracker();
+  if (!tracker) return;
+  const active = tracker.tasks.filter((task) => task.source === 'exam' && !task.settled && (task.context?.examId || task.job?.examId) === S.examId);
+  for (const task of active) {
+    const job = task.job || { id: task.id, status: task.status, percent: task.percent, stage: task.stage };
+    S.jobs[task.id] = job;
+    const key = inferExamJobKey(task);
+    if (key === 'keys-solve') S.activeJobs.keysSolve = task.id;
+    else if (key === 'grade-objective') S.activeJobs.gradeObjective = task.id;
+    else if (key === 'grade-ai') S.activeJobs.gradeAi = task.id;
+  }
+}
+
 function startJobPoll(key, jobId, onDone) {
   stopPoll(key);
+  const tracker = examJobTracker();
+  const meta = examTrackedJobMeta(key);
+  if (tracker && meta) {
+    const examId = S.examId;
+    const examTitle = S.detail?.exam?.title || S.detail?.title || '';
+    const title = examTitle ? `${meta.title} · ${examTitle}` : meta.title;
+    const finish = (job) => {
+      const finalJob = job || { id: jobId, status: 'failed', error: '任务失败' };
+      S.jobs[jobId] = finalJob;
+      updateJobProgress(jobId, finalJob);
+      void (async () => {
+        try { await onDone(finalJob); } catch (error) { toast(`刷新失败：${errorMessage(error)}`, 'bad'); }
+      })();
+    };
+    tracker.begin({
+      source: 'exam',
+      key: `exam-${key}-${jobId}`,
+      id: jobId,
+      title,
+      kind: meta.kind,
+      context: { examId, examTitle, jobKey: key, targetStage: meta.targetStage, stage: S.stage },
+      status: 'running',
+      stage: key === 'keys-solve' ? '解析中' : (key === 'grade-ai' ? 'AI 判分中' : '客观题判分中'),
+      indeterminate: true,
+      cancelable: true,
+      onProgress(job) { S.jobs[jobId] = job; updateJobProgress(jobId, job); },
+      onDone(job) { finish(job); },
+      onFail(job, task) { finish(job || { id: jobId, status: 'failed', error: task?.error || '任务失败' }); },
+      onCancelled(job) { finish(job || { id: jobId, status: 'cancelled' }); }
+    });
+    return;
+  }
   const entry = { timer: null, tries: 0, jobId, onDone, alive: true };
   polls.set(key, entry);
   const tick = async () => {
@@ -494,6 +564,13 @@ function startJobPoll(key, jobId, onDone) {
 
 async function cancelJob(jobId) {
   if (!jobId) return;
+  const tracker = examJobTracker();
+  const task = tracker?.findByJobId(jobId) || null;
+  if (task && !task.settled) {
+    await tracker.cancelTask(task);
+    if (task.cancelError) toast(`取消失败：${task.cancelError}`, 'bad');
+    return;
+  }
   try {
     await request(`${API_V2}/jobs/${encodeURIComponent(jobId)}/actions/cancel`, { method: 'POST', body: {} });
     toast('已请求取消任务', 'info');
@@ -4736,6 +4813,57 @@ function init() {
   window.addEventListener('beforeunload', () => { stopPolls(); });
   if (window.location.hash.startsWith('#/exams') && !viewRoot.hidden) handleRoute(parseExamHash(), { force: true });
 }
+
+/** 刷新后恢复的考试任务：收尾时按任务类型刷新当前考试页数据。 */
+function refreshExamAfterRestoredTask(task) {
+  const ctx = task.context || {};
+  const examId = ctx.examId || task.job?.examId || '';
+  if (!examId || S.view !== 'exam' || S.examId !== examId) return;
+  const job = task.job || { id: task.id, status: task.status, error: task.error };
+  S.jobs[task.id] = job;
+  updateJobProgress(task.id, job);
+  const key = inferExamJobKey(task);
+  if (key === 'keys-solve') {
+    if (S.activeJobs.keysSolve === task.id) delete S.activeJobs.keysSolve;
+    void (async () => {
+      try { await loadDetail({ syncForm: false }); await loadKeys(); render(); }
+      catch (error) { toast(`刷新失败：${errorMessage(error)}`, 'bad'); }
+    })();
+  } else if (key === 'grade-objective' || key === 'grade-ai') {
+    const activeKey = key === 'grade-objective' ? 'gradeObjective' : 'gradeAi';
+    if (S.activeJobs[activeKey] === task.id) delete S.activeJobs[activeKey];
+    void (async () => {
+      try {
+        await loadDetail({ syncForm: false });
+        await Promise.all([loadGrade(), loadResults(), loadEstimate()]);
+        if (key === 'grade-ai' && S.grading.tab === 'manual') await loadQueue();
+        render();
+      } catch (error) { toast(`刷新失败：${errorMessage(error)}`, 'bad'); }
+    })();
+  }
+}
+
+function registerExamJobSource() {
+  const tracker = examJobTracker();
+  if (!tracker) return;
+  tracker.registerSource('exam', {
+    restoreSync() { syncExamTrackerTasks(); },
+    onSettled(task) { refreshExamAfterRestoredTask(task); },
+    viewResult(task) {
+      const ctx = task.context || {};
+      const examId = ctx.examId || task.job?.examId || '';
+      if (!examId) return;
+      const jobType = task.job?.type || '';
+      const stage = ctx.targetStage || (jobType === 'exam-keys' ? 'keys' : (jobType === 'exam-grade' ? 'grading' : (ctx.stage || 'keys')));
+      const hash = `#/exams/${encodeURIComponent(examId)}/${stage}`;
+      if (window.location.hash !== hash) { window.location.hash = hash; return; }
+      if (S.view === 'exam' && S.examId === examId) handleRoute({ examId, stage }, { force: true });
+    }
+  });
+}
+
+// 模块执行期即注册（早于 DOMContentLoaded 后的 tracker 恢复流程）
+registerExamJobSource();
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
 else init();

@@ -133,19 +133,32 @@ export async function renderPdfPages(pdfFile, pagesDir, { dpi = RENDER_DPI } = {
     return files.map((name) => path.join(pagesDir, name));
 }
 
-/** 现有 pdf_figures.py 提取 PDF 内嵌图精确坐标与宽度。 */
+/** 模型 bbox 与本地候选归一化 bbox 的最大边偏差阈值：超过即认为"不一致"，按模型 bbox 重新裁切。 */
+const BBOX_DRIFT_TOL = 0.08;
+
+/** 现有 pdf_figures.py 提取 PDF 内嵌图精确坐标与宽度；整页扫描图（不算题图）单独返回。 */
 export async function extractPdfFigures(pdfFile, { dpi = RENDER_DPI } = {}) {
     const parsed = parseJsonFromStdout(await runScript(path.join(TOOLS_IMAGE, 'pdf_figures.py'), [pdfFile, '--dpi', String(dpi)], { timeout: 120000, bin: pymupdfBin() }));
     const pages = Array.isArray(parsed?.figures) ? parsed.figures : [];
+    const fullPage = Array.isArray(parsed?.full_page) ? parsed.full_page : [];
     return {
         dpi: Number(parsed?.dpi) || dpi,
         pageSizePt: Array.isArray(parsed?.page_size_pt) ? parsed.page_size_pt : null,
-        figures: pages.map((f, i) => ({ ...f, index: f.index ?? i + 1, id: `fig-${pad(f.index ?? i + 1)}` }))
+        figures: pages.map((f, i) => ({ ...f, index: f.index ?? i + 1, id: `fig-${pad(f.index ?? i + 1)}` })),
+        fullPage: fullPage.map((p) => ({
+            page: Number(p.page),
+            bbox_pt: Array.isArray(p.bbox_pt) ? p.bbox_pt : null,
+            frac_w: Number(p.frac_w) || null,
+            frac_h: Number(p.frac_h) || null,
+            frac_area: Number(p.frac_area) || null
+        }))
     };
 }
 
 /**
  * 预处理 PDF：渲染整页 + 提取候选图 + 调用 prep_image 逐个裁出候选图（供模型看/供最终复用）。
+ * 若某页的内嵌图是整页扫描图（pdf_figures 记入 full_page，且该页没有其它局部内嵌图），
+ * 改用 layout_probe.py 在渲染页上检测局部图块作为候选，避免候选是整页图、模型只能自估 bbox。
  */
 export async function preparePdfInputs({ pdfPath, workDir }) {
     ensureDir(workDir);
@@ -154,35 +167,89 @@ export async function preparePdfInputs({ pdfPath, workDir }) {
     const pageFiles = await renderPdfPages(pdfPath, pagesDir);
     if (pageFiles.length === 0) throw new Error('PDF 没有渲染出任何页面');
     const extracted = await extractPdfFigures(pdfPath);
-    const candidates = [];
+    const dpi = extracted.dpi || RENDER_DPI;
+    const raw = [];
     for (const figure of extracted.figures) {
-        const pageFile = pageFiles[figure.page - 1];
+        if (!pageFiles[figure.page - 1]) continue;
+        raw.push({
+            page: figure.page,
+            bbox_pt: figure.bbox_pt ?? null,
+            bbox_px: figure.bbox_px ?? null,
+            width_cm_pdf: Number(figure.width_cm) || null,
+            pixel_w: figure.pixel_w ?? null,
+            pixel_h: figure.pixel_h ?? null,
+            xref: figure.xref ?? null,
+            source: 'embedded'
+        });
+    }
+    const fullPagePages = [...new Set((extracted.fullPage || []).map((p) => p.page).filter((n) => Number.isFinite(n)))].sort((a, b) => a - b);
+    const embeddedPages = new Set(raw.map((c) => c.page));
+    const probedPages = [];
+    for (const pageNo of fullPagePages) {
+        if (embeddedPages.has(pageNo)) continue; // 该页另有局部内嵌图：直接用内嵌图，不重复探测
+        const pageFile = pageFiles[pageNo - 1];
         if (!pageFile) continue;
-        const id = figure.id || `fig-${pad(figure.index)}`;
+        let probe = null;
         try {
-            const crop = await prepImageFile(pageFile, candidatesDir, { name: id, crop: figure.bbox_px, dpi: extracted.dpi || RENDER_DPI });
+            const stdout = await runScript(path.join(TOOLS_IMAGE, 'layout_probe.py'), [pageFile, '--json'], { timeout: 120000 });
+            probe = parseJsonFromStdout(stdout);
+        } catch (error) {
+            probedPages.push({ page: pageNo, ok: false, error: String(error?.message ?? error) });
+            continue;
+        }
+        const boxes = Array.isArray(probe?.figures) ? probe.figures : [];
+        const ptPerPx = 72 / dpi; // 渲染页 px → pt（与 pdf_figures 的 dpi 对齐，供归一化 bbox）
+        let added = 0;
+        for (const entry of boxes) {
+            const box = [entry.x0, entry.y0, entry.x1, entry.y1].map((v) => Math.round(Number(v)));
+            if (!(box[0] < box[2] && box[1] < box[3])) continue;
+            raw.push({
+                page: pageNo,
+                bbox_pt: box.map((v) => Number((v * ptPerPx).toFixed(2))),
+                bbox_px: box,
+                width_cm_pdf: Number((((box[2] - box[0] + 1) / dpi) * 2.54).toFixed(2)),
+                pixel_w: null,
+                pixel_h: null,
+                xref: null,
+                source: 'layout_probe'
+            });
+            added += 1;
+        }
+        probedPages.push({ page: pageNo, ok: true, count: added, textH: probe?.text_h ?? null });
+    }
+    raw.sort((a, b) => (a.page - b.page)
+        || ((a.bbox_px?.[1] ?? 0) - (b.bbox_px?.[1] ?? 0))
+        || ((a.bbox_px?.[0] ?? 0) - (b.bbox_px?.[0] ?? 0)));
+    const candidates = [];
+    for (let i = 0; i < raw.length; i += 1) {
+        const figure = raw[i];
+        const id = `fig-${pad(i + 1)}`;
+        const pageFile = pageFiles[figure.page - 1];
+        try {
+            const crop = await prepImageFile(pageFile, candidatesDir, { name: id, crop: figure.bbox_px, dpi });
             if (!crop.exists) throw new Error('裁切输出不存在');
             candidates.push({
                 id,
                 page: figure.page,
-                bbox_pt: figure.bbox_pt ?? null,
-                bbox_px: figure.bbox_px ?? null,
-                width_cm_pdf: Number(figure.width_cm) || null,
+                bbox_pt: figure.bbox_pt,
+                bbox_px: figure.bbox_px,
+                width_cm_pdf: figure.width_cm_pdf,
                 width_cm: crop.widthCm,
                 width_px: crop.widthPx,
                 height_px: crop.heightPx,
-                pixel_w: figure.pixel_w ?? null,
-                pixel_h: figure.pixel_h ?? null,
-                xref: figure.xref ?? null,
+                pixel_w: figure.pixel_w,
+                pixel_h: figure.pixel_h,
+                xref: figure.xref,
+                source: figure.source,
                 file: crop.file,
                 usable: true
             });
         } catch (error) {
-            candidates.push({ id, page: figure.page, bbox_pt: figure.bbox_pt ?? null, bbox_px: figure.bbox_px ?? null, usable: false, error: String(error?.message ?? error) });
+            candidates.push({ id, page: figure.page, bbox_pt: figure.bbox_pt, bbox_px: figure.bbox_px, source: figure.source, usable: false, error: String(error?.message ?? error) });
         }
     }
     const sheet = await buildCandidateSheet({ candidates, candidatesDir, workDir });
-    return { pageFiles, pagesDir, candidatesDir, candidates, extracted, sheet, dpi: extracted.dpi || RENDER_DPI };
+    return { pageFiles, pagesDir, candidatesDir, candidates, extracted, sheet, dpi, probedPages };
 }
 
 /**
@@ -667,17 +734,31 @@ export function validateRecognition(result, { candidates = [], pageSizePt = null
                     if (figure.page != null && candidate.page !== figure.page) add('warn', 'figure-page-mismatch', `图 ${figure.id} 页码 ${figure.page} 与候选图 ${figure.ref} 的页码 ${candidate.page} 不一致`);
                     const expected = candidateNormalizedBBox(candidate, pageSizePt);
                     const diff = bboxDiff(figure.bbox, expected);
-                    if (diff != null && diff > 0.08) add('warn', 'figure-bbox-drift', `图 ${figure.id} 的 bbox 与本地候选 ${figure.ref} 偏差 ${diff.toFixed(3)}（以本地候选裁切为准）`);
+                    if (diff != null && diff > BBOX_DRIFT_TOL) add('warn', 'figure-bbox-drift', `图 ${figure.id} 的 bbox 与本地候选 ${figure.ref} 偏差 ${diff.toFixed(3)}（不一致，按模型 bbox 重新裁切）`);
                 }
             } else if (figure.ref === 'page' || figure.ref === '') {
                 if (!figure.bbox) add('error', 'figure-missing-bbox', `图 ${figure.id} 使用页面坐标但缺少合法 bbox`);
+            }
+            // 页码/页框合法性：越界页码无法裁切，直接判错（避免 p15@8页 这类整单失败）
+            if (figure.page != null) {
+                if (!Number.isInteger(figure.page) || figure.page < 1 || (pageCount > 0 && figure.page > pageCount)) {
+                    add('error', 'figure-page-out-of-range', `图 ${figure.id} 的 page=${figure.page} 超出页码范围 1..${pageCount || '?'}`);
+                }
+            } else if (figure.bbox || figure.ref === 'page' || figure.ref === '') {
+                add('error', 'figure-missing-page', `图 ${figure.id} 缺少合法页码 page`);
+            }
+            if (figure.bbox) {
+                const bw = figure.bbox[2] - figure.bbox[0];
+                const bh = figure.bbox[3] - figure.bbox[1];
+                if (bw < 0.01 || bh < 0.01) add('warn', 'figure-bbox-tiny', `图 ${figure.id} 的 bbox 宽高 ${bw.toFixed(3)}×${bh.toFixed(3)} 过小，疑似定位错误`);
+                else if (bw > 0.98 && bh > 0.98) add('warn', 'figure-bbox-fullpage', `图 ${figure.id} 的 bbox 几乎覆盖整页（${bw.toFixed(2)}×${bh.toFixed(2)}），疑似未定位到题图`);
             }
         } else if (result.mode === 'image_full') {
             const candidate = figure.ref && figure.ref !== 'source' ? candidateById.get(figure.ref) : null;
             if (candidate) {
                 const expected = candidate.bbox_norm ?? null;
                 const diff = bboxDiff(figure.bbox, expected);
-                if (diff != null && diff > 0.08) add('warn', 'figure-bbox-drift', `图 ${figure.id} 的 bbox 与本地候选 ${figure.ref} 偏差 ${diff.toFixed(3)}（以本地候选裁切为准）`);
+                if (diff != null && diff > BBOX_DRIFT_TOL) add('warn', 'figure-bbox-drift', `图 ${figure.id} 的 bbox 与本地候选 ${figure.ref} 偏差 ${diff.toFixed(3)}（不一致，按模型 bbox 重新裁切）`);
                 if (figure.page != null && figure.page !== 1) add('warn', 'figure-page-mismatch', `image_full 图 ${figure.id} 的 page=${figure.page} 应为 1`);
             } else if (figure.ref === 'source' || figure.ref === '') {
                 if (!figure.bbox) add('error', 'figure-missing-bbox', `图 ${figure.id} 使用 source 坐标但缺少合法 bbox`);
@@ -703,6 +784,9 @@ export function validateRecognition(result, { candidates = [], pageSizePt = null
             if (!pages.has(page)) add('warn', 'page-map-missing', `pageMap 缺少第 ${page} 页`);
         }
         for (const entry of result.pageMap) {
+            if (pageCount > 0 && (!Number.isFinite(entry.page) || entry.page < 1 || entry.page > pageCount)) {
+                add('warn', 'page-map-page-out-of-range', `pageMap 页码 ${entry.page} 超出页码范围 1..${pageCount}`);
+            }
             for (const pid of entry.problemIds) if (!problemById.has(pid)) add('warn', 'page-map-unknown-problem', `pageMap 第 ${entry.page} 页引用不存在的题 ${pid}`);
         }
         for (const problem of result.problems) {
@@ -789,59 +873,83 @@ export async function materializeProblems({ result, outRoot, prepared, options =
             try {
                 if (result.mode === 'pdf_full') {
                     const candidate = figure.ref && figure.ref !== 'page' ? candidateById.get(figure.ref) : null;
-                    if (candidate && candidate.usable && candidate.file && !usedCandidates.has(candidate.id)) {
-                        usedCandidates.add(candidate.id);
-                        cropped = {
-                            file: path.join(figDir, `${qName}.png`),
-                            widthCm: candidate.width_cm,
-                            widthPx: candidate.width_px,
-                            heightPx: candidate.height_px
-                        };
-                        fs.copyFileSync(candidate.file, cropped.file);
-                        cropFrom = `candidate:${candidate.id}`;
-                    } else if (candidate && usedCandidates.has(candidate.id)) {
+                    if (candidate && usedCandidates.has(candidate.id)) {
                         error = `候选图 ${candidate.id} 已被前面的题目占用`;
-                    } else if (figure.bbox && figure.page != null && pageFiles[figure.page - 1]) {
-                        const pageFile = pageFiles[figure.page - 1];
-                        const size = readPngSize(pageFile);
-                        const bbox = figure.bbox;
-                        const px = [
-                            Math.floor(bbox[0] * size.width), Math.floor(bbox[1] * size.height),
-                            Math.ceil(bbox[2] * size.width), Math.ceil(bbox[3] * size.height)
-                        ];
-                        const cut = await prepImageFile(pageFile, figDir, { name: qName, crop: px, dpi });
-                        cropped = cut;
-                        cropFrom = `model-bbox:page-${figure.page}`;
                     } else {
-                        error = '既无可用本地候选图，也无合法页内 bbox';
+                        // 模型返回的 bbox 与本地候选（自估）不一致时，以模型返回的结果重新裁切组装；
+                        // 一致（或模型未给 bbox）时直接复用本地候选裁图。
+                        const candNorm = candidate ? candidateNormalizedBBox(candidate, pageSizePt) : null;
+                        const drift = figure.bbox && candNorm ? bboxDiff(figure.bbox, candNorm) : null;
+                        const modelWins = figure.bbox != null && (drift == null || drift > BBOX_DRIFT_TOL);
+                        if (modelWins && figure.page != null && pageFiles[figure.page - 1]) {
+                            const pageFile = pageFiles[figure.page - 1];
+                            const size = readPngSize(pageFile);
+                            const bbox = figure.bbox;
+                            const px = [
+                                Math.floor(bbox[0] * size.width), Math.floor(bbox[1] * size.height),
+                                Math.ceil(bbox[2] * size.width), Math.ceil(bbox[3] * size.height)
+                            ];
+                            const cut = await prepImageFile(pageFile, figDir, { name: qName, crop: px, dpi });
+                            cropped = cut;
+                            cropFrom = `model-bbox:page-${figure.page}`;
+                        } else if (candidate && candidate.usable && candidate.file && !usedCandidates.has(candidate.id)) {
+                            usedCandidates.add(candidate.id);
+                            cropped = {
+                                file: path.join(figDir, `${qName}.png`),
+                                widthCm: candidate.width_cm,
+                                widthPx: candidate.width_px,
+                                heightPx: candidate.height_px
+                            };
+                            fs.copyFileSync(candidate.file, cropped.file);
+                            cropFrom = `candidate:${candidate.id}`;
+                        } else if (figure.bbox && figure.page != null && pageFiles[figure.page - 1]) {
+                            const pageFile = pageFiles[figure.page - 1];
+                            const size = readPngSize(pageFile);
+                            const bbox = figure.bbox;
+                            const px = [
+                                Math.floor(bbox[0] * size.width), Math.floor(bbox[1] * size.height),
+                                Math.ceil(bbox[2] * size.width), Math.ceil(bbox[3] * size.height)
+                            ];
+                            const cut = await prepImageFile(pageFile, figDir, { name: qName, crop: px, dpi });
+                            cropped = cut;
+                            cropFrom = `model-bbox:page-${figure.page}`;
+                        } else {
+                            error = '既无可用本地候选图，也无合法页内 bbox';
+                        }
                     }
                 } else if (result.mode === 'image_full') {
                     const candidate = figure.ref && figure.ref !== 'source' ? candidateById.get(figure.ref) : null;
-                    if (candidate && candidate.usable && candidate.file && !usedCandidates.has(candidate.id)) {
-                        usedCandidates.add(candidate.id);
-                        cropped = {
-                            file: path.join(figDir, `${qName}.png`),
-                            widthCm: candidate.width_cm,
-                            widthPx: candidate.width_px,
-                            heightPx: candidate.height_px
-                        };
-                        fs.copyFileSync(candidate.file, cropped.file);
-                        cropFrom = `image-candidate:${candidate.id}`;
-                    } else if (candidate && usedCandidates.has(candidate.id)) {
+                    if (candidate && usedCandidates.has(candidate.id)) {
                         error = `候选图 ${candidate.id} 已被前面的题目占用`;
-                    } else if (figure.bbox) {
-                        if (!sourceImage || !fs.existsSync(sourceImage)) throw new Error('缺少源图文件');
-                        const size = sourceSize || readPngSize(sourceImage);
-                        if (!size) throw new Error('无法读取源图尺寸');
-                        const px = [
-                            Math.floor(figure.bbox[0] * size.width), Math.floor(figure.bbox[1] * size.height),
-                            Math.ceil(figure.bbox[2] * size.width), Math.ceil(figure.bbox[3] * size.height)
-                        ];
-                        const cut = await prepImageFile(sourceImage, figDir, { name: qName, crop: px, dpi });
-                        cropped = cut;
-                        cropFrom = 'model-bbox:source';
                     } else {
-                        error = 'image_full 图既无可用本地候选，也无合法 bbox';
+                        // 同 pdf_full：模型 bbox 与候选不一致时按模型 bbox 从源图重新裁切
+                        const candNorm = candidate?.bbox_norm ?? null;
+                        const drift = figure.bbox && candNorm ? bboxDiff(figure.bbox, candNorm) : null;
+                        const modelWins = figure.bbox != null && (drift == null || drift > BBOX_DRIFT_TOL);
+                        if (modelWins) {
+                            if (!sourceImage || !fs.existsSync(sourceImage)) throw new Error('缺少源图文件');
+                            const size = sourceSize || readPngSize(sourceImage);
+                            if (!size) throw new Error('无法读取源图尺寸');
+                            const px = [
+                                Math.floor(figure.bbox[0] * size.width), Math.floor(figure.bbox[1] * size.height),
+                                Math.ceil(figure.bbox[2] * size.width), Math.ceil(figure.bbox[3] * size.height)
+                            ];
+                            const cut = await prepImageFile(sourceImage, figDir, { name: qName, crop: px, dpi });
+                            cropped = cut;
+                            cropFrom = 'model-bbox:source';
+                        } else if (candidate && candidate.usable && candidate.file && !usedCandidates.has(candidate.id)) {
+                            usedCandidates.add(candidate.id);
+                            cropped = {
+                                file: path.join(figDir, `${qName}.png`),
+                                widthCm: candidate.width_cm,
+                                widthPx: candidate.width_px,
+                                heightPx: candidate.height_px
+                            };
+                            fs.copyFileSync(candidate.file, cropped.file);
+                            cropFrom = `image-candidate:${candidate.id}`;
+                        } else {
+                            error = 'image_full 图既无可用本地候选，也无合法 bbox';
+                        }
                     }
                 } else if (result.mode === 'selection') {
                     const local = localFigures.find((f) => f.id === figure.id);
@@ -1037,10 +1145,11 @@ export async function runPdfCoreRecognition({
         candidateCount: prepared.candidates.length,
         candidateSheet: prepared.sheet ? { file: path.relative(workDir, prepared.sheet.file), count: prepared.sheet.count, cols: prepared.sheet.cols } : null,
         candidates: prepared.candidates.map((c) => ({
-            id: c.id, page: c.page, width_cm_local: c.width_cm ?? null, width_cm_pdf: c.width_cm_pdf ?? null,
+            id: c.id, page: c.page, source: c.source ?? 'embedded', width_cm_local: c.width_cm ?? null, width_cm_pdf: c.width_cm_pdf ?? null,
             width_px: c.width_px ?? null, height_px: c.height_px ?? null, usable: c.usable === true,
             file: c.file ? path.relative(workDir, c.file) : null, bbox_px: c.bbox_px ?? null
         })),
+        probedPages: prepared.probedPages ?? [],
         modelCalls: callLog,
         modelResult: result,
         validationIssues,

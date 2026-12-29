@@ -329,7 +329,7 @@ export function registerJobs(ctx, options = {}) {
                 invalidateStorageCache();
                 json(res, 202, { ok: true, job: summarize(adapter, job) });
             } catch (error) {
-                json(res, errorStatus(error, 400), { ok: false, code: error?.code ?? 'create-failed', error: String(error?.message ?? error) });
+                json(res, errorStatus(error, 400), { ok: false, code: error?.code ?? 'create-failed', error: String(error?.message ?? error), ...(error?.extra && typeof error.extra === 'object' ? error.extra : {}) });
             }
             return;
         }
@@ -500,7 +500,7 @@ export function registerJobs(ctx, options = {}) {
                     if (typeof found.adapter.format !== 'function') { json(res, 400, { ok: false, code: 'not-supported', error: '该任务不支持格式清洗' }); return; }
                     const job = await found.adapter.format(id, payload, req);
                     invalidateStorageCache();
-                    json(res, 200, { ok: true, job: summarize(found.adapter, job) });
+                    json(res, 202, { ok: true, job: summarize(found.adapter, job) });
                     return;
                 }
                 if (action === 'prep') {
@@ -530,7 +530,7 @@ export function registerJobs(ctx, options = {}) {
                 json(res, 200, { ok: true, job: summarize(found.adapter, job) });
             } catch (error) {
                 const code = error?.code ?? 'action-failed';
-                const mapped = { 'not-supported': 501, 'job-active': 409, 'legacy-job': 409, 'job-not-retryable': 409, 'job-not-cancelable': 409, 'job-not-found': 404, 'not-found': 404 }[code];
+                const mapped = { 'not-supported': 501, 'job-active': 409, 'job-busy': 409, 'legacy-job': 409, 'job-not-retryable': 409, 'job-not-cancelable': 409, 'job-not-found': 404, 'not-found': 404 }[code];
                 const status = mapped ?? errorStatus(error, 400);
                 json(res, status, { ok: false, code, error: String(error?.message ?? error) });
             }

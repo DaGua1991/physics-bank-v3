@@ -34,6 +34,7 @@ import { registerJobs } from './jobs-api.mjs';
 import { registerWorkbenchSource } from './workbench-source.mjs';
 import { registerIntake } from './intake-api.mjs';
 import { registerSolveDraft } from './solve-draft.mjs';
+import { registerSolveBatch } from './solve-batch.mjs';
 import { registerIntakeJobs } from './intake-jobs.mjs';
 import { readExternalStore, publicExternal, upsertExternalProvider, testExternalProvider, chat as modelChat, ocr as modelOcr, format as modelFormat } from './model-gateway.mjs';
 import { featuresForUser, resolveUser } from './features.mjs';
@@ -758,6 +759,7 @@ export function apply(ctx) {
     registerWorkbenchSource(ctx);
     registerIntake(ctx);
     const solveDraftJobs = registerSolveDraft(ctx);
+    const solveBatchJobs = registerSolveBatch(ctx, { log: (message) => (typeof ctx.logger?.info === 'function' ? ctx.logger.info(message) : console.log(message)) });
     const intakeJobs = registerIntakeJobs(ctx);
     registerStorageFiles(ctx);
     const judgeJobs = registerJudge(ctx);
@@ -771,7 +773,7 @@ export function apply(ctx) {
     registerReviewCard(ctx);
     registerTikz(ctx);
     registerJobs(ctx, {
-        adapters: [toolbox?.adapter, workbench?.adapter, solveDraftJobs?.adapter, intakeJobs?.adapter, judgeJobs?.adapter, cardJobs?.adapter, judgeKeyJobs?.adapter, judgeScanJobs?.adapter, ...createExamJobAdapters()].filter(Boolean)
+        adapters: [toolbox?.adapter, workbench?.adapter, solveDraftJobs?.adapter, solveBatchJobs?.adapter, intakeJobs?.adapter, judgeJobs?.adapter, cardJobs?.adapter, judgeKeyJobs?.adapter, judgeScanJobs?.adapter, ...createExamJobAdapters()].filter(Boolean)
     });
 
 

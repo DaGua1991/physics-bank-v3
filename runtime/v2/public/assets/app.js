@@ -9,6 +9,8 @@
 (() => {
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+  /** 全局 AI / 长任务进度跟踪器（assets/job-tracker.js，先于本文件加载；统一弹窗 + 悬浮条 + 刷新恢复）。 */
+  const JOB = window.PBJobTracker || null;
 
   const SPACES = { home: '首页', bank: '题库', papers: '精品卷', exams: '考试阅卷', manage: '入库', judge: '判卷', trash: '回收站', tools: '工具箱', settings: '设置' };
   // 旧深链名 → 智能入库（旧页面已下线，只把旧书签落在新入口）
@@ -92,10 +94,8 @@
     } catch { /* ignore */ }
   }
 
-  const metaPaletteState = {
-    open: false, pending: null, drag: null, data: null, contextId: '',
-    lastUndo: null, mountedInModal: false, dragAt: 0, pos: null
-  };
+  /** 工作台知识点 / 章节树的数据缓存（打开编辑框时按需加载一次）。 */
+  const metaTreeState = { data: null };
 
   const state = {
     space: 'home',
@@ -841,8 +841,10 @@
       return;
     }
     if (card === 'fast') {
-      if (fastState.busy && !window.confirm('识别任务进行中，清空会取消当前任务并清空输入，继续？')) return;
-      if (fastState.job?.id) void apiJson(`${API_V2}/intake/jobs/${encodeURIComponent(fastState.job.id)}/cancel`, { method: 'POST' }).catch(() => {});
+      const activeIntake = JOB?.findActive('intake') || null;
+      if ((fastState.busy || activeIntake) && !window.confirm('识别任务进行中，清空会取消当前任务并清空输入，继续？')) return;
+      if (activeIntake) JOB.cancelAndDismiss(activeIntake);
+      else if (fastState.job?.id) void apiJson(`${API_V2}/intake/jobs/${encodeURIComponent(fastState.job.id)}/cancel`, { method: 'POST' }).catch(() => {});
       fastState.job = null;
       fastState.busy = false;
       fastState.questions = []; fastState.activeId = ''; fastEnsureQuestion();
@@ -2349,6 +2351,19 @@
     return String(item?.answer ?? '').trim() !== '';
   }
 
+  const Q_ANALYSIS_ENV_RE = /\\begin\{djyjiexi\}([\s\S]*?)\\end\{djyjiexi\}/;
+
+  /** 是否有解析：优先看原文 djyjiexi 是否非空（原文未载入时退回 meta.analysis）。 */
+  function questionHasAnalysis(item, ctx = null) {
+    const texts = ctx ? ctx.texts : state.bank.texts;
+    const raw = texts?.[item?.id];
+    if (typeof raw === 'string') {
+      const match = raw.match(Q_ANALYSIS_ENV_RE);
+      return Boolean(match && match[1].trim() !== '');
+    }
+    return String(item?.analysis ?? '').trim() !== '';
+  }
+
   const ANSWER_SOURCE_LABEL = { human: '人工', ai: 'AI', mixed: 'AI + 人工' };
 
   /**
@@ -2440,70 +2455,7 @@
     return `<div class="q-meta-strip">${visible.join('')}</div>`;
   }
 
-  /* ------------------------- 元数据浮窗（题号搜索 + 批量更新） ------------------------- */
-
-  const META_FIELDS = ['track', 'stage', 'type', 'kind', 'review', 'source'];
-  const META_LABEL = { track: '轨道', stage: '阶段', type: '题型', kind: '种类', review: '复核', source: '来源', knowledge: '知识点', catalog: '章节' };
-
-  function metaEncode(payload) { return encodeURIComponent(JSON.stringify(payload)); }
-  function metaDecode(text) { try { return JSON.parse(decodeURIComponent(text)); } catch { return null; } }
-
-  function metaItemById(id) {
-    return state.bank.items.find((item) => item.id === id)
-      || (workbenchState.item?.id === id ? workbenchState.item : null)
-      || state.cartData.get(id)
-      || null;
-  }
-
-  function metaClone(value) { return JSON.parse(JSON.stringify(value ?? null)); }
-
-  function metaPaletteDraftFrom(item) {
-    return {
-      track: item.track || '', stage: item.stage || '', type: item.type || '',
-      kind: item.kind || '', review: item.review || '', source: item.source || '',
-      knowledge: metaClone(item.knowledge || []), catalog: metaClone(item.catalog || [])
-    };
-  }
-
-  function metaPaletteSetDirty(dirty) {
-    metaPaletteState.dirty = Boolean(dirty);
-    const label = $('#meta-palette-dirty');
-    if (label) label.textContent = !metaPaletteState.targetId ? '未选择题目' : dirty ? '有未保存修改' : '已保存';
-    const update = $('#meta-palette-update');
-    if (update) update.disabled = !metaPaletteState.targetId || !metaPaletteState.dirty || metaPaletteState.busy;
-  }
-
-  function metaKnowledgeIds(item) { return new Set((item?.knowledge || []).map((entry) => entry.id)); }
-  function metaCatalogIds(item) { return new Set((item?.catalog || []).map((entry) => entry.id)); }
-
-  function metaPaletteCurrent() {
-    const node = $('#meta-palette-current');
-    if (!node) return;
-    const draft = metaPaletteState.draft;
-    if (!metaPaletteState.targetId || !draft) { node.innerHTML = '<span class="meta-palette-hint">输入题号，或点下方结果选择题目</span>'; return; }
-    const kp = (draft.knowledge || []).map((entry) => `<span class="meta-current-kp">${escapeHtml(entry.name)}<button type="button" data-meta-remove-knowledge="${escapeHtml(entry.id)}" title="移除" aria-label="移除知识点">×</button></span>`).join('') || '<span class="meta-current-empty">未选</span>';
-    const cat = (draft.catalog || [])[0] ? `<span class="meta-current-kp">${escapeHtml(draft.catalog[0].name)}<button type="button" data-meta-remove-catalog="1" title="移除" aria-label="移除章节">×</button></span>` : '<span class="meta-current-empty">未选</span>';
-    node.innerHTML = `<div class="meta-palette-current-id"><strong>${escapeHtml(metaPaletteState.targetId)}</strong><span>${escapeHtml(draft.type || '未标')} · ${escapeHtml(draft.kind || '未标')} · ${escapeHtml(draft.track || '未标')}</span></div>
-      <div class="meta-palette-current-line"><span>来源</span><b>${escapeHtml(draft.source || '—')}</b></div>
-      <div class="meta-palette-current-line"><span>知识点</span><b>${kp}</b></div>
-      <div class="meta-palette-current-line"><span>章节</span><b>${cat}</b></div>`;
-  }
-
-  function metaPaletteRenderBasic() {
-    const box = $('#meta-palette-basic');
-    if (!box) return;
-    const draft = metaPaletteState.draft || {};
-    const stages = [...new Set(Object.values(INTAKE_STAGES).flat())];
-    const groups = [
-      ['track', '轨道', INTAKE_TRACKS],
-      ['stage', '阶段', stages],
-      ['type', '题型', ['选择题', '实验题', '计算题']],
-      ['kind', '种类', ['理论', '实验']],
-      ['review', '复核', ['未复核', '待订正', '已复核']]
-    ];
-    box.innerHTML = groups.map(([field, label, values]) => `<div class="meta-palette-group"><header>${label}</header><div class="meta-value-list">${values.map((value) => `<button type="button" class="meta-value-chip${(draft[field] || '') === value ? ' is-current' : ''}" data-meta-field="${field}" data-meta-value="${escapeHtml(value)}">${escapeHtml(value)}</button>`).join('')}</div></div>`).join('')
-      + `<div class="meta-palette-group"><header>来源</header><input id="meta-palette-source" class="meta-palette-source-input" type="text" value="${escapeHtml(draft.source || '')}" placeholder="例如：20261124作业 / 校本练习 / 某市一模" autocomplete="off"></div>`;
-  }
+  /* ---------------- 知识点 / 章节树（工作台编辑框复用，含搜索过滤） ---------------- */
 
   function metaKnowledgeRoot(point) {
     const library = point.library || (/^C\d/.test(String(point.id)) ? 'competition' : 'points');
@@ -2512,285 +2464,10 @@
     return '一轮';
   }
 
-  function metaPaletteRenderKnowledge(data) {
-    const box = $('#meta-palette-knowledge');
-    if (!box) return;
-    const points = (data?.points || []).filter((point) => point && point.id && point.name);
-    const roots = new Map([['一轮', new Map()], ['二轮', new Map()], ['竞赛', new Map()]]);
-    for (const point of points) {
-      const root = metaKnowledgeRoot(point);
-      const modules = roots.get(root) || new Map();
-      const key = (point.path || [])[0] || '未分类';
-      if (!modules.has(key)) modules.set(key, []);
-      modules.get(key).push(point);
-      roots.set(root, modules);
-    }
-    box.innerHTML = `<input id="meta-palette-kp-search" type="search" placeholder="搜索知识点名称 / 路径" autocomplete="off"><div class="meta-palette-tree" id="meta-palette-kp-tree">${[...roots.entries()].map(([root, modules]) => {
-      const total = [...modules.values()].reduce((sum, list) => sum + list.length, 0);
-      return `<details class="meta-tree-group meta-tree-root" data-meta-root="${escapeHtml(root)}"><summary>${escapeHtml(root)} <small>${total}</small></summary>${[...modules.entries()].map(([module, list]) => `<details class="meta-tree-group meta-tree-group--sub"><summary>${escapeHtml(module)} <small>${list.length}</small></summary>${list.map((point) => {
-        const library = point.library || (/^C\d/.test(String(point.id)) ? 'competition' : 'points');
-        return `<div class="meta-tree-leaf"><button type="button" data-meta-kp-id="${escapeHtml(point.id)}" data-meta-kp-name="${escapeHtml(point.name)}" data-meta-kp-path="${escapeHtml((point.path || []).join(' / '))}" data-meta-kp-library="${escapeHtml(library)}" title="${escapeHtml((point.path || []).join(' / '))}">${escapeHtml(point.name)}</button><small>${escapeHtml((point.path || []).slice(1).join(' / '))}</small></div>`;
-      }).join('')}</details>`).join('')}</details>`;
-    }).join('')}</div>`;
-  }
-
-  function metaPaletteRenderCatalog(data) {
-    const box = $('#meta-palette-catalog');
-    if (!box) return;
-    const books = Array.isArray(data?.books) ? data.books : [];
-    box.innerHTML = `<input id="meta-palette-cat-search" type="search" placeholder="搜索章节 / 小节" autocomplete="off"><div class="meta-palette-tree" id="meta-palette-cat-tree">${books.map((book) => `<details class="meta-tree-group"><summary>${escapeHtml(book.name)}</summary>${(book.chapters || []).map((chapter) => `<details class="meta-tree-group meta-tree-group--sub"><summary>${escapeHtml(chapter.name)}</summary>${(chapter.sections || []).map((section) => {
-      const path = [book.name, chapter.name, section.name];
-      return `<div class="meta-tree-leaf"><button type="button" data-meta-cat-id="${escapeHtml(section.id)}" data-meta-cat-name="${escapeHtml(section.name)}" data-meta-cat-path="${escapeHtml(path.join(' / '))}" title="${escapeHtml(path.join(' / '))}">${escapeHtml(section.name)}</button></div>`;
-    }).join('')}</details>`).join('')}</details>`).join('')}</div>`;
-  }
-
-  function metaPaletteMarkCurrent() {
-    const draft = metaPaletteState.draft;
-    if (!draft) return;
-    const kpIds = new Set((draft.knowledge || []).map((entry) => entry.id));
-    const catIds = new Set((draft.catalog || []).map((entry) => entry.id));
-    $$('#meta-palette-kp-tree .meta-tree-leaf button').forEach((button) => {
-      const on = kpIds.has(button.dataset.metaKpId);
-      button.classList.toggle('is-current', on);
-      if (on) {
-        let group = button.closest('details');
-        while (group) { group.open = true; group = group.parentElement?.closest('details') || null; }
-      }
-    });
-    $$('#meta-palette-cat-tree .meta-tree-leaf button').forEach((button) => {
-      const on = catIds.has(button.dataset.metaCatId);
-      button.classList.toggle('is-current', on);
-      if (on) { const group = button.closest('details'); if (group) group.open = true; }
-    });
-    metaPaletteRenderBasic();
-  }
-
-  function metaPaletteSelect(item) {
-    if (!item) return;
-    metaPaletteState.targetId = item.id;
-    metaPaletteState.item = item;
-    metaPaletteState.draft = metaPaletteDraftFrom(item);
-    metaPaletteState.original = metaPaletteDraftFrom(item);
-    metaPaletteState.dirty = false;
-    metaPaletteState.undo = null;
-    const input = $('#meta-palette-id-search');
-    if (input) input.value = item.id;
-    const results = $('#meta-palette-search-results');
-    if (results) { results.hidden = true; results.innerHTML = ''; }
-    metaPaletteCurrent();
-    metaPaletteMarkCurrent();
-    metaPaletteSetDirty(false);
-    const body = $('#meta-palette-body');
-    if (body) body.scrollTop = 0;
-    window.setTimeout(() => {
-      document.querySelector('#meta-palette-kp-tree .is-current')?.scrollIntoView({ block: 'nearest' });
-      document.querySelector('#meta-palette-cat-tree .is-current')?.scrollIntoView({ block: 'nearest' });
-    }, 60);
-  }
-
-  async function metaPaletteSearch(term) {
-    const results = $('#meta-palette-search-results');
-    if (!results) return;
-    const query = String(term || '').trim();
-    if (query === '') { results.hidden = true; results.innerHTML = ''; return; }
-    try {
-      const data = await apiJson(`${API_V2}/items?q=${encodeURIComponent(query)}&page=1&pageSize=8`);
-      const items = Array.isArray(data.items) ? data.items : [];
-      results.hidden = false;
-      results.innerHTML = items.length === 0 ? '<div class="meta-search-empty">没搜到题目</div>' : items.map((item, index) => `<button type="button" data-meta-pick="${index}"><strong>${escapeHtml(item.id)}</strong><span>${escapeHtml(item.type || '')} · ${escapeHtml(String(item.excerpt || '').replace(/\s+/g, ' ').slice(0, 46))}</span></button>`).join('');
-      results._items = items;
-    } catch (error) {
-      results.hidden = false;
-      results.innerHTML = `<div class="meta-search-empty">${escapeHtml(error?.message ?? error)}</div>`;
-    }
-  }
-
-  function metaPaletteDraftPatch() {
-    const draft = metaPaletteState.draft;
-    const original = metaPaletteState.original;
-    if (!draft || !original) return {};
-    const patch = {};
-    for (const field of META_FIELDS) if ((draft[field] || '') !== (original[field] || '')) patch[field] = draft[field];
-    if (JSON.stringify(draft.knowledge) !== JSON.stringify(original.knowledge)) patch.knowledge = draft.knowledge;
-    if (JSON.stringify(draft.catalog) !== JSON.stringify(original.catalog)) patch.catalog = draft.catalog;
-    return patch;
-  }
-
-  function metaPaletteSyncDirty() {
-    metaPaletteSetDirty(Object.keys(metaPaletteDraftPatch()).length > 0);
-  }
-
-  function metaPaletteReset() {
-    metaPaletteState.targetId = '';
-    metaPaletteState.item = null;
-    metaPaletteState.draft = null;
-    metaPaletteState.original = null;
-    metaPaletteState.dirty = false;
-    metaPaletteState.busy = false;
-    metaPaletteState.undo = null;
-    const input = $('#meta-palette-id-search');
-    if (input) input.value = '';
-    const results = $('#meta-palette-search-results');
-    if (results) { results.hidden = true; results.innerHTML = ''; results._items = []; }
-    const current = $('#meta-palette-current');
-    if (current) current.innerHTML = '<span class="meta-palette-hint">输入题号，或点下方结果选择题目</span>';
-    metaPaletteRenderBasic();
-    $$('#meta-palette-kp-tree .is-current, #meta-palette-cat-tree .is-current').forEach((node) => node.classList.remove('is-current'));
-    $$('#meta-palette-kp-tree details, #meta-palette-cat-tree details').forEach((node) => { node.open = false; });
-    metaPaletteSwitch('basic');
-    const body = $('#meta-palette-body'); if (body) body.scrollTop = 0;
-    metaPaletteSetDirty(false);
-  }
-
-  async function metaPaletteUpdate() {
-    const patch = metaPaletteDraftPatch();
-    if (!metaPaletteState.targetId || Object.keys(patch).length === 0) return;
-    metaPaletteState.busy = true;
-    metaPaletteSetDirty(metaPaletteState.dirty);
-    const button = $('#meta-palette-update'); if (button) { button.disabled = true; button.textContent = '更新中…'; }
-    const id = metaPaletteState.targetId;
-    try {
-      const result = await apiJson(`${API_PREFIX}/items/update`, { method: 'POST', body: { ids: [id], patch } });
-      if (result.ok !== true) throw new Error(result.message || result.error || '更新失败');
-      const item = metaItemById(id) || metaPaletteState.item;
-      if (item) Object.assign(item, patch);
-      if (item) {
-        metaPaletteRefreshCard(id, item);
-        if (workbenchState.item?.id === id) { renderWorkbenchSelected(); workbenchRenderKatex(); }
-      }
-      metaPaletteState.item = item || metaPaletteState.item;
-      metaPaletteState.original = metaPaletteDraftFrom(metaPaletteState.draft);
-      metaPaletteState.undo = { id, patch: metaClone(metaPaletteState.original), dirty: true };
-      window.dispatchEvent(new CustomEvent('pb3:item-saved', { detail: { id, review: item?.review ?? patch.review ?? '' } }));
-      showToast(`已更新 ${id} 的元数据，浮窗已复位`);
-      metaPaletteReset();
-    } catch (error) {
-      showToast(`更新失败：${error?.message ?? error}`);
-    } finally {
-      metaPaletteState.busy = false;
-      if (button) { button.disabled = false; button.textContent = '更新'; }
-      metaPaletteSetDirty(metaPaletteState.dirty);
-    }
-  }
-
-  function metaPaletteRefreshCard(id, item) {
-    const card = [...document.querySelectorAll('.q-card[data-id]')].find((node) => node.dataset.id === id);
-    const head = card?.querySelector('.q-card-head');
-    if (!head) return;
-    // 题型胶囊原位更新（题目ID 与右侧操作按钮保持不动）
-    const typeChip = head.querySelector('.q-chip--type');
-    const typeHtml = renderQuestionTypeChip(item);
-    if (typeChip) { if (typeHtml) typeChip.outerHTML = typeHtml; else typeChip.remove(); }
-    else if (typeHtml) {
-      const idNode = head.querySelector('.q-card-id');
-      if (idNode) idNode.insertAdjacentHTML('afterend', typeHtml); else head.insertAdjacentHTML('afterbegin', typeHtml);
-    }
-    // 元数据条整条原位替换
-    const strip = card.querySelector('.q-meta-strip');
-    const stripHtml = renderQuestionMeta(item);
-    if (strip) { if (stripHtml) strip.outerHTML = stripHtml; else strip.remove(); }
-    else if (stripHtml) head.insertAdjacentHTML('afterend', stripHtml);
-    const source = card.querySelector('.q-card-source');
-    if (item.source) {
-      if (source) source.textContent = `来源：${item.source}`;
-      else card.querySelector('.q-card-main')?.insertAdjacentHTML('beforeend', `<div class="q-card-source">来源：${escapeHtml(item.source)}</div>`);
-    } else if (source) source.remove();
-  }
-
-  function metaPaletteToggleScalar(field, value) {
-    if (!metaPaletteState.draft) return;
-    metaPaletteState.draft[field] = (metaPaletteState.draft[field] || '') === value ? '' : value;
-    metaPaletteSyncDirty();
-    metaPaletteRenderBasic();
-    metaPaletteCurrent();
-  }
-
-  function metaPaletteToggleKnowledge(button) {
-    if (!metaPaletteState.draft) return;
-    const id = button.dataset.metaKpId;
-    const current = metaPaletteState.draft.knowledge || [];
-    const exists = current.some((entry) => entry.id === id);
-    if (exists) {
-      metaPaletteState.draft.knowledge = current.filter((entry) => entry.id !== id);
-    } else {
-      if (current.length >= 3) { showToast('知识点已满 3 个，先移除一个'); return; }
-      metaPaletteState.draft.knowledge = [...current, {
-        id, name: button.dataset.metaKpName || id, path: String(button.dataset.metaKpPath || '').split(' / ').filter(Boolean),
-        library: button.dataset.metaKpLibrary || 'points'
-      }];
-    }
-    metaPaletteSyncDirty();
-    metaPaletteCurrent();
-    metaPaletteMarkCurrent();
-  }
-
-  function metaPaletteToggleCatalog(button) {
-    if (!metaPaletteState.draft) return;
-    const id = button.dataset.metaCatId;
-    const current = (metaPaletteState.draft.catalog || [])[0];
-    if (current?.id === id) metaPaletteState.draft.catalog = [];
-    else metaPaletteState.draft.catalog = [{ id, name: button.dataset.metaCatName || id, path: String(button.dataset.metaCatPath || '').split(' / ').filter(Boolean) }];
-    metaPaletteSyncDirty();
-    metaPaletteCurrent();
-    metaPaletteMarkCurrent();
-  }
-
-  async function metaPaletteRemoveKnowledge(id) {
-    if (!metaPaletteState.draft) return;
-    metaPaletteState.draft.knowledge = (metaPaletteState.draft.knowledge || []).filter((entry) => entry.id !== id);
-    metaPaletteSyncDirty();
-    metaPaletteCurrent();
-    metaPaletteMarkCurrent();
-  }
-
-  function metaPaletteRemoveCatalog() {
-    if (!metaPaletteState.draft) return;
-    metaPaletteState.draft.catalog = [];
-    metaPaletteSyncDirty();
-    metaPaletteCurrent();
-    metaPaletteMarkCurrent();
-  }
-
-  async function metaPaletteLoadData() {
-    if (metaPaletteState.data) return;
+  async function loadMetaTreeData() {
+    if (metaTreeState.data) return;
     const [knowledge, catalog] = await Promise.all([apiJson(`${API_PREFIX}/knowledge-points`), apiJson(`${API_PREFIX}/catalog`)]);
-    metaPaletteState.data = { knowledge, catalog };
-    metaPaletteRenderKnowledge(knowledge);
-    metaPaletteRenderCatalog(catalog);
-    metaPaletteMarkCurrent();
-  }
-
-  function metaPaletteOpen() {
-    const panel = $('#meta-palette');
-    if (!panel) return;
-    metaPaletteMount();
-    // 与试题栏抽屉互斥：一次只开一个右侧抽屉
-    if (state.drawerOpen) closeDrawer({ silent: true });
-    metaPaletteState.open = true;
-    panel.hidden = false;
-    // 先显示再下一帧加 is-open，触发抽屉滑入动画（与 .cart-drawer 一致）
-    window.requestAnimationFrame(() => panel.classList.add('is-open'));
-    const scrim = $('#meta-palette-scrim'); if (scrim) scrim.hidden = false;
-    $('#meta-palette-toggle')?.classList.add('is-open');
-    void metaPaletteLoadData().catch((error) => showToast(`知识点/章节读取失败：${error?.message ?? error}`));
-    if (metaPaletteState.targetId) { metaPaletteCurrent(); metaPaletteMarkCurrent(); }
-  }
-
-  function metaPaletteClose() {
-    metaPaletteState.open = false;
-    const panel = $('#meta-palette');
-    if (panel) {
-      panel.classList.remove('is-open');
-      window.setTimeout(() => { if (!metaPaletteState.open) panel.hidden = true; }, 460);
-    }
-    const scrim = $('#meta-palette-scrim'); if (scrim) scrim.hidden = true;
-    $('#meta-palette-toggle')?.classList.remove('is-open');
-    const results = $('#meta-palette-search-results'); if (results) results.hidden = true;
-  }
-
-  function metaPaletteSwitch(tab) {
-    $$('#meta-palette [data-meta-tab]').forEach((button) => button.classList.toggle('is-active', button.dataset.metaTab === tab));
-    $$('#meta-palette [data-meta-pane]').forEach((pane) => { pane.hidden = pane.dataset.metaPane !== tab; });
+    metaTreeState.data = { knowledge, catalog };
   }
 
   const metaTreeSearchText = new WeakMap();
@@ -2806,7 +2483,7 @@
     return text;
   }
 
-  function metaPaletteFilterTree(input, tree) {
+  function filterMetaTree(input, tree) {
     if (!tree) return;
     const term = String(input?.value || '').trim().toLowerCase();
     const matchedGroups = new Set();
@@ -2837,7 +2514,7 @@
     const run = () => {
       metaTreeSearchTimers.delete(input);
       if (metaTreeSearchComposing.has(input)) return;
-      metaPaletteFilterTree(input, tree);
+      filterMetaTree(input, tree);
     };
     if (immediate) { run(); return; }
     metaTreeSearchTimers.set(input, window.setTimeout(run, 60));
@@ -2854,19 +2531,6 @@
       if (event.isComposing || metaTreeSearchComposing.has(input)) return;
       scheduleMetaTreeFilter(input, getTree(), String(input.value ?? '') === '');
     });
-  }
-
-  function metaPaletteMount() {
-    const panel = $('#meta-palette');
-    const toggle = $('#meta-palette-toggle');
-    if (!panel) return;
-    const modal = $('#edit-modal');
-    const inModal = Boolean(modal && !modal.hidden && (modal.open || modal.hasAttribute('open')));
-    const host = inModal ? (modal.querySelector('.edit-modal') ?? modal) : document.body;
-    if (host && panel.parentElement !== host) host.appendChild(panel);
-    if (toggle && host && toggle.parentElement !== host) host.appendChild(toggle);
-    panel.classList.toggle('is-in-modal', inModal);
-    toggle?.classList.toggle('is-in-modal', inModal);
   }
 
   function renderAiAnswerBadge(item) {
@@ -3442,9 +3106,9 @@
     }
   }
 
-  // 知识点 / 章节树：完全复用元数据浮窗的结构（分组 details + meta-tree-leaf）与筛选逻辑
+  // 知识点 / 章节树：分组 details + meta-tree-leaf 结构，配合 metaTreeState 缓存与筛选逻辑
   function renderWorkbenchTrees() {
-    const data = metaPaletteState.data;
+    const data = metaTreeState.data;
     if (!data) return;
     const kpBox = $('#wb-kp-tree');
     if (kpBox) {
@@ -3610,7 +3274,6 @@
     // 停掉源码自动预览与求解轮询，避免清除后回写。
     window.clearTimeout(source?.timer);
     workbenchSolveReset();
-    try { if (typeof metaPaletteSelect === 'function') metaPaletteSelect(null); } catch { /* ignore */ }
 
     workbenchState.selectedId = null;
     workbenchState.item = null;
@@ -3929,7 +3592,6 @@
     workbenchState.dirty = false;
     workbenchSolveReset();
     renderWorkbenchList(); renderWorkbenchSelected(); updateEditBar(); updateEditModalChrome();
-    if (typeof metaPaletteSelect === 'function') metaPaletteSelect(workbenchState.item);
     if (open) await openWorkbenchModal();
     else if (isEditModalOpen()) await loadWorkbenchSource();
     if (workbenchState.adapter === 'bank') {
@@ -4014,9 +3676,8 @@
       modal.setAttribute('open', '');
     }
     updateEditModalChrome();
-    metaPaletteMount();
     void loadWorkbenchProviders();
-    void metaPaletteLoadData().then(() => renderWorkbenchTrees()).catch((error) => showToast(`知识点/章节读取失败：${error?.message ?? error}`));
+    void loadMetaTreeData().then(() => renderWorkbenchTrees()).catch((error) => showToast(`知识点/章节读取失败：${error?.message ?? error}`));
     await loadWorkbenchSource();
   }
 
@@ -4055,7 +3716,6 @@
       modal.hidden = true;
     }
     ensureManageCropPanelVisible();
-    window.setTimeout(() => metaPaletteMount(), 0);
     workbenchState.reviewCard = false;
     try { editModalState.trigger?.focus?.(); } catch { /* ignore */ }
     if (!options.silent) void loadStagingTrack();
@@ -4109,7 +3769,6 @@
       workbenchState.original = null;
       workbenchState.dirty = false;
       workbenchState.source = emptyWorkbenchSource();
-      try { if (typeof metaPaletteSelect === 'function') metaPaletteSelect(null); } catch { /* ignore */ }
       configCache = null;
       refreshDashboard({ silent: true });
       // 无论当前是否在题库页都刷新题库缓存/题卡，切回题库或后台可见题卡即时反映入库结果。
@@ -4279,6 +3938,7 @@
       if (onMask) closeWorkbenchModal();
     });
     $('#bank-batch-edit')?.addEventListener('click', () => { void openBankEditModal([...state.cart]); });
+    $('#bank-solve-batch')?.addEventListener('click', () => { void solveBatchOpenForBank(); });
     $('#staging-drawer-open')?.addEventListener('click', openStagingDrawer);
     $('#staging-drawer-close')?.addEventListener('click', closeStagingDrawer);
     $('#stg-track-refresh')?.addEventListener('click', () => { void loadStagingTrack(); });
@@ -4618,58 +4278,96 @@
       <div class="workbench-solve-actions"><button class="btn btn--primary btn--sm" type="button" data-wb-solve-apply>应用并保存</button><button class="btn btn--ghost btn--sm" type="button" data-wb-solve-preview>查看完整解析</button></div>`;
   }
 
+  /** 工作台求解完成/失败/取消后同步编辑框内状态；仅在仍选中同一题时刷新界面。 */
+  function workbenchSolveSettleState(itemId, partial) {
+    const currentId = workbenchState.selectedId;
+    const currentTaskId = workbenchState.solve.taskId;
+    if (currentId === itemId) {
+      workbenchState.solve = { ...workbenchState.solve, ...partial };
+      updateWorkbenchSolveButton();
+      renderWorkbenchSolve();
+    } else if (partial.taskId && currentTaskId === partial.taskId) {
+      workbenchState.solve = { ...workbenchState.solve, ...partial };
+    }
+  }
+
   async function workbenchSolveStart() {
     if (!workbenchState.item || workbenchState.solve.busy) return;
     const itemId = workbenchState.selectedId;
     const providerId = $('#wb-provider')?.value ?? '';
     if (!providerId) { showToast('请先配置外部模型'); return; }
+    const existing = JOB?.findActive('solve', (task) => task.context?.bankId === itemId);
+    if (existing) { JOB.openTaskKey(existing.key); return; }
     workbenchState.solve = { taskId: '', status: 'queued', result: null, error: '', timer: 0, busy: true, startedAt: Date.now() };
     updateWorkbenchSolveButton(); workbenchSolveStatus('正在创建求解任务…');
+    const handle = JOB.begin({
+      source: 'solve',
+      title: `模型求解 · ${itemId}`,
+      kind: 'AI 求解',
+      context: { bankId: itemId, name: itemId },
+      onProgress(job) {
+        const percent = Number(job?.percent ?? job?.progress?.percent ?? 0) || 0;
+        const stage = job?.stage || (typeof job?.progress === 'object' ? job?.progress?.stage : '') || '求解中';
+        if (job?.id) workbenchState.solve.taskId = job.id;
+        workbenchState.solve.status = job?.status || 'running';
+        if (workbenchState.selectedId === itemId) {
+          workbenchSolveStatus(`求解中 · 已耗时 ${workbenchSolveElapsed()} · ${stage}${percent ? ` · ${Math.round(percent)}%` : ''}`);
+          updateWorkbenchSolveButton();
+        }
+      },
+      onDone(job) {
+        workbenchSolveSettleState(itemId, { busy: false, status: 'done', result: job?.result ?? null, error: '', taskId: job?.id || workbenchState.solve.taskId });
+      },
+      onFail(job, task) {
+        workbenchSolveSettleState(itemId, { busy: false, status: 'failed', error: task?.error || job?.error || '求解失败' });
+      },
+      onCancelled(job) {
+        workbenchSolveSettleState(itemId, { busy: false, status: 'cancelled', error: '已取消', taskId: job?.id || workbenchState.solve.taskId });
+      },
+      viewResult(task) { void workbenchViewSolveResult(task); }
+    });
     try {
       const result = await apiJson(`${API_V2}/jobs`, { method: 'POST', body: { type: 'solve', kind: 'solve', itemId, providerId } });
       if (result.ok !== true) throw new Error(result.error || '创建任务失败');
       workbenchState.solve.taskId = result.job.id;
       workbenchState.solve.status = result.job.status;
       workbenchSolveStatus('模型求解中…');
-      void workbenchSolvePoll(result.job.id);
+      handle.attach(result.job);
     } catch (error) {
-      workbenchState.solve.busy = false; workbenchState.solve.error = String(error?.message ?? error);
-      workbenchSolveStatus(`求解失败：${error?.message ?? error}`); updateWorkbenchSolveButton(); renderWorkbenchSolve();
+      handle.fail(error);
+      workbenchSolveSettleState(itemId, { busy: false, status: 'failed', error: String(error?.message ?? error) });
+      workbenchSolveStatus(`求解失败：${error?.message ?? error}`);
     }
   }
 
-  async function workbenchSolvePoll(id) {
-    window.clearTimeout(workbenchState.solve.timer);
-    if (workbenchState.solve.taskId !== id) return;
-    try {
-      const result = await apiJson(`${API_V2}/jobs/${encodeURIComponent(id)}`);
-      if (result.ok !== true) throw new Error(result.error || '任务读取失败');
-      const task = result.job;
-      const percent = task.progress?.percent ?? task.percent ?? 0;
-      workbenchState.solve.status = task.status;
-      workbenchSolveStatus(`${task.status === 'running' ? '求解中' : task.status} · 已耗时 ${workbenchSolveElapsed()} · ${task.stage || ''}${percent ? ` · ${percent}%` : ''}`);
-      if (task.status === 'done') {
-        workbenchState.solve.busy = false; workbenchState.solve.result = task.result; workbenchState.solve.error = '';
-        updateWorkbenchSolveButton(); renderWorkbenchSolve(); return;
-      }
-      if (task.status === 'failed' || task.status === 'cancelled') {
-        workbenchState.solve.busy = false; workbenchState.solve.error = task.error || (task.status === 'cancelled' ? '已取消' : '求解失败');
-        updateWorkbenchSolveButton(); renderWorkbenchSolve(); return;
-      }
-    } catch (error) {
-      workbenchState.solve.busy = false; workbenchState.solve.error = String(error?.message ?? error);
-      updateWorkbenchSolveButton(); renderWorkbenchSolve(); return;
+  /** 历史/恢复任务点「查看结果」：打开该题编辑框并回填求解结果。 */
+  async function workbenchViewSolveResult(task) {
+    const itemId = task?.context?.bankId || task?.job?.itemId || task?.job?.payload?.itemId || '';
+    if (!itemId) { showToast('找不到原题目，无法打开结果'); return; }
+    const result = task?.job?.result ?? null;
+    await openBankEditModal([itemId], itemId);
+    if (workbenchState.selectedId !== itemId) return;
+    if (result) {
+      workbenchSolveSettleState(itemId, { busy: false, status: 'done', result, error: '', taskId: task.id || workbenchState.solve.taskId });
+    } else if (task.status === 'done') {
+      showToast('求解结果已过期或不包含内容');
     }
-    workbenchState.solve.timer = window.setTimeout(() => { void workbenchSolvePoll(id); }, 1200);
   }
 
   async function workbenchSolveCancel() {
     const id = workbenchState.solve.taskId;
-    if (!id) return;
-    try { await apiJson(`${API_V2}/jobs/${encodeURIComponent(id)}/actions/cancel`, { method: 'POST' }); } catch { /* poll handles */ }
-    window.clearTimeout(workbenchState.solve.timer);
-    workbenchState.solve.busy = false; workbenchState.solve.status = 'cancelled'; workbenchState.solve.error = '已取消';
-    updateWorkbenchSolveButton(); renderWorkbenchSolve();
+    const task = (id && JOB?.findByJobId(id))
+      || JOB?.findActive('solve', (entry) => entry.context?.bankId === workbenchState.selectedId)
+      || null;
+    if (!task) {
+      if (!id) return;
+      try { await apiJson(`${API_V2}/jobs/${encodeURIComponent(id)}/actions/cancel`, { method: 'POST' }); } catch { /* ignore */ }
+      workbenchState.solve.busy = false; workbenchState.solve.status = 'cancelled'; workbenchState.solve.error = '已取消';
+      updateWorkbenchSolveButton(); renderWorkbenchSolve();
+      return;
+    }
+    await JOB.cancelTask(task);
+    if (task.cancelError) showToast(`取消失败：${task.cancelError}`);
   }
 
   async function workbenchSolveApply() {
@@ -6175,42 +5873,132 @@
     } catch { quickToolSetText('#quick-ocr-model-state', 'Ollama 状态未知'); }
   }
 
+  function quickOcrSetBusy(busy) {
+    const button = $('#quick-ocr-run'); if (button) button.disabled = busy || !quickTool.ocrData;
+  }
+
+  function quickApplyOcrDone(job) {
+    if (job?.id) quickTool.ocrJob = job;
+    const text = job?.result?.text ?? '';
+    const out = $('#quick-ocr-output'); if (out) out.value = text;
+    renderOcrPreview();
+    quickToolSetText('#quick-ocr-state', `完成 · ${text.length} 字`);
+    quickToolSetText('#quick-ocr-job', `任务：${job?.id ?? ''} · 自动保存`);
+    quickOcrSetBusy(false);
+  }
+
+  function quickViewOcrResult(task) {
+    openQuickTool('ocr');
+    quickTool.ocrJob = task.job || { id: task.id };
+    const text = String(task.job?.result?.text ?? task.context?.text ?? '');
+    const out = $('#quick-ocr-output'); if (out) out.value = text;
+    renderOcrPreview();
+    quickToolSetText('#quick-ocr-state', `任务 ${task.id} · 已完成`);
+    quickToolSetText('#quick-ocr-job', `任务：${task.id} · 自动保存`);
+    quickOcrSetBusy(false);
+  }
+
   async function quickOcrRecognize() {
     if (!quickTool.ocrData) return;
+    const running = JOB.findActive('quick-ocr');
+    if (running) { JOB.openTaskKey(running.key); return; }
+    const filename = quickTool.file?.name ?? 'screenshot.png';
     const button = $('#quick-ocr-run'); if (button) button.disabled = true;
     quickToolSetText('#quick-ocr-state', '识别中…');
+    const handle = JOB.begin({
+      source: 'quick-ocr',
+      title: `截图 OCR · ${filename}`,
+      kind: 'AI 识别',
+      context: { name: filename },
+      onProgress(job) {
+        quickTool.ocrJob = { ...(quickTool.ocrJob || {}), ...job };
+        const percent = Number(job?.percent ?? job?.progress?.percent ?? 0) || 0;
+        quickToolSetText('#quick-ocr-state', `${job?.stage || '识别中'}${percent ? ` · ${Math.round(percent)}%` : ''}`);
+        quickToolSetText('#quick-ocr-job', `任务：${job.id} · 后台运行中`);
+      },
+      onDone(job) { quickApplyOcrDone(job); },
+      onFail(job, task) {
+        quickTool.ocrJob = null;
+        quickToolSetText('#quick-ocr-state', `失败：${task?.error || job?.error || 'OCR 识别失败'}`);
+        quickOcrSetBusy(false);
+      },
+      onCancelled() {
+        quickTool.ocrJob = null;
+        quickToolSetText('#quick-ocr-state', '已取消识别');
+        quickOcrSetBusy(false);
+      },
+      viewResult(task) { quickViewOcrResult(task); }
+    });
     try {
-      let job = quickTool.ocrJob;
-      if (!job) {
-        const created = await apiJson(`${API_V2}/jobs`, { method: 'POST', body: { toolId: 'ocr', title: `截图 OCR · ${quickTool.file?.name ?? 'screenshot.png'}`, name: quickTool.file?.name ?? 'screenshot.png', data: quickTool.ocrData } });
+      const job = quickTool.ocrJob;
+      if (!job?.id) {
+        const created = await apiJson(`${API_V2}/jobs`, { method: 'POST', body: { toolId: 'ocr', title: `截图 OCR · ${filename}`, name: filename, data: quickTool.ocrData } });
         if (created.ok !== true) throw new Error(created.error || '创建 OCR 任务失败');
         quickTool.ocrJob = created.job;
-        job = created.job;
+        handle.attach(created.job);
       } else {
-        await apiJson(`${API_V2}/jobs/${encodeURIComponent(job.id)}/actions/ocr-run`, { method: 'POST', body: { data: quickTool.ocrData } });
+        const rerun = await apiJson(`${API_V2}/jobs/${encodeURIComponent(job.id)}/actions/ocr-run`, { method: 'POST', body: { data: quickTool.ocrData } });
+        if (rerun.ok !== true) throw new Error(rerun.error || '启动 OCR 识别失败');
+        // ocr-run 返回的是运行前的旧任务快照，用运行中状态挂接，后续以统一轮询结果为准
+        handle.attach({ id: job.id, status: 'running', stage: '识别中', progress: { percent: 20, stage: '识别中' } });
       }
-      const done = await waitToolboxJob(job.id);
-      quickTool.ocrJob = done;
-      const out = $('#quick-ocr-output'); if (out) out.value = done.result?.text ?? '';
+    } catch (error) {
+      handle.fail(error);
+      quickTool.ocrJob = null;
+      quickToolSetText('#quick-ocr-state', `失败：${error?.message ?? error}`);
+      quickOcrSetBusy(false);
+    }
+  }
+
+  function quickApplyOcrFormatDone(job) {
+    if (job?.result?.text !== undefined) {
+      const out = $('#quick-ocr-output'); if (out) out.value = job.result.text ?? '';
       renderOcrPreview();
-      quickToolSetText('#quick-ocr-state', `完成 · ${(done.result?.text ?? '').length} 字`);
-      quickToolSetText('#quick-ocr-job', `任务：${done.id} · 自动保存`);
-    } catch (error) { quickToolSetText('#quick-ocr-state', `失败：${error?.message ?? error}`); }
-    finally { if (button) button.disabled = false; }
+    }
+    if (job?.id) quickTool.ocrJob = { ...(quickTool.ocrJob || {}), ...job };
+    quickToolSetText('#quick-ocr-state', job?.result?.verdict === 'ok' ? '清洗完成 · 内容一致' : '清洗完成 · 需核对');
+  }
+
+  function quickViewOcrFormatResult(task) {
+    openQuickTool('ocr');
+    const text = String(task.job?.result?.text ?? task.context?.text ?? '');
+    const out = $('#quick-ocr-output'); if (out) out.value = text;
+    renderOcrPreview();
+    quickToolSetText('#quick-ocr-state', `格式清洗完成 · ${task.id}`);
+    quickToolSetText('#quick-ocr-job', `任务：${task.id} · 自动保存`);
+    quickOcrSetBusy(false);
   }
 
   async function quickOcrFormat() {
     const text = String($('#quick-ocr-output')?.value ?? '').trim();
-    if (!text || !quickTool.ocrJob) return;
+    if (!text || !quickTool.ocrJob?.id) return;
+    const ocrJobId = quickTool.ocrJob.id;
+    const running = JOB.findActive('quick-ocr-format', (task) => task.context?.ocrJobId === ocrJobId);
+    if (running) { JOB.openTaskKey(running.key); return; }
     quickToolSetText('#quick-ocr-state', '格式清洗中…');
+    const handle = JOB.begin({
+      source: 'quick-ocr-format',
+      title: '格式清洗',
+      kind: 'AI 清洗',
+      context: { name: quickTool.file?.name || '截图 OCR', ocrJobId },
+      onProgress(job) {
+        const percent = Number(job?.percent ?? job?.progress?.percent ?? 0) || 0;
+        quickToolSetText('#quick-ocr-state', `${job?.stage || '格式清洗中'}${percent ? ` · ${Math.round(percent)}%` : ''}`);
+      },
+      onDone(job) { quickApplyOcrFormatDone(job); },
+      onFail(job, task) { quickToolSetText('#quick-ocr-state', `失败：${task?.error || job?.error || '格式清洗失败'}`); },
+      onCancelled() { quickToolSetText('#quick-ocr-state', '已取消格式清洗'); },
+      viewResult(task) { quickViewOcrFormatResult(task); }
+    });
     try {
-      const result = await apiJson(`${API_V2}/jobs/${encodeURIComponent(quickTool.ocrJob.id)}/actions/format`, { method: 'POST', body: { text } });
+      const result = await apiJson(`${API_V2}/jobs/${encodeURIComponent(ocrJobId)}/actions/format`, { method: 'POST', body: { text } });
       if (result.ok !== true) throw new Error(result.error || '格式清洗失败');
-      quickTool.ocrJob = result.job;
-      const out = $('#quick-ocr-output'); if (out) out.value = result.job.result?.text ?? '';
-      renderOcrPreview();
-      quickToolSetText('#quick-ocr-state', result.job.result?.verdict === 'ok' ? '清洗完成 · 内容一致' : '清洗完成 · 需核对');
-    } catch (error) { quickToolSetText('#quick-ocr-state', `失败：${error?.message ?? error}`); }
+      if (!result.job?.id) throw new Error('格式清洗任务未返回');
+      handle.attach(result.job);
+    } catch (error) {
+      handle.fail(error);
+      quickToolSetText('#quick-ocr-state', `失败：${error?.message ?? error}`);
+    }
   }
 
   async function quickOcrSave() {
@@ -6347,19 +6135,51 @@
     $('#quick-columns-output').value = code;
   }
 
+  function quickApplyFormatDone(job) {
+    const out = $('#quick-format-output'); if (out) out.value = job?.result?.text ?? '';
+    const problems = $('#quick-format-problems');
+    if (problems) { problems.replaceChildren(); for (const issue of job?.result?.problems ?? []) { const row = document.createElement('div'); row.className = 'is-bad'; row.textContent = `• ${issue}`; problems.appendChild(row); } }
+    quickToolSetText('#quick-format-state', job?.result?.verdict === 'ok' ? `完成 · ${job?.id ?? ''}` : `需核对：${job?.result?.reason ?? ''}`);
+  }
+
+  function quickViewFormatResult(task) {
+    openQuickTool('format');
+    const job = task.job || {};
+    const out = $('#quick-format-output'); if (out) out.value = job.result?.text ?? '';
+    const input = $('#quick-format-input'); if (input && !input.value && job.result?.text) input.value = job.result.text;
+    const problems = $('#quick-format-problems');
+    if (problems) { problems.replaceChildren(); for (const issue of job.result?.problems ?? []) { const row = document.createElement('div'); row.className = 'is-bad'; row.textContent = `• ${issue}`; problems.appendChild(row); } }
+    quickToolSetText('#quick-format-state', job.result?.verdict === 'ok' ? `完成 · ${task.id}` : `需核对：${job.result?.reason ?? ''}`);
+  }
+
   async function quickFormatRun() {
     const text = String($('#quick-format-input')?.value ?? '').trim();
     if (!text) return;
+    const running = JOB.findActive('quick-format');
+    if (running) { JOB.openTaskKey(running.key); return; }
     quickToolSetText('#quick-format-state', '整理中…');
+    const handle = JOB.begin({
+      source: 'quick-format',
+      title: '格式清洗',
+      kind: 'AI 清洗',
+      context: { name: '格式清洗' },
+      onProgress(job) {
+        const percent = Number(job?.percent ?? job?.progress?.percent ?? 0) || 0;
+        quickToolSetText('#quick-format-state', `${job?.stage || '整理中'}${percent ? ` · ${Math.round(percent)}%` : ''}`);
+      },
+      onDone(job) { quickApplyFormatDone(job); },
+      onFail(job, task) { quickToolSetText('#quick-format-state', `失败：${task?.error || job?.error || '格式清洗失败'}`); },
+      onCancelled() { quickToolSetText('#quick-format-state', '已取消格式清洗'); },
+      viewResult(task) { quickViewFormatResult(task); }
+    });
     try {
       const created = await apiJson(`${API_V2}/jobs`, { method: 'POST', body: { toolId: 'format', title: '格式清洗', text } });
       if (created.ok !== true) throw new Error(created.error || '创建任务失败');
-      const job = await waitToolboxJob(created.job.id);
-      $('#quick-format-output').value = job.result?.text ?? '';
-      const problems = $('#quick-format-problems');
-      if (problems) { problems.replaceChildren(); for (const issue of job.result?.problems ?? []) { const row = document.createElement('div'); row.className = 'is-bad'; row.textContent = `• ${issue}`; problems.appendChild(row); } }
-      quickToolSetText('#quick-format-state', job.result?.verdict === 'ok' ? `完成 · ${job.id}` : `需核对：${job.result?.reason ?? ''}`);
-    } catch (error) { quickToolSetText('#quick-format-state', `失败：${error?.message ?? error}`); }
+      handle.attach(created.job);
+    } catch (error) {
+      handle.fail(error);
+      quickToolSetText('#quick-format-state', `失败：${error?.message ?? error}`);
+    }
   }
 
   function updateBankFilterSummaries() {
@@ -8134,6 +7954,16 @@
       }
       return;
     }
+    if (action === 'solve-missing') {
+      const targetId = id || state.paperGallery.detail?.id || '';
+      if (!targetId) return;
+      const active = JOB ? JOB.findActive('solve-batch', (task) => task.context?.paperId === targetId || task.job?.paperId === targetId) : null;
+      if (active) { JOB.openTaskKey(active.key); return; }
+      const paper = pgPaperById(targetId);
+      if (!paper) { showToast('试卷不存在'); return; }
+      void solveBatchOpenConfirm({ scope: 'paper', paperId: targetId, name: paper.name || '' });
+      return;
+    }
     if (action === 'refresh') { await loadPaperGallery(); return; }
     if (action === 'import') {
       state.paperBusy = true;
@@ -8760,6 +8590,7 @@
     if (ids.length === 0) {
       detail.loading = false;
       renderPaperDetail();
+      void solveBatchAdoptActiveForPaper(detail.id);
       if (options.syncHash !== false) syncManageHash('papers');
       return;
     }
@@ -8786,6 +8617,7 @@
     }
     if (state.paperGallery.detail !== detail || state.paperGallery._detailSeq !== seq) return;
     renderPaperDetail();
+    void solveBatchAdoptActiveForPaper(detail.id);
     if (options.syncHash !== false) syncManageHash('papers');
     {
       const statsIds = detail.items.map((item) => item.id).filter((id) => !questionStats.has(id));
@@ -9007,11 +8839,20 @@
     const appendDisabled = cartExtra === 0;
     const appendTitle = state.cart.size === 0 ? '试题栏为空' : cartExtra === 0 ? '试题栏题目都已在这张卷里' : `把试题栏里尚未在本卷的 ${cartExtra} 道题追加到卷末`;
     const escId = escapeHtml(node.id);
+    const activeBatch = JOB ? JOB.findActive('solve-batch', (task) => task.context?.paperId === node.id || task.job?.paperId === node.id) : null;
+    const texts = detail.texts ?? {};
+    const missingAnalysis = detail.loading ? 0 : (detail.items ?? []).filter((item) => !questionHasAnalysis(item, { texts })).length;
+    const solveBatchHtml = activeBatch
+      ? `<button class="btn btn--ghost btn--sm" type="button" data-pg-action="solve-missing" data-pg-id="${escId}" title="查看 AI批量求解进度">AI批量求解中 ${escapeHtml(solveBatchTaskProgress(activeBatch))}</button>`
+      : (!detail.loading && missingAnalysis > 0
+        ? `<button class="btn btn--ghost btn--sm" type="button" data-pg-action="solve-missing" data-pg-id="${escId}" title="对缺解析的 ${missingAnalysis} 道题调用 AI 求解并自动写回"><svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>AI批量求解 ${missingAnalysis}</button>`
+        : '');
     return `
       <div class="pg-da-row pg-da-row--main">
         <div class="pg-da-group">
           <button class="btn btn--primary btn--sm" type="button" data-pg-action="download" data-pg-id="${escId}" title="下载整卷（工程 + PDF）">下载整卷</button>
           <button class="btn btn--ghost btn--sm" type="button" data-pg-action="add-items" data-pg-id="${escId}" title="从题库选题加入本卷，不写入试题栏">＋ 添加题目</button>
+          ${solveBatchHtml}
           <div class="pg-da-menu">
             <button class="btn btn--ghost btn--sm pg-da-menu-btn" type="button" data-pg-menu-toggle="cart" aria-haspopup="menu" aria-expanded="false">加入试题栏 <span aria-hidden="true">▾</span></button>
             <div class="pg-da-menu-panel pg-da-menu-panel--left" data-pg-menu-panel="cart" role="menu" hidden>
@@ -9926,6 +9767,11 @@
       batchEdit.hidden = count === 0;
       batchEdit.textContent = count > 0 ? `批量编辑（${count}）` : '批量编辑';
     }
+    const solveBatchBtn = $('#bank-solve-batch');
+    if (solveBatchBtn) {
+      solveBatchBtn.hidden = count === 0;
+      solveBatchBtn.textContent = count > 0 ? `AI批量求解（${count}）` : 'AI批量求解';
+    }
   }
 
   const ITEM_TEXTS_CHUNK = 60;
@@ -10537,7 +10383,6 @@
     if (!drawer) return;
 
     window.clearTimeout(closeTimer);
-    if (metaPaletteState.open) metaPaletteClose();
     state.drawerOpen = true;
     setDrawerTab(tab);
     syncExportRun();
@@ -14347,44 +14192,64 @@
     fastNotice('已清空全部框选');
   }
 
-  async function fastPollRecognition(jobId) {
-    while (fastState.job?.id === jobId) {
-      await new Promise((resolve) => window.setTimeout(resolve, 1000));
-      if (fastState.job?.id !== jobId) return;
-      const result = await apiJson(`${API_V2}/intake/jobs/${encodeURIComponent(jobId)}`);
-      if (result.ok !== true) throw new Error(result.message || result.error || '读取识别任务失败');
-      const job = result.job ?? {};
-      fastState.job = { ...job, id: jobId };
-      if (job.status === 'queued' || job.status === 'running') {
-        fastNotice(`${job.stage || '处理中'} · ${Math.max(0, Math.min(100, Number(job.progress) || 0))}%`);
-        fastSyncRecognizeControls();
-        continue;
-      }
-      fastState.busy = false;
-      if (job.status === 'done') {
-        const count = Array.isArray(job.problems) ? job.problems.length : (Array.isArray(job.itemIds) ? job.itemIds.length : 0);
-        fastState.job = null;
-        fastNotice(`识别完成：${count} 题已写入暂存并打开编辑确认框`);
-        fastRenderQueue();
-        void loadStagingTrack();
-        if (job.batchId) void openStagingBatch(job.batchId);
-        showToast(`识别完成：${count} 题已暂存，请编辑确认后入库`);
-        return;
-      }
-      if (job.status === 'cancelled') {
-        fastState.job = null;
-        fastNotice('识别任务已取消');
-        fastRenderQueue();
-        return;
-      }
-      const message = job.error || '识别任务失败';
-      fastState.job = null;
-      throw new Error(message);
-    }
+  function fastIntakePercent(job) {
+    const raw = job && typeof job.progress === 'object' && job.progress !== null ? job.progress.percent : job?.percent ?? job?.progress;
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 0;
+  }
+
+  function fastIntakeStage(job) {
+    return String(job?.stage || (job && typeof job.progress === 'object' && job.progress !== null ? job.progress.stage : '') || '处理中');
+  }
+
+  function fastApplyIntakeProgress(job) {
+    if (!job) return;
+    fastState.busy = true;
+    fastState.job = { ...(fastState.job || {}), ...job, id: job.id || fastState.job?.id || '' };
+    fastNotice(`${fastIntakeStage(job)} · ${fastIntakePercent(job)}%`);
+    fastSyncRecognizeControls();
+  }
+
+  function fastFinishIntake(job) {
+    const count = typeof job?.problemCount === 'number' ? job.problemCount
+      : Array.isArray(job?.problems) ? job.problems.length
+      : Array.isArray(job?.itemIds) ? job.itemIds.length : 0;
+    fastState.busy = false;
+    fastState.job = null;
+    fastNotice(`识别完成：${count} 题已写入暂存并打开编辑确认框`);
+    fastRenderQueue();
+    fastSyncRecognizeControls();
+    void loadStagingTrack();
+    if (job?.batchId) void openStagingBatch(job.batchId);
+    showToast(`识别完成：${count} 题已暂存，请编辑确认后入库`);
+  }
+
+  function fastFailIntake(job, task) {
+    fastState.busy = false;
+    fastState.job = null;
+    fastNotice(`识别失败：${task?.error || job?.error || '识别任务失败'}`, true);
+    fastRenderQueue();
+    fastSyncRecognizeControls();
+  }
+
+  function fastCancelIntake() {
+    fastState.busy = false;
+    fastState.job = null;
+    fastNotice('识别任务已取消');
+    fastRenderQueue();
+    fastSyncRecognizeControls();
+  }
+
+  /** 恢复/历史任务点「查看结果」：回到智能入库并打开暂存批次编辑确认框。 */
+  function fastViewIntakeResult(task) {
+    const batchId = task?.context?.batchId || task?.job?.batchId || '';
+    navigate('manage', { manageTab: 'smart', smartTab: 'crop' });
+    if (batchId) void openStagingBatch(batchId);
+    else void loadStagingTrack();
   }
 
   async function fastSubmitRecognition() {
-    if (fastState.busy) return;
+    if (fastState.busy || JOB.findActive('intake')) return;
     const mode = fastSelectedMode();
     if (!mode) { fastNotice('请选择识别方式', true); return; }
     const providerId = String($('#fast-model')?.value ?? '').trim();
@@ -14427,20 +14292,45 @@
         body.localFigures = localFigures;
       }
       fastNotice('正在提交识别任务（外部模型解析中，可能需要 1–3 分钟）…');
+      fastState.busy = true;
       fastRenderQueue();
-      const created = await apiJson(`${API_V2}/intake/jobs`, { method: 'POST', body });
-      if (created.ok !== true || !created.job?.id) throw new Error(created.message || created.error || '创建识别任务失败');
-      fastState.job = created.job;
-      await fastPollRecognition(created.job.id);
+      const handle = JOB.begin({
+        source: 'intake',
+        title: `智能识别 · ${sourceName}`,
+        kind: 'AI 识别',
+        context: { name: sourceName, mode },
+        onProgress(job) { fastApplyIntakeProgress(job); },
+        onDone(job) { fastFinishIntake(job); },
+        onFail(job, task) { fastFailIntake(job, task); },
+        onCancelled() { fastCancelIntake(); },
+        viewResult(task) { fastViewIntakeResult(task); }
+      });
+      try {
+        const created = await apiJson(`${API_V2}/intake/jobs`, { method: 'POST', body });
+        if (created.ok !== true || !created.job?.id) throw new Error(created.message || created.error || '创建识别任务失败');
+        fastState.job = created.job;
+        handle.attach(created.job);
+      } catch (error) {
+        handle.fail(error);
+        throw error;
+      }
     } catch (error) {
       fastState.busy = false;
       fastState.job = null;
       fastNotice(`识别失败：${error?.message ?? error}`, true);
       fastRenderQueue();
+      fastSyncRecognizeControls();
     }
   }
 
   async function fastCancelRecognition() {
+    const task = JOB.findActive('intake');
+    if (task) {
+      await JOB.cancelTask(task);
+      if (task.cancelError) fastNotice(`取消失败：${task.cancelError}`, true);
+      else if (!task.settled) fastNotice('正在取消识别任务…');
+      return;
+    }
     const job = fastState.job;
     if (!job?.id) return;
     try {
@@ -15118,35 +15008,149 @@
     void judgeBatchesLoad();
   }
 
-  async function runSolveTask(id, onProgress) {
-    const created = await apiJson(`${API_V2}/judge/keys/${encodeURIComponent(id)}/solve`, { method: 'POST' });
-    if (created.ok !== true) throw new Error(created.error || '创建解析任务失败');
-    let task = created.task;
-    for (let i = 0; i < 900 && ['queued', 'running'].includes(task.status); i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      const state = await apiJson(`${API_V2}/judge/keys/task?id=${encodeURIComponent(task.id)}`);
-      if (state.ok === true) task = state.task;
-      onProgress?.(task);
+  /** 判卷页已退役出主导航；「查看结果」仍尽量切回判卷视图并刷新，避免功能失效。 */
+  function judgeOpenSpaceBestEffort() {
+    try {
+      const next = 'judge';
+      state.space = next;
+      $$('.view').forEach((view) => { view.hidden = view.dataset.view !== next; });
+      $$('.nav-item[data-space]').forEach((item) => {
+        const active = item.dataset.space === next;
+        item.classList.toggle('is-active', active);
+        if (active) item.setAttribute('aria-current', 'page'); else item.removeAttribute('aria-current');
+      });
+      const crumb = $('#crumb');
+      if (crumb && SPACES[next]) crumb.textContent = SPACES[next];
+      try { closeDrawer({ silent: true }); closeStagingDrawer(); } catch { /* ignore */ }
+      void judgeCardsLoad();
+      return true;
+    } catch { return false; }
+  }
+
+  function judgeViewKeySolveResult(task) {
+    const bankId = task?.context?.bankId || task?.job?.bankId || '';
+    judgeOpenSpaceBestEffort();
+    if (bankId && !judgeKeysState.ids.includes(bankId)) judgeKeysState.ids = [...judgeKeysState.ids, bankId];
+    if (judgeKeysState.ids.length > 0) void judgeKeysLoad();
+  }
+
+  /**
+   * 判卷单题 AI 解析统一入口（进度交给全局 tracker：弹窗 / 悬浮条 / 刷新恢复）。
+   * options: { group, groupTitle, groupTotal, groupKind, groupViewResult, noCache, toastOnDone, alertOnFail, onProgress, onSettle }
+   */
+  function judgeStartKeySolveTracked(id, options = {}) {
+    return JOB.begin({
+      source: 'judge-key',
+      title: options.title || id,
+      kind: 'AI 解析',
+      context: { bankId: id, name: id },
+      group: options.group || '',
+      groupTitle: options.groupTitle || '',
+      groupTotal: options.groupTotal || 0,
+      groupKind: options.groupKind || '',
+      ...(options.groupViewResult ? { groupViewResult: options.groupViewResult } : {}),
+      onProgress(job) {
+        judgeUpdateSolveProgress(id, job);
+        options.onProgress?.(job);
+      },
+      onDone(job) {
+        options.onSettle?.(job, 'done');
+        if (options.toastOnDone) {
+          const stats = job?.stats || {};
+          const warn = stats.warn ? ` · ${stats.warn}` : '';
+          showToast(`AI 解析完成：${stats.subs ?? '?'} 问 / ${stats.lines ?? '?'} 行 / ${stats.points ?? '?'} 个得分点${warn}`);
+        }
+      },
+      onFail(job, task) {
+        options.onSettle?.(job || { id: task.id, status: 'failed', error: task.error }, 'failed', task);
+        if (options.alertOnFail) window.alert(task?.error || job?.error || `${id} 解析失败`);
+      },
+      onCancelled(job, task) {
+        options.onSettle?.(job || { id: task.id, status: 'cancelled' }, 'cancelled', task);
+      },
+      viewResult(task) { judgeViewKeySolveResult(task); }
+    });
+  }
+
+  /** 批量 AI 解析编排：按并发 worker 逐个提交，进度合并为一个汇总弹窗（group）。 */
+  async function judgeRunKeySolveBatch(ids, options = {}) {
+    const list = Array.isArray(ids) ? ids.filter(Boolean) : [];
+    if (list.length === 0) return { total: 0, done: 0, failed: 0, cancelled: 0, cancelledFlag: false };
+    const total = list.length;
+    const workers = Math.max(1, Math.min(Number(options.workers) || 2, total));
+    const groupId = options.groupId || `judge-keys-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const groupTitle = options.groupTitle || `批量解析答案 · ${total} 题`;
+    const groupViewResult = () => { judgeOpenSpaceBestEffort(); if (judgeKeysState.ids.length > 0) void judgeKeysLoad(); };
+    const counters = { done: 0, failed: 0, cancelled: 0 };
+    let cancelledFlag = false;
+    const syncCounters = () => {
+      if (!options.trackBatchState) return;
+      judgeKeysState.batch.done = counters.done;
+      judgeKeysState.batch.failed = counters.failed;
+      syncJudgeBatchActions();
+    };
+    let cursor = 0;
+    const worker = async () => {
+      while (true) {
+        if (cancelledFlag || JOB.groupCanceled(groupId)) { cancelledFlag = true; return; }
+        const index = cursor;
+        cursor += 1;
+        if (index >= total) return;
+        const id = list[index];
+        const handle = judgeStartKeySolveTracked(id, {
+          group: groupId,
+          groupTitle,
+          groupTotal: total,
+          groupKind: options.groupKind || 'AI 解析',
+          groupViewResult,
+          onSettle(job, status) {
+            counters.done += 1;
+            if (status === 'failed') {
+              counters.failed += 1;
+              if (options.notifyEach) showToast(`${id} 解析失败：${job?.error || '解析失败'}`);
+            } else if (status === 'cancelled') {
+              counters.cancelled += 1;
+            }
+            syncCounters();
+          }
+        });
+        try {
+          const created = await apiJson(`${API_V2}/judge/keys/${encodeURIComponent(id)}/solve`, { method: 'POST', body: { noCache: options.noCache === true } });
+          if (created.ok !== true || !created.task) throw new Error(created.error || '创建解析任务失败');
+          handle.attach(created.task);
+          await handle.promise;
+        } catch (error) {
+          handle.fail(error);
+          await handle.promise;
+        }
+        if (JOB.groupCanceled(groupId)) { cancelledFlag = true; return; }
+      }
+    };
+    try {
+      await Promise.all(Array.from({ length: workers }, () => worker()));
+    } finally {
+      if (JOB.groupCanceled(groupId)) {
+        cancelledFlag = true;
+        JOB.finishGroup(groupId, { cancelled: true, note: '已取消' });
+      }
     }
-    if (task.status !== 'done') throw new Error(task.error || 'AI 解析超时或失败');
-    return task;
+    return { total, done: counters.done, failed: counters.failed, cancelled: counters.cancelled, cancelledFlag };
   }
 
   async function reparseBatch(job) {
     if (judgeBatchesState.busy) { showToast('已有批次操作在执行，请稍候'); return; }
     if (!window.confirm(`重新解析这 ${job.ids.length} 道题的 AI 解析？会覆盖现有草稿，已冻结的基准不会变。`)) return;
     judgeBatchesState.busy = true;
-    for (let index = 0; index < job.ids.length; index += 1) {
-      const id = job.ids[index];
-      showToast(`重新解析 ${index + 1}/${job.ids.length}：${id}`);
-      try {
-        await runSolveTask(id, (task) => showToast(`解析 ${id}：${task.stage}${task.progress ? ` ${task.progress}%` : ''}`));
-      } catch (error) { window.alert(`${id} 解析失败：${error?.message ?? error}`); return; }
+    try {
+      const summary = await judgeRunKeySolveBatch(job.ids, { workers: 1, groupTitle: `重新解析 · ${job.ids.length} 题`, groupKind: 'AI 解析' });
+      if (summary.cancelledFlag) showToast('已取消批量重新解析');
+      else if (summary.failed > 0) showToast(`本批完成 ${summary.total - summary.failed}/${summary.total} 题，失败 ${summary.failed} 题`);
+      else showToast(`本批 ${summary.total} 题已全部重新解析`);
+    } finally {
+      judgeBatchesState.busy = false;
+      void judgeCardsLoad();
+      if (judgeWorkflowState.expandedId) void judgeKeysLoad();
     }
-    judgeBatchesState.busy = false;
-    showToast(`本批 ${job.ids.length} 题已全部重新解析`);
-    void judgeCardsLoad();
-    if (judgeWorkflowState.expandedId) void judgeKeysLoad();
   }
 
   async function freezeBatch(job) {
@@ -15256,20 +15260,62 @@
     }).join('');
   }
 
-  async function pollUpload() {
-    stopUploadPoll();
-    judgeUploadState.timer = window.setInterval(async () => {
-      try {
-        const data = await apiJson(`${API_V2}/judge/scans/${encodeURIComponent(judgeUploadState.key)}`);
-        judgeUploadState.scan = data.scan;
+  function trackJudgeScan(key) {
+    if (!JOB || !key) return null;
+    const existing = JOB.findActive('judge-scan', (task) => task.context?.scanKey === key || task.id === key);
+    if (existing) return existing;
+    const scan = judgeUploadState.scan || {};
+    const handle = JOB.begin({
+      source: 'judge-scan',
+      key: `judge-scan-${key}`,
+      id: key,
+      title: '答题卡检测',
+      kind: '扫描检测',
+      context: { scanKey: key, name: scan.filename || key },
+      status: 'running',
+      stage: scan.stage || '检测答题卡',
+      percent: 50,
+      cancelable: true,
+      onProgress(job) {
+        if (judgeUploadState.key !== key) return;
+        judgeUploadState.scan = { ...(judgeUploadState.scan || {}), ...(job || {}) };
         renderUploadStatus();
-        if (data.scan.status !== 'running') {
-          stopUploadPoll();
-          if (data.scan.status === 'done') { await loadUploadManifest(); renderUploadViewer(); }
-          void judgeCardsLoad();
-        }
-      } catch { stopUploadPoll(); }
-    }, 1500);
+      },
+      onDone(job) { void judgeScanSettled(key, job); },
+      onFail(job, task) { void judgeScanSettled(key, task?.job || job); },
+      onCancelled(job) { void judgeScanSettled(key, job); },
+      viewResult(task) { void judgeViewScanResult(task); }
+    });
+    return handle.task;
+  }
+
+  async function judgeScanSettled(key, job) {
+    if (judgeUploadState.key !== key) return;
+    stopUploadPoll();
+    if (job) judgeUploadState.scan = { ...(judgeUploadState.scan || {}), ...job };
+    // 再取一次扫描详情补齐 graded / filename 等字段；失败则沿用 tracker 快照
+    try {
+      const data = await apiJson(`${API_V2}/judge/scans/${encodeURIComponent(key)}`);
+      if (data.ok === true && data.scan && judgeUploadState.key === key) judgeUploadState.scan = data.scan;
+    } catch { /* ignore */ }
+    if (judgeUploadState.scan?.status === 'done') {
+      try { await loadUploadManifest(); } catch { /* ignore */ }
+    }
+    await renderUploadPanel();
+    void judgeCardsLoad();
+  }
+
+  function pollUpload() {
+    stopUploadPoll();
+    trackJudgeScan(judgeUploadState.key);
+  }
+
+  async function judgeViewScanResult(task) {
+    const key = task?.context?.scanKey || task?.id || task?.job?.key || '';
+    judgeOpenSpaceBestEffort();
+    if (!/^[a-f0-9]{12}$/.test(String(key))) return;
+    if (judgeUploadState.key === key) await judgeUploadLoad();
+    else await openUploadKey(key);
   }
 
   async function renderUploadPanel() {
@@ -15345,31 +15391,75 @@
     else await renderUploadPanel();
   }
 
-  let uploadRuntimeTimer = 0;
-  async function ensureUploadRuntime() {
+  /** 扫描环境准备（非 /jobs 任务）：探测 GET /judge/scans/runtime，包装成统一任务形状交给 tracker 的单任务轮询。 */
+  async function judgeRuntimePoll() {
+    let runtime = {};
+    try {
+      const data = await apiJson(`${API_V2}/judge/scans/runtime`);
+      runtime = data.runtime || {};
+    } catch { /* 继续轮询 */ }
     const box = $('#judge-upload-status');
+    if (box && runtime.status) {
+      box.className = 'judge-upload-status';
+      box.textContent = `准备扫描环境：${runtime.status}\n${(runtime.log || '').split('\n').slice(-6).join('\n')}`;
+    }
+    const ready = runtime.ready === true || runtime.status === 'ready';
+    const failed = !ready && runtime.status === 'failed';
+    return {
+      id: 'judge-runtime',
+      status: ready ? 'done' : failed ? 'failed' : 'running',
+      stage: ready ? '扫描环境已就绪' : '准备扫描环境',
+      percent: ready || failed ? 100 : 50,
+      error: failed ? (runtime.error || '扫描环境准备失败，请查看日志') : null,
+      runtime
+    };
+  }
+
+  async function ensureUploadRuntime() {
     const button = $('#judge-upload-runtime');
+    const existing = JOB.findActive('judge-runtime');
+    if (existing) { JOB.openTaskKey(existing.key); return; }
     if (button) { button.disabled = true; button.textContent = '准备中…'; }
     try {
       await apiJson(`${API_V2}/judge/scans/runtime`, { method: 'POST' });
-      if (uploadRuntimeTimer) window.clearInterval(uploadRuntimeTimer);
-      uploadRuntimeTimer = window.setInterval(async () => {
-        try {
-          const data = await apiJson(`${API_V2}/judge/scans/runtime`);
-          const runtime = data.runtime || {};
-          if (box) { box.className = 'judge-upload-status'; box.textContent = `准备扫描环境：${runtime.status}\n${(runtime.log || '').split('\n').slice(-6).join('\n')}`; }
-          if (runtime.ready === true) {
-            window.clearInterval(uploadRuntimeTimer); uploadRuntimeTimer = 0;
-            if (button) { button.hidden = true; button.disabled = false; button.textContent = '准备扫描环境'; }
-            showToast('扫描环境已就绪，可以重新上传');
-            if (box) { box.className = 'judge-upload-status is-done'; box.textContent = '扫描环境已就绪。'; }
-          }
-        } catch { /* 继续轮询 */ }
-      }, 2000);
     } catch (error) {
       if (button) { button.disabled = false; button.textContent = '准备扫描环境'; }
       window.alert(error?.message ?? String(error));
+      return;
     }
+    JOB.begin({
+      source: 'judge-runtime',
+      key: 'judge-runtime',
+      id: 'judge-runtime',
+      title: '准备扫描环境',
+      kind: '环境准备',
+      context: { name: '扫描环境' },
+      status: 'running',
+      stage: '准备扫描环境',
+      percent: 50,
+      cancelable: false,
+      persist: true,
+      pollFn: () => judgeRuntimePoll(),
+      onDone(job, task) {
+        const btn = $('#judge-upload-runtime');
+        if (btn) { btn.hidden = true; btn.disabled = false; btn.textContent = '准备扫描环境'; }
+        showToast('扫描环境已就绪，可以重新上传');
+        const box = $('#judge-upload-status');
+        if (box) { box.className = 'judge-upload-status is-done'; box.textContent = '扫描环境已就绪。'; }
+        // 环境准备是短任务：完成后自动收起结果卡片，避免悬浮条残留
+        if (task) JOB.dismissTask(task, { silent: false });
+      },
+      onFail(job, task) {
+        const btn = $('#judge-upload-runtime');
+        if (btn) { btn.disabled = false; btn.textContent = '准备扫描环境'; }
+        const box = $('#judge-upload-status');
+        if (box) { box.className = 'judge-upload-status is-error'; box.textContent = `准备扫描环境失败：${task?.error || job?.error || ''}`; }
+      },
+      viewResult() {
+        judgeOpenSpaceBestEffort();
+        const btn = $('#judge-upload-runtime'); if (btn) btn.hidden = false;
+      }
+    });
   }
 
   async function uploadJudgePdf(file) {
@@ -15413,39 +15503,75 @@
   function judgeJobView(job) {
     const box = $('#judge-upload-status');
     if (!box) return;
+    const raw = job && typeof job.progress === 'object' && job.progress !== null ? job.progress.percent : (job?.percent ?? job?.progress ?? 0);
+    const percent = Number.isFinite(Number(raw)) ? Math.round(Number(raw)) : 0;
+    const stage = job?.stage || (job && typeof job.progress === 'object' ? job.progress.stage : '') || '';
     box.className = 'judge-upload-status';
-    box.textContent = `判分中… ${job.stage || ''} ${job.progress || 0}%${job.error ? `\n${job.error}` : ''}`;
+    box.textContent = `判分中… ${stage} ${percent}%${job?.error ? `\n${job.error}` : ''}`;
+  }
+
+  async function judgeViewGradeResult(task) {
+    const scanKey = task?.context?.scanKey || task?.job?.scanKey || '';
+    judgeOpenSpaceBestEffort();
+    if (scanKey) {
+      judgeUploadState.key = scanKey;
+      rememberJudgeKey(scanKey);
+    }
+    questionStats.clear();
+    try {
+      if (judgeUploadState.key) await judgeUploadLoad();
+      await judgeResultsLoad(scanKey || judgeUploadState.key);
+      showJudgeTab('results');
+    } catch { /* ignore */ }
   }
 
   async function judgeStartGrade() {
     const key = judgeUploadState.key;
     if (!key) return;
+    if (JOB.findActive('judge-grade')) { showToast('已有判分任务在进行，请查看进度弹窗'); return; }
     if (!window.confirm('开始判分：会用 DeepSeek 逐份判分（思考模式约 9 秒/份，有 API 费用）。继续？')) return;
     const button = $('#judge-upload-grade');
+    const resetGradeButton = () => { if (button) { button.disabled = false; button.textContent = '开始判分'; } };
     if (button) { button.disabled = true; button.textContent = '判分中…'; }
+    const handle = JOB.begin({
+      source: 'judge-grade',
+      title: `整卷判分 · ${key}`,
+      kind: 'AI 判分',
+      context: { scanKey: key, name: key },
+      onProgress(job) { judgeJobView(job); },
+      onDone(job) {
+        showToast(`判分完成：${job?.counts?.judgments ?? 0} 份判定`);
+        resetGradeButton();
+        void (async () => {
+          questionStats.clear();
+          rememberJudgeKey(key);
+          await judgeCardsLoad();
+          await judgeUploadLoad();
+          await judgeResultsLoad(key);
+          showJudgeTab('results');
+        })();
+      },
+      onFail(job, task) {
+        resetGradeButton();
+        const box = $('#judge-upload-status');
+        if (box) { box.className = 'judge-upload-status is-error'; box.textContent = `判分失败：${task?.error || job?.error || '判分失败'}`; }
+      },
+      onCancelled() {
+        resetGradeButton();
+        const box = $('#judge-upload-status');
+        if (box) { box.className = 'judge-upload-status'; box.textContent = '判分已取消（已产出保留）'; }
+      },
+      viewResult(task) { void judgeViewGradeResult(task); }
+    });
     try {
       const created = await apiJson(`${API_V2}/judge/jobs`, { method: 'POST', body: { scanKey: key, command: 'all', thinking: 'enabled', workers: 3 } });
       if (created.ok !== true) throw new Error(created.error || '创建判分任务失败');
-      let job = created.job;
-      for (let i = 0; i < 900 && ['queued', 'running'].includes(job.status); i += 1) {
-        await new Promise((resolve) => setTimeout(resolve, 2000));
-        const state = await apiJson(`${API_V2}/judge/jobs/${encodeURIComponent(job.id)}`);
-        if (state.ok === true) job = state.job;
-        judgeJobView(job);
-      }
-      if (job.status !== 'done' && job.status !== 'partial') throw new Error(job.error || '判分失败');
-      showToast(`判分完成：${job.counts?.judgments ?? 0} 份判定`);
-      questionStats.clear();
-      rememberJudgeKey(key);
-      await judgeCardsLoad();
-      await judgeUploadLoad();
-      await judgeResultsLoad(key);
-      showJudgeTab('results');
+      handle.attach(created.job);
     } catch (error) {
+      handle.fail(error);
+      resetGradeButton();
       const box = $('#judge-upload-status');
       if (box) { box.className = 'judge-upload-status is-error'; box.textContent = `判分失败：${error?.message ?? error}`; }
-    } finally {
-      if (button) { button.disabled = false; button.textContent = '开始判分'; }
     }
   }
 
@@ -15637,9 +15763,12 @@
 
   function judgeUpdateSolveProgress(id, task) {
     const button = document.querySelector(`[data-key-solve="${CSS.escape(id)}"]`);
-    if (button) {
+    const raw = task && typeof task.progress === 'object' && task.progress !== null ? task.progress.percent : (task?.progress ?? task?.percent);
+    const percent = Number.isFinite(Number(raw)) ? Math.round(Number(raw)) : 0;
+    const stage = task?.stage || (task && typeof task.progress === 'object' ? task.progress.stage : '') || '解析中';
+    if (button && task && !task.settled) {
       button.disabled = true;
-      button.textContent = task.status === 'queued' ? '排队中…' : `${task.stage || '解析中'}${task.progress ? ` ${task.progress}%` : ''}`;
+      button.textContent = task.status === 'queued' ? '排队中…' : `${stage}${percent ? ` ${percent}%` : ''}`;
     }
     const status = $('#judge-batch-status');
     if (status && judgeKeysState.batch.busy) status.textContent = `并发 ${judgeKeysState.batch.workers} 路 · 完成 ${judgeKeysState.batch.done}/${judgeKeysState.batch.total}${judgeKeysState.batch.failed ? ` · 失败 ${judgeKeysState.batch.failed}` : ''}`;
@@ -15650,29 +15779,20 @@
     const pending = judgeKeysState.rows.filter((row) => !row.solution && !row.frozen);
     if (pending.length === 0) { showToast('本批没有待解析的题目'); return; }
     if (!window.confirm(`并行解析本批 ${pending.length} 道题？\n并发 ${judgeKeysState.batch.workers} 路，已有解析/已冻结的题会跳过，有 API 费用。`)) return;
-    judgeKeysState.batch = { busy: true, done: 0, total: pending.length, failed: 0, workers: 2 };
+    const workers = Math.max(1, Number(judgeKeysState.batch.workers) || 2);
+    judgeKeysState.batch = { busy: true, done: 0, total: pending.length, failed: 0, workers };
     syncJudgeBatchActions();
-    let cursor = 0;
-    const worker = async () => {
-      while (true) {
-        const index = cursor++;
-        if (index >= pending.length) return;
-        const row = pending[index];
-        try {
-          await runSolveTask(row.id, (task) => judgeUpdateSolveProgress(row.id, task));
-        } catch (error) {
-          judgeKeysState.batch.failed += 1;
-          showToast(`${row.id} 解析失败：${error?.message ?? error}`);
-        } finally {
-          judgeKeysState.batch.done += 1;
-          syncJudgeBatchActions();
-        }
-      }
-    };
     try {
-      await Promise.all(Array.from({ length: Math.min(judgeKeysState.batch.workers, pending.length) }, () => worker()));
-      const failed = judgeKeysState.batch.failed;
-      showToast(failed === 0 ? `本批 ${pending.length} 道已全部解析` : `本批完成 ${pending.length - failed}/${pending.length} 道，失败 ${failed} 道`);
+      const summary = await judgeRunKeySolveBatch(pending.map((row) => row.id), {
+        workers,
+        trackBatchState: true,
+        notifyEach: true,
+        groupTitle: `批量解析答案 · ${pending.length} 题`,
+        groupKind: 'AI 解析'
+      });
+      if (summary.cancelledFlag) showToast('已取消批量解析（已产出保留）');
+      else if (summary.failed === 0) showToast(`本批 ${pending.length} 道已全部解析`);
+      else showToast(`本批完成 ${pending.length - summary.failed}/${pending.length} 道，失败 ${summary.failed} 道`);
     } finally {
       judgeKeysState.batch.busy = false;
       syncJudgeBatchActions();
@@ -15739,26 +15859,23 @@
     const frozenNote = known?.frozen ? '\n\n注意：已冻结的基准不会自动更新，解析完还要再点「冻结并回填」才会写入题库。' : '';
     if (known?.solution && !window.confirm(`已有 AI 解析结果，重新解析会覆盖 solution.json 和草稿，继续？${frozenNote}`)) return;
     if (button) { button.dataset.busy = '1'; button.disabled = true; button.textContent = '解析中…'; }
+    const handle = judgeStartKeySolveTracked(id, {
+      toastOnDone: true,
+      alertOnFail: true,
+      onSettle() { if (button) button.dataset.busy = '0'; }
+    });
     try {
       const created = await apiJson(`${API_V2}/judge/keys/${encodeURIComponent(id)}/solve`, { method: 'POST', body: { noCache: Boolean(known?.solution) } });
-      if (created.ok !== true) throw new Error(created.error || '创建解析任务失败');
-      let task = created.task;
-      for (let i = 0; i < 900 && ['queued', 'running'].includes(task.status); i += 1) {
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        const state = await apiJson(`${API_V2}/judge/keys/task?id=${encodeURIComponent(task.id)}`);
-        if (state.ok === true) task = state.task;
-        if (button) button.textContent = `${task.stage || '解析中'}${task.progress ? ` ${task.progress}%` : ''}`;
-      }
-      if (task.status !== 'done') throw new Error(task.error || 'AI 解析超时或失败');
-      const stats = task.stats || {};
-      const warn = stats.warn ? ` · ${stats.warn}` : '';
-      showToast(`AI 解析完成：${stats.subs ?? '?'} 问 / ${stats.lines ?? '?'} 行 / ${stats.points ?? '?'} 个得分点${warn}`);
-      await judgeKeysLoad();
+      if (created.ok !== true || !created.task) throw new Error(created.error || '创建解析任务失败');
+      handle.attach(created.task);
+      await handle.promise;
     } catch (error) {
-      window.alert(error?.message ?? String(error));
-      if (button) { button.disabled = false; button.textContent = known?.solution ? '重新解析' : 'AI解析'; }
-      return;
-    } finally { if (button) button.dataset.busy = '0'; }
+      handle.fail(error);
+      await handle.promise;
+    } finally {
+      if (button) button.dataset.busy = '0';
+      await judgeKeysLoad();
+    }
   }
 
   window.addEventListener('message', (event) => {
@@ -16138,10 +16255,11 @@
 
     bindEvents();
     initPgPicker();
+    initSolveBatchDialog();
     renderWorkbenchChipGroups();
     bindCatalogEditorEvents();
     bindMetaSheet();
-    // 2026-12-29：题库页悬浮「元数据」入口下线（工作台知识点/章节树仍用 metaPaletteLoadData / metaPaletteSelect，保留）
+    // 2026-12-29：题库页悬浮「元数据」入口及浮窗代码已全部清理；工作台知识点/章节树复用 metaTreeState / loadMetaTreeData
     bindCatalogPicker('wb-catalog-input', 'wb-catalog-list', 'wb-catalog-chips', () => workbenchState.item?.catalog ?? [], (list) => { if (!workbenchState.item) return; workbenchState.item.catalog = list; workbenchSetDirty(true); });
     bindCatalogPicker('meta-batch-catalog-input', 'meta-batch-catalog-list', 'meta-batch-catalog-chips', () => metaBatch.catalog ?? [], (list) => { metaBatch.catalog = list; updateMetaBatchPreview(); });
     bindGlobalEvents();
@@ -16194,6 +16312,530 @@
       } catch { return ''; }
     }
   };
+
+  /* ------------------------------------------------------------------ */
+  /* AI批量求解：确认弹窗 / 任务跟踪 / 进度清单与驱动（后端 solve-batch）  */
+  /* ------------------------------------------------------------------ */
+
+  const solveBatchConfirm = { open: false, scope: 'paper', paperId: '', itemIds: [], name: '', plan: null, busy: false, seq: 0 };
+
+  function solveBatchItems(task) {
+    const items = task?.job?.result?.items ?? task?.result?.items ?? [];
+    return Array.isArray(items) ? items : [];
+  }
+  function solveBatchCounts(task) {
+    const job = task?.job || {};
+    const result = job.result || {};
+    const items = solveBatchItems(task);
+    const done = items.filter((item) => item.status === 'done').length;
+    const failed = items.filter((item) => item.status === 'failed').length;
+    const skipped = items.filter((item) => item.status === 'skipped').length;
+    const cancelled = items.filter((item) => item.status === 'cancelled').length;
+    const total = Number(result.total) || items.length;
+    return { done, failed, skipped, cancelled, total, applied: Number(result.applied) || done };
+  }
+  function solveBatchTaskProgress(task) {
+    const c = solveBatchCounts(task);
+    return `${c.applied}/${c.total}`;
+  }
+  function solveBatchElapsedText(startedAt) {
+    const seconds = Math.max(0, Math.floor((Date.now() - (Number(startedAt) || Date.now())) / 1000));
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function solveBatchRowHtml(item) {
+    const status = String(item?.status || 'pending');
+    const cls = status === 'failed' ? 'is-failed'
+      : status === 'cancelled' ? 'is-cancelled'
+        : (status === 'done' || status === 'skipped') ? 'is-done'
+          : status === 'running' ? 'is-active' : 'is-pending';
+    const icon = status === 'done' ? '✓'
+      : status === 'failed' ? '✕'
+        : (status === 'skipped' || status === 'cancelled') ? '–'
+          : status === 'running' ? '<span class="ai-prog-spinner" aria-hidden="true"></span>' : '·';
+    const info = status === 'done' ? '已应用'
+      : status === 'failed' ? '失败'
+        : status === 'skipped' ? '跳过'
+          : status === 'cancelled' ? '已取消'
+            : status === 'running' ? (item.stage || '求解中') : '等待中';
+    const label = `${item.seq ?? ''}. ${item.id}${item.type ? ` · ${item.type}` : ''}`;
+    let html = `<div class="ai-prog-row ${cls}" data-sb-item="${escapeHtml(item.id)}">`;
+    html += `<span class="ai-prog-row-icon" aria-hidden="true">${icon}</span>`;
+    html += `<span class="ai-prog-row-title" title="${escapeHtml(label)}"><span class="ai-prog-item-id">${escapeHtml(label)}</span></span>`;
+    html += `<span class="ai-prog-row-info">${escapeHtml(info)}</span>`;
+    if (status === 'failed' && item.error) html += `<div class="ai-prog-item-error">${escapeHtml(String(item.error))}</div>`;
+    if (item.answerMismatch) html += '<div class="ai-prog-item-warn">答案与解析不一致（已保留原答案）</div>';
+    html += '</div>';
+    return html;
+  }
+
+  function solveBatchBodyKey(task) {
+    const items = solveBatchItems(task);
+    return JSON.stringify({
+      s: task.status, st: task.stage, p: task.percent, e: task.error || '',
+      c: task.cancelError || '', pr: task.cancelRequested ? 1 : 0,
+      i: items.map((it) => [it.id, it.status, it.stage, it.error || '', it.answerMismatch ? 1 : 0])
+    });
+  }
+
+  function solveBatchBodyHtml(task) {
+    const job = task.job || {};
+    const c = solveBatchCounts(task);
+    const items = solveBatchItems(task);
+    const percent = task.percent === null || task.percent === undefined ? 0 : Math.max(0, Math.min(100, Math.round(Number(task.percent) || 0)));
+    const indeterminate = !task.settled && (task.indeterminate || task.percent === null);
+    const mismatch = items.filter((it) => it.answerMismatch).length;
+    const stageText = task.settled
+      ? (task.status === 'done' ? '已完成' : task.status === 'partial' ? '部分完成' : task.status === 'failed' ? '失败' : task.status === 'cancelled' ? '已取消' : (task.stage || '已结束'))
+      : (task.stage || '处理中');
+    const countParts = [`已应用 ${c.applied} / ${c.total}`];
+    if (c.failed) countParts.push(`失败 ${c.failed}`);
+    if (c.skipped) countParts.push(`跳过 ${c.skipped}`);
+    const elapsed = solveBatchElapsedText(job.startedAt || task.startedAt);
+    let html = '';
+    html += '<div class="ai-prog-statusline">';
+    html += `<span class="ai-prog-stage" data-prog-stage>${escapeHtml(stageText)}</span>`;
+    html += `<span class="ai-prog-pct" data-prog-pct>${indeterminate ? '处理中' : `${percent}%`}</span>`;
+    html += '</div>';
+    html += `<div class="ai-prog-track${indeterminate ? ' is-indeterminate' : ''}" data-prog-bar role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${indeterminate ? 0 : percent}" aria-label="批量求解进度"><i style="width:${indeterminate ? 38 : percent}%"></i></div>`;
+    html += `<div class="ai-prog-meta"><span>${escapeHtml(countParts.join(' · '))}</span><span>已用时 <span class="ai-prog-mono" data-prog-elapsed>${escapeHtml(elapsed)}</span></span></div>`;
+    html += `<div class="ai-prog-list" id="ai-prog-items" tabindex="-1">${items.map(solveBatchRowHtml).join('')}</div>`;
+    if (task.cancelError) html += `<div class="ai-prog-note is-bad">取消失败：${escapeHtml(task.cancelError)}</div>`;
+    if (!task.settled && task.pollError) html += `<div class="ai-prog-note" data-prog-pollnote>连接中断，正在重试：${escapeHtml(task.pollError)}</div>`;
+    if (!task.settled && task.cancelRequested) html += '<div class="ai-prog-note">正在请求取消，当前题写入完成后停止…</div>';
+    if (task.settled) {
+      if (task.status === 'failed') {
+        html += `<div class="ai-prog-error" role="alert">${escapeHtml(task.error || '批量求解失败')}</div>`;
+      } else if (task.status === 'cancelled') {
+        html += '<div class="ai-prog-summary">任务已取消，已写入题库的题目会保留</div>';
+      } else {
+        const parts = [`已应用 ${c.applied} 题`];
+        if (c.skipped) parts.push(`跳过 ${c.skipped} 题`);
+        if (c.failed) parts.push(`失败 ${c.failed} 题`);
+        html += `<div class="ai-prog-summary">${escapeHtml(parts.join('，'))}</div>`;
+        if (c.failed) html += '<div class="ai-prog-note">失败题目可点「重试失败项」重新发起；已应用的题目不会重复写入</div>';
+      }
+      if (mismatch) html += `<div class="ai-prog-note">其中 ${mismatch} 题 AI 答案与原有答案不一致：已保留原答案，仅补写解析</div>`;
+    }
+    return html;
+  }
+
+  function solveBatchFooter(task) {
+    const c = solveBatchCounts(task);
+    if (!task.settled) {
+      const buttons = [];
+      if (task.cancelable && !task.cancelRequested) buttons.push({ action: 'cancel', label: '取消任务', variant: 'danger', taskKey: task.key });
+      else if (task.cancelRequested) buttons.push({ action: 'cancel', label: '正在取消…', variant: 'danger', disabled: true, taskKey: task.key });
+      buttons.push({ action: 'minimize', label: '后台运行', variant: 'ghost' });
+      return buttons;
+    }
+    if ((task.status === 'done' || task.status === 'partial') && c.failed > 0) {
+      return [
+        { action: 'close', label: '关闭', variant: 'ghost', taskKey: task.key },
+        { action: 'retry-failed', label: '重试失败项', variant: 'primary', primary: true, taskKey: task.key }
+      ];
+    }
+    return [{ action: 'close', label: '关闭', variant: 'primary', primary: true, taskKey: task.key }];
+  }
+
+  function solveBatchBeginTrack(job, context = {}, { autoOpen = true } = {}) {
+    if (!JOB || !job?.id) return null;
+    const existing = JOB.findByJobId(job.id);
+    if (existing) { if (autoOpen) JOB.openTaskKey(existing.key); return existing; }
+    const handle = JOB.begin({
+      source: 'solve-batch',
+      key: `solve-batch-${job.id}`,
+      id: job.id,
+      title: 'AI批量求解',
+      kind: '批量求解',
+      context: {
+        paperId: context.paperId || job.paperId || '',
+        name: context.name || job.name || '',
+        scope: context.scope || job.scope || ''
+      },
+      job,
+      autoOpen,
+      onProgress: () => { syncSolveBatchDetailButton(); },
+      onSettled: (settledJob, task) => { void solveBatchAfterSettled(task); }
+    });
+    return handle?.task || null;
+  }
+
+  function syncSolveBatchDetailButton() {
+    if (state.space !== 'papers') return;
+    const detail = state.paperGallery.detail;
+    if (!detail) return;
+    const active = JOB ? JOB.findActive('solve-batch', (task) => task.context?.paperId === detail.id || task.job?.paperId === detail.id) : null;
+    if (!active) return;
+    const btn = document.querySelector(`[data-pg-action="solve-missing"][data-pg-id="${CSS.escape(detail.id)}"]`);
+    if (!btn) return;
+    const text = `AI批量求解中 ${solveBatchTaskProgress(active)}`;
+    if (btn.textContent.trim() !== text) btn.textContent = text;
+    btn.title = '查看 AI批量求解进度';
+  }
+
+  async function solveBatchAdoptActiveForPaper(paperId) {
+    if (!JOB || !paperId) return;
+    try {
+      const result = await apiJson(`${API_V2}/jobs?type=solve-batch&limit=50`);
+      const jobs = Array.isArray(result.jobs) ? result.jobs : [];
+      const active = jobs.filter((job) => (job.status === 'running' || job.status === 'queued') && job.paperId === paperId);
+      if (active.length === 0) return;
+      let added = false;
+      for (const job of active) {
+        if (JOB.findByJobId(job.id)) continue;
+        solveBatchBeginTrack(job, { paperId, name: job.name || '', scope: job.scope || 'paper' }, { autoOpen: false });
+        added = true;
+      }
+      if (added && state.space === 'papers' && state.paperGallery.detail?.id === paperId) renderPaperDetail();
+      syncSolveBatchDetailButton();
+    } catch { /* ignore */ }
+  }
+
+  async function refreshPaperDetailAfterSolve(paperId) {
+    if (state.space !== 'papers') return;
+    const detail = state.paperGallery.detail;
+    if (!detail || detail.id !== paperId) return;
+    const keep = {
+      view: detail.view === 'type' ? 'type' : 'order',
+      style: detail.style === 'simple' ? 'simple' : 'full',
+      showAnswers: detail.showAnswers === true,
+      answerOverrides: detail.answerOverrides,
+      scrollTop: pgDetailScrollTop()
+    };
+    await openPaperDetail(paperId, { inline: detail.inline === true, syncHash: false });
+    const fresh = state.paperGallery.detail;
+    if (fresh?.id === paperId) {
+      fresh.view = keep.view;
+      fresh.style = keep.style;
+      fresh.showAnswers = keep.showAnswers;
+      if (keep.answerOverrides instanceof Map) fresh.answerOverrides = keep.answerOverrides;
+      renderPaperDetail();
+      pgDetailSetScrollTop(keep.scrollTop);
+      syncDetailScrollState(pgDetailScrollEl(fresh));
+    }
+  }
+
+  async function solveBatchAfterSettled(task) {
+    if (!task) return;
+    syncSolveBatchDetailButton();
+    const paperId = task.context?.paperId || task.job?.paperId || '';
+    const c = solveBatchCounts(task);
+    if (task.status === 'done' || task.status === 'partial') {
+      const parts = [`已应用 ${c.applied} 题`];
+      if (c.skipped) parts.push(`跳过 ${c.skipped} 题`);
+      if (c.failed) parts.push(`失败 ${c.failed} 题`);
+      showToast(`AI批量求解完成：${parts.join('，')}`);
+    } else if (task.status === 'failed') {
+      showToast('AI批量求解失败，请查看任务详情');
+    }
+    if (paperId) await refreshPaperDetailAfterSolve(paperId);
+    else if (state.space === 'bank') void loadBank();
+  }
+
+  async function solveBatchOpenJobById(jobId, context = {}) {
+    if (!JOB || !jobId) return false;
+    try {
+      const res = await apiJson(`${API_V2}/jobs/${encodeURIComponent(jobId)}`);
+      if (res.ok === true && res.job) {
+        const task = solveBatchBeginTrack(res.job, {
+          paperId: context.paperId || res.job.paperId || '',
+          name: context.name || res.job.name || '',
+          scope: context.scope || res.job.scope || ''
+        }, { autoOpen: true });
+        if (task) JOB.openTaskKey(task.key);
+        return true;
+      }
+    } catch { /* ignore */ }
+    return false;
+  }
+
+  async function solveBatchRetryFailed(task) {
+    const failedIds = solveBatchItems(task).filter((item) => item.status === 'failed').map((item) => item.id);
+    if (failedIds.length === 0) return;
+    try {
+      const result = await apiJson(`${API_V2}/jobs`, {
+        method: 'POST',
+        body: { type: 'solve-batch', kind: 'solve-batch', scope: 'items', itemIds: failedIds }
+      });
+      if (result.ok !== true) {
+        if (result.code === 'batch-active' && result.data?.activeJobId) {
+          await solveBatchOpenJobById(result.data.activeJobId, { paperId: task.context?.paperId || '', name: task.context?.name || '' });
+          return;
+        }
+        throw new Error(result.error || result.message || '创建重试任务失败');
+      }
+      solveBatchBeginTrack(result.job, {
+        paperId: task.context?.paperId || '',
+        name: task.context?.name || result.job?.name || '',
+        scope: task.context?.scope || result.job?.scope || ''
+      }, { autoOpen: true });
+      showToast(`已创建重试任务（${failedIds.length} 题）`);
+    } catch (error) {
+      showToast(`重试失败：${error?.message ?? error}`);
+    }
+  }
+
+  function solveBatchConfirmBodyHtml(plan) {
+    if (!plan) return '';
+    if (plan.nothingToDo) {
+      let html = '<div class="ai-prog-summary">这些题目都已有解析，无需再求解。</div>';
+      const hasAnalysisSkip = (plan.skipped ?? []).filter((s) => s.reason === 'hasAnalysis').length;
+      const anomalySkip = (plan.skipped ?? []).filter((s) => s.reason === 'analysisNoAnswer').length;
+      const notes = [];
+      if (hasAnalysisSkip) notes.push(`已有解析 ${hasAnalysisSkip} 题`);
+      if (anomalySkip) notes.push(`有解析无答案 ${anomalySkip} 题（不自动处理）`);
+      if (notes.length) html += `<div class="ai-prog-note">${escapeHtml(notes.join(' · '))}</div>`;
+      return html;
+    }
+    const b = plan.breakdown ?? {};
+    const parts = [];
+    if (b.noAnswer) parts.push(`无答案 ${b.noAnswer}`);
+    if (b.answerNoAnalysis) parts.push(`有答案无解析 ${b.answerNoAnalysis}`);
+    const skippedNotes = [];
+    const skipped = Array.isArray(plan.skipped) ? plan.skipped : [];
+    const hasAnalysisSkip = skipped.filter((s) => s.reason === 'hasAnalysis').length;
+    const anomalySkip = skipped.filter((s) => s.reason === 'analysisNoAnswer').length;
+    const notFound = skipped.filter((s) => s.reason === 'notFound').length;
+    if (hasAnalysisSkip) skippedNotes.push(`已有解析 ${hasAnalysisSkip} 题`);
+    if (anomalySkip) skippedNotes.push(`有解析无答案 ${anomalySkip} 题（不自动处理）`);
+    if (notFound) skippedNotes.push(`题库中不存在 ${notFound} 题`);
+    const rows = [];
+    rows.push(`<div class="sb-fact"><b>缺解析</b><span>${escapeHtml(`${plan.missing} 题${parts.length ? `（${parts.join(' · ')}）` : ''}`)}</span></div>`);
+    if (skippedNotes.length) rows.push(`<div class="sb-fact is-muted"><b>将跳过</b><span>${escapeHtml(skippedNotes.join(' · '))}</span></div>`);
+    rows.push('<div class="sb-fact"><b>写回</b><span>自动写入 q.tex 与元数据，写入前备份；已有答案的题只补解析、不改答案</span></div>');
+    if (plan.provider) rows.push(`<div class="sb-fact"><b>模型</b><span>${escapeHtml(`${plan.provider.name}${plan.provider.model ? ` · ${plan.provider.model}` : ''}`)}</span></div>`);
+    else rows.push('<div class="sb-fact is-warn"><b>模型</b><span>尚未配置可用的外部模型，请先到设置里添加</span></div>');
+    rows.push(`<div class="sb-fact is-muted"><b>执行</b><span>共 ${escapeHtml(String(plan.missing))} 题，后台依次求解；可最小化，关闭窗口不会中断</span></div>`);
+    return `<div class="sb-facts">${rows.join('')}</div>`;
+  }
+
+  function solveBatchRenderConfirm() {
+    const dialog = $('#solve-batch-confirm');
+    if (!dialog) return;
+    const st = solveBatchConfirm;
+    const body = dialog.querySelector('#sb-confirm-body');
+    const sub = dialog.querySelector('#sb-confirm-sub');
+    const start = dialog.querySelector('#sb-confirm-start');
+    const title = dialog.querySelector('#sb-confirm-title');
+    if (title) title.textContent = 'AI批量求解';
+    if (sub) { sub.textContent = st.name || ''; sub.hidden = !st.name; }
+    if (body) body.innerHTML = st.plan ? solveBatchConfirmBodyHtml(st.plan) : '<div class="ai-prog-statusline"><span class="ai-prog-stage">正在检查题目…</span></div>';
+    if (start) {
+      start.disabled = st.busy || !st.plan || st.plan.nothingToDo || !st.plan.provider;
+      start.textContent = st.busy ? '正在创建…' : '开始求解';
+    }
+  }
+
+  function closeSolveBatchConfirm() {
+    const dialog = $('#solve-batch-confirm');
+    solveBatchConfirm.open = false;
+    solveBatchConfirm.plan = null;
+    solveBatchConfirm.busy = false;
+    if (dialog?.open) { try { dialog.close(); } catch { dialog.removeAttribute('open'); } }
+  }
+
+  async function solveBatchOpenConfirm(opts) {
+    const dialog = $('#solve-batch-confirm');
+    if (!dialog) return;
+    const seq = ++solveBatchConfirm.seq;
+    solveBatchConfirm.open = true;
+    solveBatchConfirm.scope = opts.scope === 'bank' ? 'bank' : 'paper';
+    solveBatchConfirm.paperId = opts.paperId || '';
+    solveBatchConfirm.itemIds = Array.isArray(opts.itemIds) ? [...opts.itemIds] : [];
+    solveBatchConfirm.name = opts.name || '';
+    solveBatchConfirm.plan = null;
+    solveBatchConfirm.busy = false;
+    solveBatchRenderConfirm();
+    if (!dialog.open) {
+      try { dialog.showModal(); } catch { dialog.setAttribute('open', ''); }
+    }
+    try {
+      const payload = solveBatchConfirm.scope === 'paper' ? { paperId: solveBatchConfirm.paperId } : { itemIds: solveBatchConfirm.itemIds };
+      const result = await apiJson(`${API_V2}/solve-batch/plan`, { method: 'POST', body: payload });
+      if (seq !== solveBatchConfirm.seq || !solveBatchConfirm.open) return;
+      if (result.ok !== true) throw new Error(result.error || result.message || '预检失败');
+      solveBatchConfirm.plan = result;
+      if (!result.name && solveBatchConfirm.name) result.name = solveBatchConfirm.name;
+    } catch (error) {
+      if (seq !== solveBatchConfirm.seq) return;
+      const body = dialog.querySelector('#sb-confirm-body');
+      if (body) body.innerHTML = `<div class="ai-prog-error" role="alert">${escapeHtml(String(error?.message ?? error))}</div>`;
+      return;
+    }
+    solveBatchRenderConfirm();
+  }
+
+  async function solveBatchConfirmStart() {
+    const st = solveBatchConfirm;
+    if (!st.open || st.busy) return;
+    const plan = st.plan;
+    if (!plan || plan.nothingToDo) return;
+    if (!plan.provider) { showToast('请先在设置里添加外部模型'); return; }
+    st.busy = true;
+    solveBatchRenderConfirm();
+    try {
+      const payload = { type: 'solve-batch', kind: 'solve-batch', scope: st.scope };
+      if (st.scope === 'paper') payload.paperId = st.paperId;
+      else payload.itemIds = st.itemIds;
+      const result = await apiJson(`${API_V2}/jobs`, { method: 'POST', body: payload });
+      if (result.ok !== true) {
+        if (result.code === 'batch-active' && result.data?.activeJobId) {
+          const jobId = result.data.activeJobId;
+          const context = { paperId: st.paperId, name: st.name, scope: st.scope };
+          closeSolveBatchConfirm();
+          const opened = await solveBatchOpenJobById(jobId, context);
+          if (!opened) showToast('该批题目已有求解任务在运行');
+          else showToast('该批题目已有求解任务在运行，已打开进度');
+          return;
+        }
+        throw new Error(result.error || result.message || '创建任务失败');
+      }
+      const context = { paperId: st.paperId, name: st.name || result.job?.name || '', scope: st.scope };
+      closeSolveBatchConfirm();
+      solveBatchBeginTrack(result.job, context, { autoOpen: true });
+      showToast(`已开始 AI批量求解（${result.job?.result?.total ?? plan.missing} 题）`);
+    } catch (error) {
+      st.busy = false;
+      solveBatchRenderConfirm();
+      const body = document.querySelector('#solve-batch-confirm #sb-confirm-body');
+      if (body) body.insertAdjacentHTML('beforeend', `<div class="ai-prog-note is-bad">创建任务失败：${escapeHtml(String(error?.message ?? error))}</div>`);
+      showToast(`创建任务失败：${error?.message ?? error}`);
+    }
+  }
+
+  function solveBatchOpenForBank() {
+    const ids = [...state.cart];
+    if (ids.length === 0) { showToast('试题栏还是空的，先勾几道题'); return; }
+    void solveBatchOpenConfirm({ scope: 'bank', itemIds: ids, name: `试题栏已选 ${ids.length} 题` });
+  }
+
+  function initSolveBatchDialog() {
+    const dialog = $('#solve-batch-confirm');
+    if (!dialog || dialog.dataset.sbBound === '1') return;
+    dialog.dataset.sbBound = '1';
+    dialog.addEventListener('cancel', (event) => { event.preventDefault(); if (!solveBatchConfirm.busy) closeSolveBatchConfirm(); });
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) { if (!solveBatchConfirm.busy) closeSolveBatchConfirm(); return; }
+      if (event.target.closest('[data-sb-confirm="cancel"]')) { if (!solveBatchConfirm.busy) closeSolveBatchConfirm(); return; }
+      if (event.target.closest('#sb-confirm-start')) { void solveBatchConfirmStart(); }
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 全局任务进度跟踪器（assets/job-tracker.js）· 来源驱动注册            */
+  /* 同步注册：必须早于 DOMContentLoaded 后的恢复流程；驱动负责刷新/重进  */
+  /* 后的「查看结果」跳转、恢复任务的收尾同步。                            */
+  /* ------------------------------------------------------------------ */
+
+  function setupJobTracker() {
+    if (!JOB) return;
+    try { JOB.setToast(showToast); } catch { /* ignore */ }
+    const onJudgeSpace = () => state.space === 'judge';
+
+    JOB.registerSource('solve-batch', {
+      renderBody(task) { return solveBatchBodyHtml(task); },
+      bodyKey(task) { return solveBatchBodyKey(task); },
+      footer(task) { return solveBatchFooter(task); },
+      action(action, task) { if (action === 'retry-failed') void solveBatchRetryFailed(task); },
+      onSettled(task) { void solveBatchAfterSettled(task); }
+    });
+
+    JOB.registerSource('intake', {
+      restoreSync(task) {
+        if (task.settled) return;
+        fastState.busy = true;
+        fastState.job = { ...(task.job || {}), id: task.id || task.job?.id || '' };
+        try { fastSyncRecognizeControls(); } catch { /* ignore */ }
+      },
+      onSettled(task) {
+        if (task.status === 'done' || task.status === 'partial') fastFinishIntake(task.job || { batchId: task.context?.batchId || '' });
+        else if (task.status === 'cancelled') fastCancelIntake();
+        else fastFailIntake(task.job, task);
+      },
+      viewResult(task) { fastViewIntakeResult(task); }
+    });
+
+    JOB.registerSource('quick-ocr', {
+      viewResult(task) { quickViewOcrResult(task); }
+    });
+    JOB.registerSource('quick-ocr-format', {
+      onSettled(task) { if (task.status === 'done' || task.status === 'partial') quickApplyOcrFormatDone(task.job); },
+      viewResult(task) { quickViewOcrFormatResult(task); }
+    });
+    JOB.registerSource('quick-format', {
+      onSettled(task) { if (task.status === 'done' || task.status === 'partial') quickApplyFormatDone(task.job); },
+      viewResult(task) { quickViewFormatResult(task); }
+    });
+
+    JOB.registerSource('solve', {
+      onSettled(task) {
+        const itemId = task.context?.bankId || '';
+        if ((task.status === 'done' || task.status === 'partial') && itemId && workbenchState.selectedId === itemId && !workbenchState.solve.busy) {
+          workbenchState.solve = { ...workbenchState.solve, busy: false, status: 'done', taskId: task.id, result: task.job?.result ?? null, error: '' };
+          try { updateWorkbenchSolveButton(); renderWorkbenchSolve(); } catch { /* ignore */ }
+        }
+      },
+      viewResult(task) { void workbenchViewSolveResult(task); }
+    });
+
+    JOB.registerSource('judge-key', {
+      onSettled(task) {
+        if (!onJudgeSpace() || !judgeKeysState.ids.includes(task.context?.bankId || '')) return;
+        void judgeKeysLoad();
+      },
+      viewResult(task) { judgeViewKeySolveResult(task); }
+    });
+    JOB.registerSource('judge-grade', {
+      onSettled(task) { if (onJudgeSpace()) void judgeViewGradeResult(task); },
+      viewResult(task) { void judgeViewGradeResult(task); }
+    });
+    JOB.registerSource('judge-scan', {
+      restoreSync(task) {
+        if (task.settled) return;
+        const key = task.context?.scanKey || task.id;
+        if (judgeUploadState.key === key && task.job) {
+          judgeUploadState.scan = { ...(judgeUploadState.scan || {}), ...task.job };
+          try { renderUploadStatus(); } catch { /* ignore */ }
+        }
+      },
+      onSettled(task) {
+        const key = task.context?.scanKey || task.id;
+        if (judgeUploadState.key === key) void judgeScanSettled(key, task.job);
+      },
+      viewResult(task) { void judgeViewScanResult(task); }
+    });
+    JOB.registerSource('judge-runtime', {
+      persistWithoutId: true,
+      poll: () => judgeRuntimePoll(),
+      async restore() {
+        try {
+          const data = await apiJson(`${API_V2}/judge/scans/runtime`);
+          const runtime = data.runtime || {};
+          if (runtime.ready === true || runtime.status === 'ready') return { id: 'judge-runtime', status: 'done', stage: '扫描环境已就绪', percent: 100, finishedAt: new Date().toISOString() };
+          if (runtime.status === 'failed') return { id: 'judge-runtime', status: 'failed', stage: '准备扫描环境', percent: 100, error: '扫描环境准备失败', finishedAt: new Date().toISOString() };
+          if (runtime.status === 'running') return { id: 'judge-runtime', status: 'running', stage: '准备扫描环境', progress: { percent: 50, stage: '准备扫描环境' } };
+          return null;
+        } catch { return null; }
+      },
+      onSettled(task) {
+        if (task.status === 'done' || task.status === 'partial') {
+          const btn = $('#judge-upload-runtime'); if (btn) { btn.hidden = true; btn.disabled = false; btn.textContent = '准备扫描环境'; }
+          const box = $('#judge-upload-status');
+          if (box) { box.className = 'judge-upload-status is-done'; box.textContent = '扫描环境已就绪。'; }
+        }
+      },
+      viewResult() {
+        judgeOpenSpaceBestEffort();
+        const btn = $('#judge-upload-runtime'); if (btn) btn.hidden = false;
+      }
+    });
+  }
+
+  // 同步注册（脚本执行期即完成，早于 RESTORE 启动）
+  setupJobTracker();
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init, { once: true });

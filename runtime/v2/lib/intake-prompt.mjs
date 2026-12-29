@@ -1,5 +1,5 @@
 /**
- * 统一识别提示词（intake-recognize-v1）。
+ * 统一识别提示词（intake-recognize-v2）。
  *
  * 唯一真源：selection（框选文字）/ image_full（整图全识别）/ pdf_full（整册 PDF 全识别）
  * 共用同一套固定规则与返回 schema；场景差异只放在附加段落里。
@@ -7,7 +7,7 @@
  */
 import path from 'node:path';
 
-export const PROMPT_VERSION = 'intake-recognize-v1';
+export const PROMPT_VERSION = 'intake-recognize-v2';
 export const SCHEMA_VERSION = 1;
 export const MODES = ['selection', 'image_full', 'pdf_full'];
 export const QUESTION_TYPES = ['选择题', '实验题', '计算题'];
@@ -72,7 +72,7 @@ ${answerRule}
 6. 题图（仅 image_full / pdf_full 需要配对）：
    - 最终版式只由服务端按本地脚本实测落地；模型禁止在 qtex 中写 \\includegraphics、图片文件名、宽度或 TikZ，只写占位符 {{fig:<figures[].id>}}。
    - 每张作为题干/选项/实验/数据图使用的图，必须在 figures[] 中有一条记录，并在所属题的 qtex 中用对应占位符引用且只引用一次；角色 answer（答案/解析配图）或 unknown 不进题区，不要写占位符。
-   - PDF 有本地候选图时，ref 必须使用候选 id（如 fig-001），且 bbox/page 与候选一致；没有候选可用时才写 ref:"page" 并提供归一化 bbox。整图用 ref:"source" + 归一化 bbox。绝不引用不存在的 ref。
+   - PDF 有本地候选图时，ref 必须使用候选 id（如 fig-001），bbox/page 默认与候选一致；若你确认候选框与实际图明显不符，仍用该候选 id 并给出你判断的更正 bbox（与候选明显不一致时服务端按你的 bbox 重新裁切）。没有候选可用时才写 ref:"page" 并提供归一化 bbox。整图用 ref:"source" + 归一化 bbox。绝不引用不存在的 ref。
    - bbox 用 [x0,y0,x1,y1]，0～1，左上为原点，x0<x1 且 y0<y1；widthRatio 为图宽占页面/正文宽的比例 0～1（仅作配对参考，最终宽度由本地实测，不要写 \\includegraphics 宽度）。
    - 低置信（<0.6）或无法确定归属的图仍要给出条目，但如实填低 confidence 与 reason；不要按数量顺序硬配。
 7. 选择题：题干末尾必须写 \\djykh{答案}（固定占位，无论源文是否带答案、是否允许 AI 解答；\\djykh 自带青框括号，外侧严禁再写（ ）/（　　）/( ) 等空括号，也不要把真答案写进 \\djykh；真实答案如 A / AC 写进 answer 字段）。\\djykh{答案} 之后到 \\djyxx / 图 / 选项之间必须空一行。恰好 4 个选项用 \\djyxx{选项A内容}{选项B内容}{选项C内容}{选项D内容}（每个参数只写选项内容，不带 A./B. 前缀）；3 个或 5 个选项按源文手写选项布局（如 \\noindent\\textbf{A.}~$...$\\qquad \\textbf{B.}~$...$），不要用 \\djyxx。
@@ -172,7 +172,7 @@ ${lines.join('\n')}
 ${candidateSheet
         ? `候选裁图已按清单顺序**拼成一张【候选图拼版】附件**（行优先、按 ${candidateSheet.cols} 列排布，每格左上角标注“文件名 宽x高”，文件名去 .png 即候选 id）。请对照这一张拼版图确认题图/选项图/答案图归属，不要要求逐张查看候选。
 `
-        : '候选裁图已按清单顺序逐张附上，仅作判断参考。\n'}要求：配对的题图/选项图在 figures[] 中用对应候选 id 作为 ref，并在 qtex 中写 {{fig:<figures[].id>}}；figures[].page 与 bbox 直接抄写候选的 page 与 bbox_norm（最终裁切以本地候选坐标为准）；widthRatio 可参考 width_cm/15.6 估算；答案/解析配图或水印装饰用 role=answer/unknown，不写占位符。拼版图本身是候选索引，不是题图/页面，不得把它当作 ref。`);
+        : '候选裁图已按清单顺序逐张附上，仅作判断参考。\n'}要求：配对的题图/选项图在 figures[] 中用对应候选 id 作为 ref，并在 qtex 中写 {{fig:<figures[].id>}}；figures[].page 与 bbox 直接抄写候选的 page 与 bbox_norm；若确认候选框明显不准（裁掉或多切内容），可给更正后的 bbox（与候选不一致时服务端按你的 bbox 重新裁切）；widthRatio 可参考 width_cm/15.6 估算；答案/解析配图或水印装饰用 role=answer/unknown，不写占位符。拼版图本身是候选索引，不是题图/页面，不得把它当作 ref。`);
     } else if (mode === 'pdf_full') {
         sections.push('【本地候选题图清单】无（pdf_figures.py 未提取到内嵌图）；如题面确有插图，用 ref:"page" + 归一化 bbox 标注。');
     } else if (mode === 'image_full') {

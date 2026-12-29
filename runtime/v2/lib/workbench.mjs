@@ -7,21 +7,15 @@
  * 模型结果绝不自动写库；apply 必须由用户显式触发。
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import platform from '../../platform.cjs';
-import { randomUUID } from 'node:crypto';
-import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { chat as modelChat } from './model-gateway.mjs';
 import { JOB_ACTIVE, newJobId } from './job-protocol.mjs';
 import { createJobQueue } from './job-queue.mjs';
-import { activeBankRoot, localOrigin, internalHeaders } from './bank-root.mjs';
+import { activeBankRoot, localOrigin } from './bank-root.mjs';
 import { readJsonBody, errorStatus } from './http-body.mjs';
-import { applySolutionToDir } from './qtex-apply.mjs';
+import { solveItemOnce, solveSkillReady, applySolveResult } from './solve-core.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SKILL_ROOT = path.resolve(HERE, '..', 'vendor', 'gua-qbank-solve');
 const PREFIX = '/physics-bank-v2/workbench';
 const MAX_BODY = 4 * 1024 * 1024;
 const ACTIVE = JOB_ACTIVE;
@@ -29,9 +23,7 @@ const ACTIVE = JOB_ACTIVE;
 function bankRoot() {
     return activeBankRoot();
 }
-function pythonBin() { return platform.pythonBin(); }
-function script(name) { return path.join(SKILL_ROOT, 'scripts', name); }
-function skillReady() { return fs.existsSync(path.join(SKILL_ROOT, 'prompts', 'solve.md')) && fs.existsSync(script('build_prompt.py')); }
+function skillReady() { return solveSkillReady(); }
 function json(res, status, value) {
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
     res.end(JSON.stringify(value));
@@ -49,32 +41,6 @@ function writeJson(file, value) {
 }
 function body(req) {
     return readJsonBody(req, { limit: MAX_BODY });
-}
-function run(command, args, timeout = 300000, cwd = undefined, signal = undefined) {
-    return new Promise((resolve, reject) => {
-        const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
-        let out = ''; let err = ''; let settled = false; let timer = null;
-        const finish = (error, value) => {
-            if (settled) return;
-            settled = true;
-            if (timer) clearTimeout(timer);
-            if (signal) signal.removeEventListener?.('abort', onAbort);
-            if (error) reject(error); else resolve(value);
-        };
-        const onAbort = () => { try { child.kill('SIGKILL'); } catch { /* ignore */ } finish(new Error('任务已取消')); };
-        if (signal) {
-            if (signal.aborted) { onAbort(); return; }
-            signal.addEventListener?.('abort', onAbort, { once: true });
-        }
-        child.stdout.on('data', (chunk) => { out += chunk; });
-        child.stderr.on('data', (chunk) => { err += chunk; });
-        timer = setTimeout(() => { try { child.kill('SIGKILL'); } catch { /* ignore */ } finish(new Error('执行超时')); }, timeout);
-        child.on('error', (error) => finish(error));
-        child.on('close', (code) => {
-            if (code === 0) finish(null, { out, err });
-            else finish(new Error((err || out || `退出 ${code}`).slice(-1800)));
-        });
-    });
 }
 function taskSummary(task) {
     return {
@@ -114,12 +80,6 @@ export function registerWorkbench(ctx, options = {}) {
         save(task);
     }
 
-    async function external(task, providerId, messages) {
-        const data = await modelChat({ providerId, messages, temperature: 0.1, timeoutMs: 900000, signal: task._abort?.signal });
-        if (data.ok !== true) throw new Error(data.message || '外部模型调用失败');
-        return { text: String(data.text ?? ''), model: data.model ?? '', usage: data.usage ?? null };
-    }
-
     async function solve(task) {
         const itemId = task.itemId;
         const qdir = qdirOf(itemId);
@@ -127,38 +87,15 @@ export function registerWorkbench(ctx, options = {}) {
         if (!skillReady()) throw new Error('gua-qbank-solve 技能文件缺失');
         task.status = 'running'; task.stage = '准备题目'; task.progress = 5; task.updatedAt = new Date().toISOString();
         save(task);
-        stage(task, '组装提示词');
-        const promptFile = path.join(taskDir(task.id), 'prompt.json');
-        const promptRun = await run(pythonBin(), [script('build_prompt.py'), qdir, '--json', '--with-images'], 120000, taskDir(task.id), task._abort?.signal);
-        let prompt;
-        try { prompt = JSON.parse(promptRun.out); } catch { throw new Error('build_prompt.py 没有返回有效 JSON'); }
-        fs.writeFileSync(path.join(taskDir(task.id), 'prompt.txt'), String(prompt.user ?? ''), 'utf8');
-        writeJson(promptFile, { id: prompt.id, type: prompt.type, user: prompt.user, images: prompt.images ?? [], image_count: (prompt.image_data ?? []).length });
-
-        const content = [{ type: 'text', text: String(prompt.user ?? '') }];
-        for (const image of Array.isArray(prompt.image_data) ? prompt.image_data : []) {
-            if (!image || typeof image.b64 !== 'string') continue;
-            content.push({ type: 'image_url', image_url: { url: `data:${image.mime || 'image/png'};base64,${image.b64}` } });
-        }
-        const messages = [];
-        if (typeof prompt.system === 'string' && prompt.system.trim() !== '') messages.push({ role: 'system', content: prompt.system });
-        messages.push({ role: 'user', content });
-        stage(task, '模型求解');
-        const answer = await external(task, task.providerId, messages);
-        fs.writeFileSync(path.join(taskDir(task.id), 'model-raw.txt'), answer.text, 'utf8');
-        task.model = answer.model; task.usage = answer.usage; save(task);
-
-        stage(task, '校验结果');
-        const rawFile = path.join(taskDir(task.id), 'model-raw.txt');
-        const resultFile = path.join(taskDir(task.id), 'result.json');
-        const checked = await run(pythonBin(), [script('validate.py'), rawFile, '--fix', '-o', resultFile, '--qtex', path.join(qdir, 'q.tex')], 120000, taskDir(task.id), task._abort?.signal).catch((error) => {
-            throw new Error(`validate.py 未通过：${String(error?.message ?? error)}`);
+        const solved = await solveItemOnce({
+            itemId,
+            qdir,
+            workDir: taskDir(task.id),
+            providerId: task.providerId,
+            signal: task._abort?.signal,
+            onStage: (name) => stage(task, name)
         });
-        fs.writeFileSync(path.join(taskDir(task.id), 'validate.log'), `${checked.out}\n${checked.err}`, 'utf8');
-        const result = readJson(resultFile);
-        if (!result || typeof result !== 'object') throw new Error('validate.py 没有生成结果 JSON');
-        task.result = result;
-        task.warn = String(result.warn ?? '');
+        task.model = solved.model; task.usage = solved.usage; task.result = solved.result; task.warn = solved.warn; save(task);
         task.status = 'done'; task.stage = '完成'; task.progress = 100; task.updatedAt = new Date().toISOString();
         save(task);
     }
@@ -185,46 +122,7 @@ export function registerWorkbench(ctx, options = {}) {
 
     async function applyResult(itemId, rawResult, request) {
         const qdir = qdirOf(itemId);
-        if (!fs.existsSync(path.join(qdir, 'q.tex'))) throw new Error(`题目不存在：${itemId}`);
-        const requestLike = request && typeof request === 'object' ? request : null;
-        const origin = requestLike ? localOrigin(requestLike) : (typeof request === 'string' && request !== '' ? request : 'http://127.0.0.1');
-        const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-apply-'));
-        const input = path.join(tempDir, 'input.json');
-        const validated = path.join(tempDir, 'validated.json');
-        try {
-            fs.writeFileSync(input, JSON.stringify(rawResult), 'utf8');
-            await run(pythonBin(), [script('validate.py'), input, '--fix', '-o', validated, '--qtex', path.join(qdir, 'q.tex')], 120000, tempDir);
-            const result = readJson(validated);
-            if (!result) throw new Error('应用前校验没有生成结果');
-            const applied = await applySolutionToDir(qdir, validated, { cwd: tempDir, timeout: 180000 });
-            const backup = (String(applied.out ?? '').match(/备份：(.+)/) ?? [])[1]?.trim() ?? '';
-            // q.tex 已改动，必须通过 v1 的 items/update 重建索引与指纹。
-            // 内部请求走本机固定 origin + 透传 Cookie + 超时；失败时回滚备份，避免 q.tex 与索引不一致。
-            let update = {};
-            try {
-                const response = await fetch(`${origin}/physics-bank/items/update`, {
-                    method: 'POST',
-                    headers: requestLike ? internalHeaders(requestLike, { 'content-type': 'application/json' }) : { 'content-type': 'application/json' },
-                    body: JSON.stringify({ ids: [itemId], patch: { answer: result.answer ?? '', analysis: result.analysis ?? '', answerSource: 'ai' } }),
-                    signal: AbortSignal.timeout(30000)
-                });
-                update = await response.json().catch(() => ({}));
-                if (!response.ok || update.ok !== true) throw new Error(`索引刷新失败：${update.message || update.error || response.status}`);
-            } catch (error) {
-                if (backup && fs.existsSync(backup)) {
-                    try {
-                        for (const name of ['q.tex', 'meta.yml']) {
-                            const saved = path.join(backup, name);
-                            if (fs.existsSync(saved)) fs.copyFileSync(saved, path.join(qdir, name));
-                        }
-                    } catch { /* 回滚尽力而为，原错误仍抛出 */ }
-                }
-                throw error;
-            }
-            return { result, backup, update };
-        } finally {
-            try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch { /* ignore */ }
-        }
+        return applySolveResult({ itemId, qdir, rawResult, request });
     }
 
     function createTask(payload, origin = 'http://127.0.0.1') {

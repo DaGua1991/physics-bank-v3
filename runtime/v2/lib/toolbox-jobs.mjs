@@ -283,6 +283,21 @@ export function registerToolboxJobs(ctx, options = {}) {
         complete(job, { text: outputUrl(job, 'output/result.txt') });
     }
 
+    /**
+     * 对已完成 OCR 任务做格式清洗（异步执行，由 beginFormat 启动）。
+     * 清洗后把清洗文本写回任务 result / outputFiles，并结束任务（done / cancelled）。
+     * polish 的 verdict 不为 ok 时不要写入模型改写后的文本；否则会出现
+     * “输入题干 + 输出：题干”这类重复/改写结果。
+     */
+    async function runFormatOnOcr(job, text, signal, host = '127.0.0.1') {
+        const data = await modelFormat({ text, origin: `http://${host}`, signal: signal ?? AbortSignal.timeout(300000) });
+        const safeText = data.verdict === 'ok' && typeof data.text === 'string' ? data.text : text;
+        fs.writeFileSync(path.join(jobDir(job.id), 'output', 'formatted.txt'), safeText);
+        job.result = { ...(job.result ?? {}), text: safeText, verdict: data.verdict, problems: data.problems ?? [], rejectedText: data.verdict === 'ok' ? null : data.text };
+        job.outputFiles = { ...(job.outputFiles ?? {}), text: outputUrl(job, 'output/formatted.txt') };
+        complete(job, { ...(job.outputFiles ?? {}) });
+    }
+
     async function runImageAnalyze(job, payload, signal) {
         const source = path.join(jobDir(job.id), 'input', safeName(payload.name || 'image.png'));
         fs.writeFileSync(source, Buffer.from(String(payload.data ?? '').replace(/^data:[^,]+,/, ''), 'base64'));
@@ -434,6 +449,29 @@ export function registerToolboxJobs(ctx, options = {}) {
     function start(job, payload) {
         if (!runners[job.toolId]) { fail(job, new Error(`没有这个工具：${job.toolId}`)); return; }
         jobQueue.enqueue({ job, payload });
+    }
+
+    /**
+     * 启动 OCR 任务的异步格式清洗：立即把任务置为 running（stage 格式清洗中），
+     * 后台调用模型；完成后写回 result 并置 done，失败置 failed，可被 cancel 中止。
+     * 同一任务已有操作在进行时拒绝（job-busy）。
+     */
+    function beginFormat(job, text, host = '127.0.0.1') {
+        if (isUnfinishedJob(job.status) || controllers.has(job.id)) {
+            throw Object.assign(new Error('任务正在处理中，请等待当前操作完成后再做格式清洗'), { code: 'job-busy' });
+        }
+        job.cancelRequested = false;
+        job.error = null;
+        job.finishedAt = null;
+        job.startedAt = new Date().toISOString();
+        transition(job, 'running', { progress: { percent: 20, stage: '格式清洗中', current: 0, total: 1 }, force: true });
+        const controller = new AbortController();
+        controllers.set(job.id, controller);
+        activeJobs.set(job.id, job);
+        void runFormatOnOcr(job, text, controller.signal, host)
+            .catch((error) => fail(job, error))
+            .finally(() => { controllers.delete(job.id); activeJobs.delete(job.id); });
+        return job;
     }
 
     async function pdfImagesTool(payload) {
@@ -589,17 +627,9 @@ export function registerToolboxJobs(ctx, options = {}) {
             try {
                 const payload = await body(req);
                 const text = String(payload.text ?? job.result?.text ?? '');
-                const data = await modelFormat({ text, origin: `http://${req.headers.host || '127.0.0.1'}` });
-                // polish 的 verdict 不为 ok 时不要写入模型改写后的文本；否则会出现
-                // “输入题干 + 输出：题干”这类重复/改写结果。
-                const safeText = data.verdict === 'ok' && typeof data.text === 'string' ? data.text : text;
-                fs.writeFileSync(path.join(jobDir(job.id), 'output', 'formatted.txt'), safeText);
-                job.result = { ...(job.result ?? {}), text: safeText, verdict: data.verdict, problems: data.problems ?? [], rejectedText: data.verdict === 'ok' ? null : data.text };
-                job.outputFiles = { ...(job.outputFiles ?? {}), text: outputUrl(job, 'output/formatted.txt') };
-                job.updatedAt = new Date().toISOString();
-                saveJob(job);
-                json(res, 200, { ok: true, job: publicJob(job) });
-            } catch (error) { json(res, 400, { ok: false, error: String(error?.message ?? error) }); }
+                beginFormat(job, text, req.headers.host || '127.0.0.1');
+                json(res, 202, { ok: true, job: publicJob(job) });
+            } catch (error) { json(res, error?.code === 'job-busy' ? 409 : 400, { ok: false, error: String(error?.message ?? error) }); }
             return;
         }
         if (parts[0] && parts[1] === 'ocr-run' && req.method === 'POST') {
@@ -734,15 +764,10 @@ export function registerToolboxJobs(ctx, options = {}) {
             job.outputFiles = { ...(job.outputFiles ?? {}), text: outputUrl(job, 'output/result.txt') };
             job.updatedAt = new Date().toISOString(); saveJob(job); return job;
         },
-        format: async (id, payload, req) => {
+        format: (id, payload, req) => {
             const job = readJob(id); if (!job || job.toolId !== 'ocr') throw Object.assign(new Error('OCR 任务不存在'), { code: 'bad-tool' });
             const text = String(payload?.text ?? job.result?.text ?? '');
-            const data = await modelFormat({ text, origin: `http://${req?.headers?.host || '127.0.0.1'}` });
-            const safeText = data.verdict === 'ok' && typeof data.text === 'string' ? data.text : text;
-            fs.writeFileSync(path.join(jobDir(job.id), 'output', 'formatted.txt'), safeText);
-            job.result = { ...(job.result ?? {}), text: safeText, verdict: data.verdict, problems: data.problems ?? [], rejectedText: data.verdict === 'ok' ? null : data.text };
-            job.outputFiles = { ...(job.outputFiles ?? {}), text: outputUrl(job, 'output/formatted.txt') };
-            job.updatedAt = new Date().toISOString(); saveJob(job); return job;
+            return beginFormat(job, text, req?.headers?.host || '127.0.0.1');
         },
         prep: (id, payload, req) => {
             const job = readJob(id); if (!job) return null;
