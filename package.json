@@ -5,6 +5,21 @@
   "license": "MIT",
   "type": "commonjs",
   "description": "物理题库 v3 —— 本地网站形态的题库系统（v2 独立宿主逐字基线，无 Electron、无 DSH 依赖）",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DaGua1991/physics-bank-v3.git"
+  },
+  "homepage": "https://github.com/DaGua1991/physics-bank-v3#readme",
+  "bugs": {
+    "url": "https://github.com/DaGua1991/physics-bank-v3/issues"
+  },
+  "keywords": [
+    "physics",
+    "education",
+    "question-bank",
+    "latex",
+    "nodejs"
+  ],
   "author": "DaGua Physics",
   "scripts": {
     "start": "node scripts/service-cli.cjs start",
