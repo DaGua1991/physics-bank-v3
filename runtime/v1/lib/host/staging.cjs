@@ -694,7 +694,7 @@ async function confirmItem(dirs, itemId, options = {}) {
         duplicate: result?.duplicate === true,
         rest: batch.items.length,
         batchId: batch.id,
-        specFixed: result?.specFixed ?? 0,
+        specFixed: (Number(item.specFixed) || 0) + (Number(result?.specFixed) || 0),
         specWarnings: Array.isArray(result?.specWarnings) ? result.specWarnings : []
     };
 }

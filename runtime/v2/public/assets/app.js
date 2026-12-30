@@ -3342,23 +3342,31 @@
   async function saveWorkbenchAll() {
     const item = workbenchState.item;
     const source = workbenchState.source;
-    if (!item || !workbenchState.selectedId) { showToast('请先选择一道题目'); return; }
+    if (!item || !workbenchState.selectedId) { showToast('请先选择一道题目'); return { specFixed: 0, specWarnings: [] }; }
     const texDirty = Boolean(source?.dirty);
     const metaDirty = Boolean(workbenchState.dirty);
-    if (!texDirty && !metaDirty) { showToast('没有需要保存的修改'); return; }
+    if (!texDirty && !metaDirty) { showToast('没有需要保存的修改'); return { specFixed: 0, specWarnings: [] }; }
     const button = $('#wb-save-all'); if (button) button.disabled = true;
     const failed = [];
+    let specFixed = 0;
+    let specWarnings = [];
     if (texDirty) {
-      try { await saveWorkbenchTex(); if (source.dirty) failed.push('源码'); }
+      try {
+        const saved = await saveWorkbenchTex();
+        if (source.dirty) failed.push('源码');
+        specFixed += Number(saved?.specFixed) || 0;
+        if (Array.isArray(saved?.specWarnings)) specWarnings = saved.specWarnings;
+      }
       catch { failed.push('源码'); }
     }
     if (metaDirty) {
-      try { await saveWorkbench(); if (workbenchState.dirty) failed.push('元数据'); }
+      try { await saveWorkbench({ silentToast: true }); if (workbenchState.dirty) failed.push('元数据'); }
       catch { failed.push('元数据'); }
     }
     updateEditBar();
     if (failed.length) showToast(`保存失败：${failed.join('、')}，请重试`);
-    else showToast('源码与元数据已全部保存');
+    else showToast('源码与元数据已全部保存' + specNoticeSuffix({ specFixed, specWarnings }));
+    return { specFixed, specWarnings };
   }
 
   async function loadWorkbench() {
@@ -3746,8 +3754,9 @@
     const button = $('#edit-modal-confirm');
     if (button) button.disabled = true;
     try {
+      let specResult = { specFixed: 0, specWarnings: [] };
       if (workbenchState.dirty || workbenchState.source?.dirty) {
-        await saveWorkbenchAll();
+        specResult = await saveWorkbenchAll();
         if (workbenchState.dirty || workbenchState.source?.dirty) {
           showToast('仍有修改未保存，已取消确认');
           return;
@@ -3756,7 +3765,7 @@
       if (workbenchState.adapter !== 'staging') {
         refreshDashboard({ silent: true });
         refreshBankCardsIfVisible();
-        showToast(`已保存修改 · ${workbenchState.selectedId}`);
+        showToast(`已保存修改 · ${workbenchState.selectedId}${specNoticeSuffix(specResult)}`);
         closeWorkbenchModal(true, { silent: true });
         return;
       }
@@ -4120,7 +4129,7 @@
     const source = workbenchState.source;
     const button = $('#wb-tex-save');
     const textarea = $('#wb-tex');
-    if (!item || !source.dirty || !button) return;
+    if (!item || !source.dirty || !button) return { specFixed: 0, specWarnings: [] };
     button.disabled = true; workbenchTexStatus('保存中…');
     const staging = workbenchState.adapter === 'staging';
     try {
@@ -4194,11 +4203,13 @@
         window.dispatchEvent(new CustomEvent('pb3:item-saved', { detail: { id: item.id, review: item.review ?? '' } }));
       }
       showToast((result.formatted === true ? '题目源码已保存并整理格式' : '题目源码已保存') + specNoticeSuffix(result));
+      return { specFixed: Number(result.specFixed) || 0, specWarnings: Array.isArray(result.specWarnings) ? result.specWarnings : [] };
     } catch (error) {
       button.disabled = !source.dirty;
       workbenchTexStatus(`保存失败：${error?.message ?? error}`, 'bad');
       updateEditBar();
       showToast(`保存失败：${error?.message ?? error}`);
+      return { specFixed: 0, specWarnings: [] };
     }
   }
 
@@ -4458,7 +4469,7 @@
   }
   function hideWorkbenchSolvePreview() { const node = $('#workbench-solve-preview'); if (node) node.hidden = true; }
 
-  async function saveWorkbench() {
+  async function saveWorkbench(options = {}) {
     if (!workbenchState.selectedId) return;
     const id = workbenchState.selectedId;
     const staging = workbenchState.adapter === 'staging';
@@ -4496,7 +4507,7 @@
       workbenchRenderKatex();
       refreshBankCardsIfVisible();
       if (!staging) window.dispatchEvent(new CustomEvent('pb3:item-saved', { detail: { id, review: item.review ?? '' } }));
-      showToast(staging ? `已保存暂存题修改 · ${id}` : `已保存元数据 · ${id}`);
+      if (!options.silentToast) showToast(staging ? `已保存暂存题修改 · ${id}` : `已保存元数据 · ${id}`);
     } catch (error) { showToast(`保存失败：${error?.message ?? error}`); }
     finally { if (button) { button.textContent = '保存'; button.disabled = !workbenchState.dirty; } }
   }
@@ -7459,7 +7470,7 @@
     }
     const search = String(gallery.search ?? '').trim();
     const folders = pgShelfFolders();
-    // 无子文件夹时整区收起，不留空白；新建文件夹走工具条「更多」菜单
+    // 无子文件夹时整区收起，不留空白；新建文件夹入口在工具条顶栏（＋ 新建文件夹、＋ 新建试卷并排）
     if (search === '' && folders.length === 0) {
       if (foldersCount) foldersCount.textContent = '';
       foldersHolder.innerHTML = '';

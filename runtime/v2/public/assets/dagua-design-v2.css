@@ -4318,3 +4318,25 @@ html[data-skin="dagua"] [data-view="bank"] .bank-selected-actions .btn{
     padding-top:6px;border-top:1px solid var(--hairline);justify-content:flex-end;
   }
 }
+
+/* ============================================================================
+   45. 精品卷 · 顶栏「＋ 新建文件夹」与「＋ 新建试卷」并排（2026-12-30）
+   ----------------------------------------------------------------------------
+   新建文件夹从「更多」菜单提到工具条顶栏，放在「新建试卷」左侧（次级 ghost，
+   主按钮仍是「新建试卷」唯一实心）；有子文件夹时文件夹区末尾的虚线书卡
+   保留。极窄屏（≤340px）收紧三按钮内边距与间距，避免操作组溢出行宽。
+   ========================================================================== */
+html[data-skin="dagua"] #pg-page-list .pg-bar .pg-bar-actions .btn.pg-new-folder-btn {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+}
+@media (max-width:340px){
+  html[data-skin="dagua"] #pg-page-list .pg-bar .pg-bar-actions {
+    gap:4px;
+  }
+  html[data-skin="dagua"] #pg-page-list .pg-bar .pg-bar-actions .btn {
+    padding:0 8px;
+    font-size:11.5px;
+  }
+}
