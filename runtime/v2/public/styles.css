@@ -7652,15 +7652,69 @@ html[data-tone="light"] .palette-scrim {
   flex: 1 1 auto;
   min-height: 0;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
   padding: 6px;
   overflow: auto;
+}
+
+/* 左栏按文件夹简单聚类：目录标题 + 该目录下的文件卡片 */
+.tex-file-group {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tex-file-folder {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 2px 2px 1px;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.tex-file-folder-path {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.tex-file-folder-path::before {
+  content: '';
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 4px;
+  vertical-align: -1px;
+  background: currentColor;
+  opacity: .7;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.5 3.5h4.2l1.4 1.6h7.4v7.4h-13z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.5 3.5h4.2l1.4 1.6h7.4v7.4h-13z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.tex-file-folder-count {
+  flex: none;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--glass-soft);
+  color: var(--text-3);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 16px;
+  text-align: center;
 }
 
 .tex-file-item {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
   padding: 6px 7px;
   border: 1px solid var(--hairline);
   border-radius: 6px;
@@ -7674,12 +7728,13 @@ html[data-tone="light"] .palette-scrim {
 }
 
 .tex-file-item strong {
-  overflow: hidden;
   color: var(--text-2);
   font-size: 10.5px;
   font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .tex-file-item small {
@@ -7765,8 +7820,6 @@ html[data-tone="light"] .palette-scrim {
 }
 
 .tex-segment-preview {
-  max-height: 170px;
-  overflow: hidden;
   margin-top: 4px;
   color: var(--text);
 }

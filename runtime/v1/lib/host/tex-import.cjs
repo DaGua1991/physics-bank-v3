@@ -1620,7 +1620,17 @@ function scanRequest(dirs, parsed = {}) {
             source.skippedDirs = listed.skipped;
         }
         // 全树图片索引：tex 与图不一定同目录（真实数据里 tex 常在"原始文件备份/"下面）
-        const indexed = indexImages(searchRoot);
+        // 单文件重扫（/tex/file-bodies）时由调用方传回原始扫描根 imageRoot，避免只索引 tex 所在目录
+        // 而漏掉兄弟目录里的图（文件夹上传的原始文件备份目录常没有 fig/）。
+        let imageRoot = searchRoot;
+        if (isTexFile && typeof parsed.imageRoot === 'string' && parsed.imageRoot.trim() !== '') {
+            try {
+                const candidate = path.resolve(parsed.imageRoot.trim());
+                if (fs.statSync(candidate).isDirectory()) imageRoot = candidate;
+            } catch { /* 无效 imageRoot → 退回 tex 所在目录 */ }
+        }
+        source.imageRoot = imageRoot;
+        const indexed = indexImages(imageRoot);
         source.imageIndex = indexed.map;
         source.imagesTruncated = indexed.truncated;
     }
@@ -1642,7 +1652,7 @@ function scanRequest(dirs, parsed = {}) {
             files.push({ file: item.name, title: item.name, error: `读不到：${error?.message ?? error}`, segments: [] });
             continue;
         }
-        const figDirs = imageSearchDirs(path.dirname(item.path), source.dir);
+        const figDirs = imageSearchDirs(path.dirname(item.path), source.imageRoot ?? source.dir);
         const texDir = path.dirname(item.path);
         const width = resolveTextWidth(text, {
             texDir,

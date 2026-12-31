@@ -720,9 +720,24 @@ function createRoutes({ ctx, config, preview, ollama, log }) {
                      * 前端即可按 scope=drafts 预览真图（缺图仍如实报告，不静默造图）。
                      * 不写 bank/、不改题库真源；hash 由文件绝对路径决定，同一文件反复打开都覆盖同一处。
                      */
+                    // 原始扫描根（上传树根 / 本机扫描目录）：单文件重扫时沿用它建图片索引，
+                    // 否则只索引 tex 所在目录，兄弟备份目录里的图会全部判成缺失。
+                    let imageRoot = null;
+                    const rawScanDir = typeof parsed.dir === 'string' ? parsed.dir.trim() : '';
+                    if (rawScanDir !== '') {
+                        try {
+                            const absScanDir = path.resolve(rawScanDir);
+                            if (fs.statSync(absScanDir).isDirectory()) {
+                                const relToRoot = path.relative(absScanDir, file);
+                                if (relToRoot !== '' && !relToRoot.startsWith('..') && !path.isAbsolute(relToRoot)) {
+                                    imageRoot = absScanDir;
+                                }
+                            }
+                        } catch { /* 扫描根无效 → 退回 tex 所在目录 */ }
+                    }
                     let previewAssetRoot = null;
                     try {
-                        const scan = texImport.scanRequest(dirs, { dir: file });
+                        const scan = texImport.scanRequest(dirs, imageRoot === null ? { dir: file } : { dir: file, imageRoot });
                         const parsedFile = scan.files?.[0]?.full;
                         if (parsedFile) {
                             const hash = require('node:crypto').createHash('sha1').update(file).digest('hex').slice(0, 16);
@@ -863,8 +878,16 @@ function createRoutes({ ctx, config, preview, ollama, log }) {
                         dir: typeof parsed.dir === 'string' ? parsed.dir : parsed.file,
                         uploads: Array.isArray(parsed.uploads) ? parsed.uploads : undefined
                     });
-                    const target = scan.files.find((file) => file.file === parsed.file) ?? scan.files[0];
-                    if (target === undefined) { sendJson(res, 400, { ok: false, message: '没有解析到题目片段' }); return; }
+                    const requestedFile = typeof parsed.file === 'string' ? parsed.file.trim() : '';
+                    const target = requestedFile === ''
+                        ? scan.files[0]
+                        : (scan.files.find((file) => file.rel === requestedFile)
+                            ?? scan.files.find((file) => file.path === requestedFile)
+                            ?? scan.files.find((file) => file.file === requestedFile));
+                    if (target === undefined) {
+                        sendJson(res, 400, { ok: false, message: requestedFile === '' ? '没有解析到题目片段' : '找不到所选 TeX 文件，请重新扫描后再试' });
+                        return;
+                    }
 
                     // ① 语料（走缓存）+ 找出"新题"
                     const { corpus } = similarCache.loadCorpus(dirs.root, dirs.bank);

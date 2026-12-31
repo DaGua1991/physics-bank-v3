@@ -2277,7 +2277,9 @@
     // 题图清单也进缓存键：同一个 id 可能先按「没有图」渲染过（判卷页早期就是这样）。
     // interactive 也进键：编辑页预览带工具条/手柄，绝不能复用到题库页的普通 HTML。
     const figsKey = figuresOfItem(item).map((entry) => `${entry.file}:${entry.widthCm ?? ''}:${entry.align ?? ''}`).join(',');
-    const bodyKey = `${item.id}|${visible}|${figsKey}|${interactive ? 'i' : 'n'}|${raw ?? ''}`;
+    // 图片根也进缓存键：不同文件的预览图都叫 fig/qN.png，不区分 assetRoot 会互相命中缓存。
+    const assetKey = `${item.assetScope ?? ''}:${item.assetRoot ?? ''}`;
+    const bodyKey = `${item.id}|${assetKey}|${visible}|${figsKey}|${interactive ? 'i' : 'n'}|${raw ?? ''}`;
     const bodyCached = questionBodyCache.get(bodyKey);
     if (bodyCached !== undefined) return bodyCached;
     const rememberBody = (html) => { if (questionBodyCache.size > 300) questionBodyCache.clear(); questionBodyCache.set(bodyKey, html); return html; };
@@ -10838,7 +10840,8 @@
     $('#tex-file-list')?.addEventListener('click', (event) => {
       const button = event.target.closest('[data-tex-file]');
       if (!button) return;
-      const file = texState.scan?.files?.find((entry) => entry.file === button.dataset.texFile) ?? null;
+      const key = button.dataset.texFile;
+      const file = texState.scan?.files?.find((entry) => texFileKey(entry) === key) ?? null;
       if (file) loadTexFile(file);
     });
     $('#tex-select-all')?.addEventListener('click', () => {
@@ -10891,6 +10894,8 @@
     texState.file = null;
     texState.segments = [];
     texState.selected = new Set();
+    // 重新扫描时让上一次 loadTexFile 的在途响应失效
+    texState.loadToken = (texState.loadToken ?? 0) + 1;
     renderTexFiles();
     const note = $('#tex-source-note');
     if (files.length === 0 && fromEntry) {
@@ -10908,6 +10913,24 @@
     if (files.length > 0) loadTexFile(files[0]);
   }
 
+  // 文件唯一键：同名文件可能存在于多个子目录（file 只是文件名），必须用 path/rel 区分。
+  function texFileKey(file) {
+    return String(file?.path || file?.rel || file?.file || '');
+  }
+
+  // 文件所在目录 / 文件名：左栏按目录简单聚类，卡片只显示文件名并允许折行。
+  function texFileDir(file) {
+    const rel = String(file?.rel || file?.file || '');
+    const at = rel.lastIndexOf('/');
+    return at > 0 ? rel.slice(0, at) : '';
+  }
+
+  function texFileBaseName(file) {
+    const rel = String(file?.rel || file?.file || '');
+    const at = rel.lastIndexOf('/');
+    return at >= 0 ? rel.slice(at + 1) : rel;
+  }
+
   function renderTexFiles() {
     const list = $('#tex-file-list');
     if (!list) return;
@@ -10916,15 +10939,37 @@
       list.innerHTML = '<p class="collect-empty-note">还没有文件。</p>';
       return;
     }
-    list.innerHTML = files.map((file) => `
-      <button class="tex-file-item${texState.file?.file === file.file ? ' is-active' : ''}" type="button" data-tex-file="${escapeHtml(file.file)}">
-        <strong>${escapeHtml(file.rel ?? file.file)}</strong>
-        <small>${file.segments?.length ?? 0} 段${file.error ? ` · ${escapeHtml(file.error)}` : ''}</small>
-      </button>`).join('');
+    const activeKey = texState.file ? texFileKey(texState.file) : '';
+    // 按目录分组（保持扫描结果顺序）；同名文件在不同目录时也能一眼区分。
+    const groups = new Map();
+    for (const file of files) {
+      const dir = texFileDir(file);
+      if (!groups.has(dir)) groups.set(dir, []);
+      groups.get(dir).push(file);
+    }
+    list.innerHTML = [...groups.entries()].map(([dir, groupFiles]) => `
+      <section class="tex-file-group">
+        <div class="tex-file-folder" title="${escapeHtml(dir || '根目录')}">
+          <span class="tex-file-folder-path">${escapeHtml(dir || '根目录')}</span>
+          <span class="tex-file-folder-count">${groupFiles.length}</span>
+        </div>
+        ${groupFiles.map((file) => {
+          const key = texFileKey(file);
+          const fullPath = file.rel ?? file.file;
+          return `
+          <button class="tex-file-item${activeKey !== '' && activeKey === key ? ' is-active' : ''}" type="button" data-tex-file="${escapeHtml(key)}" title="${escapeHtml(fullPath)}">
+            <strong>${escapeHtml(texFileBaseName(file))}</strong>
+            <small>${file.segments?.length ?? 0} 段${file.error ? ` · ${escapeHtml(file.error)}` : ''}</small>
+          </button>`;
+        }).join('')}
+      </section>`).join('');
   }
 
   async function loadTexFile(file) {
     if (!file) return;
+    // 快速连续点不同文件时，旧请求可能后返回：用序号丢弃过期响应，避免覆盖当前选中文件。
+    const token = (texState.loadToken ?? 0) + 1;
+    texState.loadToken = token;
     texState.file = file;
     renderTexFiles();
     setText('tex-current-file', file.rel ?? file.file);
@@ -10932,6 +10977,7 @@
       method: 'POST',
       body: { dir: texState.scan?.dir ?? '', file: file.path ?? file.file }
     });
+    if (token !== texState.loadToken) return;
     if (result.ok !== true) {
       texNotice(result.message || '读取文件正文失败', true);
       return;
@@ -10959,11 +11005,13 @@
         method: 'POST',
         body: { items: texState.segments.map((segment) => ({ key: String(segment.index), tex: segment.body })), threshold: 0.9 }
       });
+      if (token !== texState.loadToken) return;
       if (similar.ok !== true) throw new Error(similar.message || similar.error || '判重失败');
       texState.matches = similar.matches ?? {};
       rememberSimilarItems(similar);
       texState.judgeState = 'done';
     } catch (error) {
+      if (token !== texState.loadToken) return;
       // 判重失败不能伪装成"已判·无重复"：显式置 failed，卡片不打误导性的绿色标签。
       texState.matches = {};
       texState.judgeState = 'failed';
@@ -11035,7 +11083,8 @@
       // 由编辑卡片展示「已重复」并让用户选择覆盖已有题或跳过重复；不再传轨道/阶段等批量字段。
       const body = {
         dir: texState.scan.dir,
-        file: texState.file.file,
+        // 传相对路径：同名文件在多个子目录时后端按 rel 精确命中，且重扫上传后 rel 保持不变。
+        file: texState.file.rel ?? texState.file.path ?? texState.file.file,
         threshold: 0.9,
         overwrite: true,
         staging: true,
