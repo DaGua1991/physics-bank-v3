@@ -464,3 +464,56 @@ html[data-pb4-role="admin"] .q-correct-open {
   .v4-split { flex-direction: column; }
   .v4-split-list { flex: none; width: 100%; max-height: 40vh; }
 }
+
+
+/* ======================= M4（修订 3）：学生端复用原生题卡/试卷详情 =======================
+ * 学生端不新写渲染：题目显示全部走 v3 原生题卡组件；这里只隐藏“写操作”与“答案入口”。
+ * 答案数据层已由服务端投影剥离（不可见时 q.tex 答案宏被剥、meta 答案键被删），
+ * CSS 隐藏只是界面层的第二道防线。
+ */
+html[data-pb4-role="student"] .q-check,
+html[data-pb4-role="student"] .q-card-actions,
+html[data-pb4-role="student"] .pg-book-new,
+html[data-pb4-role="student"] .pg-da-menu,
+html[data-pb4-role="student"] .pg-pick-bar,
+html[data-pb4-role="student"] .pg-item-tools,
+html[data-pb4-role="student"] .v4-hide-student [data-pg-item-action] {
+  display: none !important;
+}
+html[data-pb4-role="student"] [data-pg-action="new-folder"],
+html[data-pb4-role="student"] [data-pg-action="new-paper"],
+html[data-pb4-role="student"] [data-pg-action="edit"],
+html[data-pb4-role="student"] [data-pg-action="edit-folder"],
+html[data-pb4-role="student"] [data-pg-action="delete"],
+html[data-pb4-role="student"] [data-pg-action="copy"],
+html[data-pb4-role="student"] [data-pg-action="move"],
+html[data-pb4-role="student"] [data-pg-action="download"],
+html[data-pb4-role="student"] [data-pg-action="add-all"],
+html[data-pb4-role="student"] [data-pg-action="add-items"],
+html[data-pb4-role="student"] [data-pg-action="append-cart"],
+html[data-pb4-role="student"] [data-pg-action="save-cart"],
+html[data-pb4-role="student"] [data-pg-action="import"],
+html[data-pb4-role="student"] [data-pg-action="clean-missing"],
+html[data-pb4-role="student"] [data-pg-action="solve-missing"],
+html[data-pb4-role="student"] [data-pg-item-action] {
+  display: none !important;
+}
+/* 答案不可见（按卷覆盖为 deny，或统一开关关且无 allow）→ 隐藏原生「显示答案/解析」开关 */
+html[data-pb4-role="student"][data-pb4-answer="off"] .pg-answers {
+  display: none !important;
+}
+
+/* M4 面板小样式（发布弹窗字段 / 学生勾选列表） */
+.v4-field { margin-bottom: 12px; }
+.v4-field-label { display: block; font-size: 12px; color: var(--text-2); margin-bottom: 6px; }
+.v4-radio-line { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; margin-bottom: 8px; }
+.v4-radio { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.v4-check-list {
+  max-height: 190px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: var(--surface-2, var(--surface));
+}
+.v4-check { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 3px 0; cursor: pointer; }

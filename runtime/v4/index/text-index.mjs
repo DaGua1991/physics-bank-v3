@@ -4,14 +4,16 @@
  * 命中判定始终由 `haystack.includes(q)` 决定；2-gram 倒排只用于缩小候选集（exact recall）。
  */
 
-/** 与 v3 matchItem 的 q 分支完全一致的拼接（顺序也一致）。publicOnly=true 时去掉 answer 字段（M2 学生检索用）。 */
+/** 与 v3 matchItem 的 q 分支完全一致的拼接（顺序也一致）。publicOnly=true 时去掉 answer 字段并改用 excerptPublic（M2/M4 学生检索用）。 */
 export function buildHaystack(item, { publicOnly = false } = {}) {
+    // M4：学生（publicOnly）用去答案摘要 excerptPublic（CR-17），避免搜到答案文字
+    const excerpt = publicOnly ? (item.excerptPublic ?? '') : (item.excerpt ?? '');
     return [
         item.id,
         item.source,
         item.board,
         item.type,
-        item.excerpt ?? '',
+        excerpt,
         item.track ?? '',
         item.stage ?? '',
         item.kind ?? '',

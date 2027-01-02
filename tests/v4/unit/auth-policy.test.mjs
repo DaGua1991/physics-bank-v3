@@ -60,11 +60,14 @@ test('守护表：v1 写接口/入库仅 admin，教师入库给 hint', () => {
         assert.deepEqual(rule.roles, ['admin'], path);
         assert.ok(rule.hint && rule.hint.includes('/physics-bank-v4/submissions'), `${path} 应给教师投稿提示`);
     }
-    for (const path of ['/physics-bank/items/update', '/physics-bank/items/delete', '/physics-bank/items/rebuild', '/physics-bank/build', '/physics-bank/catalog/save', '/physics-bank/knowledge/save', '/physics-bank/trash/restore', '/physics-bank/items/figure']) {
+    for (const path of ['/physics-bank/items/update', '/physics-bank/items/delete', '/physics-bank/items/rebuild', '/physics-bank/catalog/save', '/physics-bank/knowledge/save', '/physics-bank/trash/restore', '/physics-bank/items/figure']) {
         const rule = matchPolicy('POST', path);
         assert.deepEqual(rule.roles, ['admin'], path);
     }
     assert.deepEqual(matchPolicy('GET', '/physics-bank/trash').roles, ['admin']);
+    // M4：教师导出（v3 原生 build → storage 下载）放开给 AT
+    assert.deepEqual(matchPolicy('POST', '/physics-bank/build').roles, ['admin', 'teacher']);
+    assert.deepEqual(matchPolicy('GET', '/physics-bank-v2/storage/files/download').roles, ['admin', 'teacher']);
 });
 
 test('守护表：教师可导入/草稿/暂存/试题栏，不可 commit/update', () => {
@@ -77,7 +80,8 @@ test('守护表：教师可导入/草稿/暂存/试题栏，不可 commit/update
     assert.deepEqual(commit.roles, ['admin']);
     assert.ok(commit.hint);
     assert.deepEqual(matchPolicy('GET', '/physics-bank-v2/jobs').roles, ['admin', 'teacher']);
-    assert.deepEqual(matchPolicy('GET', '/physics-bank-v2/papers/tree').roles, ['admin', 'teacher']);
+    // M4：精品卷树只读放开给全员（学生响应由投影过滤为可见已发布卷）；写仍 AT
+    assert.deepEqual(matchPolicy('GET', '/physics-bank-v2/papers/tree').roles, ['admin', 'teacher', 'student']);
     assert.deepEqual(matchPolicy('POST', '/physics-bank-v2/papers/tree').roles, ['admin', 'teacher']);
 });
 

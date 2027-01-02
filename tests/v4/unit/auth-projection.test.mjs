@@ -29,10 +29,10 @@ test('resolveAnswerVisible：三角色 × 老师开关 × 按卷覆盖', () => {
     assert.equal(resolveAnswerVisible(null), false);
 });
 
-test('projectQuestion：不可见时删键（不是置空），不改原对象', () => {
-    const question = { id: 'Q1', type: '计算题', answer: 'A=3 m/s^2', analysis: '由牛顿第二定律…', answerSource: 'human', excerpt: '题干' };
+test('projectQuestion：不可见时删键（不是置空），不改原对象；有 excerptPublic 换摘要、缺则保守删 excerpt', () => {
+    const question = { id: 'Q1', type: '计算题', answer: 'A=3 m/s^2', analysis: '由牛顿第二定律…', answerSource: 'human', excerpt: '正确的是 BCD' };
     const hidden = projectQuestion(question, false);
-    assert.deepEqual(Object.keys(hidden).sort(), ['excerpt', 'id', 'type']);
+    assert.deepEqual(Object.keys(hidden).sort(), ['id', 'type'], '旧数据缺 excerptPublic：excerpt 一并删掉（保守）');
     assert.equal('answer' in hidden, false);
     assert.equal('analysis' in hidden, false);
     assert.equal('answerSource' in hidden, false);
@@ -40,6 +40,15 @@ test('projectQuestion：不可见时删键（不是置空），不改原对象',
 
     const visible = projectQuestion(question, true);
     assert.deepEqual(visible, question);
+
+    // M4：带去答案摘要时，不可见换成 excerptPublic 并移除该内部字段
+    const withPublic = { ...question, excerptPublic: '正确的是' };
+    const hidden2 = projectQuestion(withPublic, false);
+    assert.equal(hidden2.excerpt, '正确的是');
+    assert.equal('excerptPublic' in hidden2, false);
+    const visible2 = projectQuestion(withPublic, true);
+    assert.equal(visible2.excerpt, '正确的是 BCD');
+    assert.equal('excerptPublic' in visible2, false);
 });
 
 test('stripAnswerFields：递归剥离嵌套答案字段，不误伤其他键', () => {

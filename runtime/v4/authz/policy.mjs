@@ -37,7 +37,8 @@ const V1_RULES = [
     { id: 'v1.tex', methods: ['POST'], paths: ['/physics-bank/tex-scan', '/physics-bank/tex/file-bodies'], roles: AT },
     { id: 'v1.purge', methods: ['POST'], paths: ['/physics-bank/trash/purge'], roles: [], code: 'PURGE_DISABLED', message: '迁移期已关闭彻底删除，请使用回收站软删' },
     { id: 'v1.commit', methods: ['POST'], paths: ['/physics-bank/commit', '/physics-bank/staging/item/confirm', '/physics-bank/tex/auto-import'], roles: ADMIN, denyHint: '教师不能直接入库，请提交投稿（/physics-bank-v4/submissions）' },
-    { id: 'v1.write', methods: ['POST'], paths: ['/physics-bank/items/update', '/physics-bank/items/delete', '/physics-bank/items/derived', '/physics-bank/items/figure', '/physics-bank/items/rebuild', '/physics-bank/build', '/physics-bank/catalog/save', '/physics-bank/knowledge/save', '/physics-bank/trash/restore'], roles: ADMIN },
+    { id: 'v1.build', methods: ['POST'], paths: ['/physics-bank/build'], roles: AT },
+    { id: 'v1.write', methods: ['POST'], paths: ['/physics-bank/items/update', '/physics-bank/items/delete', '/physics-bank/items/derived', '/physics-bank/items/figure', '/physics-bank/items/rebuild', '/physics-bank/catalog/save', '/physics-bank/knowledge/save', '/physics-bank/trash/restore'], roles: ADMIN },
     { id: 'v1.trash.read', methods: ['GET'], paths: ['/physics-bank/trash'], roles: ADMIN }
 ];
 
@@ -46,7 +47,11 @@ const V2_RULES = [
     { id: 'v2.intake.commit', prefix: '/physics-bank-v2/intake/commit', methods: ['*'], roles: ADMIN, denyHint: '教师不能直接入库，请提交投稿（/physics-bank-v4/submissions）' },
     { id: 'v2.intake', prefix: '/physics-bank-v2/intake', methods: ['*'], roles: AT },
     { id: 'v2.jobs', prefix: '/physics-bank-v2/jobs', methods: ['GET'], roles: AT },
-    { id: 'v2.papers', prefix: '/physics-bank-v2/papers', methods: ['*'], roles: AT },
+    // M4：精品卷树读放开给全员（学生响应由投影过滤成“可见已发布卷 + 祖先文件夹”）；写仍 AT
+    { id: 'v2.papers.write', prefix: '/physics-bank-v2/papers', methods: ['POST', 'PATCH', 'DELETE', 'PUT'], roles: AT },
+    { id: 'v2.papers.read', prefix: '/physics-bank-v2/papers', methods: ['GET', 'HEAD'], roles: ALL },
+    // M4：教师导出（v3 原生 build → storage/files/download）
+    { id: 'v2.storage.download', prefix: '/physics-bank-v2/storage/files/download', methods: ['GET', 'HEAD'], roles: AT },
     { id: 'v2.features', prefix: '/physics-bank-v2/features', methods: ['GET'], roles: ALL },
     { id: 'v2.prefs', prefix: '/physics-bank-v2/prefs', methods: ['*'], roles: ALL },
     { id: 'v2.items', prefix: '/physics-bank-v2/items', methods: ['GET'], roles: ALL, project: true },
@@ -62,7 +67,11 @@ const V4_RULES = [
     // M3 协作域：收藏 / 纠错 / 投稿（细粒度归属在处理器内判）
     { id: 'v4.favorites', prefix: '/physics-bank-v4/me/favorites', methods: ['*'], roles: ALL },
     { id: 'v4.corrections', prefix: '/physics-bank-v4/corrections', methods: ['*'], roles: ALL },
-    { id: 'v4.submissions', prefix: '/physics-bank-v4/submissions', methods: ['*'], roles: AT }
+    { id: 'v4.submissions', prefix: '/physics-bank-v4/submissions', methods: ['*'], roles: AT },
+    // M4 试卷发布 / 我的试卷 / 导出作业
+    { id: 'v4.papers.publish', prefix: '/physics-bank-v4/papers', methods: ['*'], roles: AT },
+    { id: 'v4.my-papers', prefix: '/physics-bank-v4/my-papers', methods: ['*'], roles: ['student'] },
+    { id: 'v4.exports', prefix: '/physics-bank-v4/exports', methods: ['*'], roles: ALL }
 ];
 
 function matchesMethod(rule, method) {

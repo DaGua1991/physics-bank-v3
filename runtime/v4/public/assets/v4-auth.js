@@ -57,9 +57,17 @@
                 var url = typeof input === 'string' ? input : (input && input.url) || '';
                 var method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
                 var sameOrigin = url.indexOf('/') === 0 || url.indexOf(window.location.origin) === 0;
-                if (sameOrigin && method !== 'GET' && method !== 'HEAD' && state.csrfToken) {
+                var needCsrf = sameOrigin && method !== 'GET' && method !== 'HEAD' && state.csrfToken;
+                // M4：学生在原生试卷详情页（#/papers/<id>）时附带按卷上下文头，服务端据此套用该卷的答案覆盖
+                var paperId = '';
+                if (sameOrigin && state.user && state.user.role === 'student') {
+                    var match = /^#\/papers\/([^/?#]+)/.exec(window.location.hash || '');
+                    if (match) { try { paperId = decodeURIComponent(match[1]); } catch (e2) { paperId = ''; } }
+                }
+                if (needCsrf || paperId) {
                     var headers = new Headers((init && init.headers) || (input && input.headers) || undefined);
-                    if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', state.csrfToken);
+                    if (needCsrf && !headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', state.csrfToken);
+                    if (paperId && !headers.has('X-PB4-Paper')) headers.set('X-PB4-Paper', paperId);
                     nextInit = Object.assign({}, init || {}, { headers: headers });
                 }
             } catch (e) { /* 保底按原样发 */ }

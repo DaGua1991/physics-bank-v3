@@ -33,7 +33,7 @@ function safeEqual(left, right) {
  * 学生响应投影包装：拦截 res.writeHead 与 res.end，把 JSON 响应里的 answer/analysis/answerSource 剥掉。
  * 覆盖 v1（setHeader 后 end）与 v2（writeHead 后 end）两种写法。
  */
-export function wrapStudentProjection(res) {
+export function wrapStudentProjection(res, transform = null) {
     const origWriteHead = res.writeHead.bind(res);
     const origWrite = res.write.bind(res);
     const origEnd = res.end.bind(res);
@@ -83,7 +83,7 @@ export function wrapStudentProjection(res) {
                     const contentType = String(headers['content-type'] ?? '');
                     if (contentType.includes('application/json')) {
                         const text = Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk);
-                        const next = projectJsonText(text, false);
+                        const next = typeof transform === 'function' ? transform(text) : projectJsonText(text, false);
                         if (next !== text) {
                             chunk = Buffer.from(next, 'utf8');
                             headers['content-length'] = String(chunk.length);
@@ -99,7 +99,7 @@ export function wrapStudentProjection(res) {
     };
 }
 
-export function createGuard({ accounts, sessions, audit, log = () => {} }) {
+export function createGuard({ accounts, sessions, audit, log = () => {}, hooks = {} }) {
     function deny(res, status, code, message, extraHeaders) {
         if (extraHeaders) for (const [key, value] of Object.entries(extraHeaders)) res.setHeader(key, value);
         fail(res, status, code, message);
@@ -131,8 +131,23 @@ export function createGuard({ accounts, sessions, audit, log = () => {} }) {
             sessions.touch(session);
 
             const teacher = user.role === 'student' ? accounts.teacherOf(user) : null;
-            const answerVisible = resolveAnswerVisible({ user, teacher }, null);
-            req.pb4 = { user, teacher, session, capabilities: capabilitiesOf(user.role), ip: clientIp(req), answerVisible };
+            // M4：学生按卷上下文（X-PB4-Paper 头）可启用该卷的 answerOverride（allow/deny）；头指向不可见卷则忽略、回落统一开关
+            let answerVisible = resolveAnswerVisible({ user, teacher }, null);
+            let paperContext = null;
+            if (user.role === 'student' && typeof hooks.answerContextForPaper === 'function') {
+                const rawHeader = req.headers['x-pb4-paper'];
+                const paperId = typeof rawHeader === 'string' ? rawHeader.trim() : '';
+                if (paperId !== '') {
+                    try {
+                        const ctx = hooks.answerContextForPaper(user, teacher, paperId);
+                        if (ctx && ctx.publish) {
+                            paperContext = paperId;
+                            answerVisible = resolveAnswerVisible({ user, teacher }, { publish: ctx.publish });
+                        }
+                    } catch { /* 查卷失败：回落统一开关 */ }
+                }
+            }
+            req.pb4 = { user, teacher, session, capabilities: capabilitiesOf(user.role), ip: clientIp(req), answerVisible, paperContext };
 
             // —— 强制改密 ——
             const key = `${m} ${pathname}`;
@@ -175,7 +190,12 @@ export function createGuard({ accounts, sessions, audit, log = () => {} }) {
                 return 'handled';
             }
 
-            // —— 学生投影（题库类读出口；有老师开答案的按可见放行） ——
+            // —— 学生投影（题库类读出口；有老师开答案/按卷 allow 的按可见放行） ——
+            // (1) 精品卷树（GET /physics-bank-v2/papers）：无论答案是否可见，一律过滤成“发给该生的已发布卷 + 祖先文件夹”
+            if (user.role === 'student' && m === 'GET' && pathname === '/physics-bank-v2/papers' && typeof hooks.filterPapersText === 'function') {
+                wrapStudentProjection(res, (text) => hooks.filterPapersText(text, user, teacher));
+                return 'pass';
+            }
             if (user.role === 'student' && !answerVisible && (m === 'GET' || m === 'POST') && (pathname.startsWith('/physics-bank/') || pathname === '/physics-bank' || pathname === '/physics-bank-v2/items')) {
                 wrapStudentProjection(res);
             }

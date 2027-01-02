@@ -19,13 +19,19 @@ test('真实题库副本上：store 与 v3 原 listItems 在 30 组筛选/搜索
     const indexer = require(path.join(ROOT, 'runtime/v1/lib/host/indexer.cjs'));
 
     const dirs = paths.layout(BANK_DATA);
-    const index = indexer.readIndex(dirs);
+    // CR-17 给索引条目加了 excerptPublic → shape 变化：旧快照被判失效，自动重建一次作为基线
+    let index = indexer.readIndex(dirs);
+    if (!index) index = indexer.rebuildIndex(dirs);
     assert.ok(index, '需要可读的 index.json 作基线');
     const first = index.items[0];
 
     const store = new IndexStore({ dirs, stateDir: path.join(BANK_DATA, '.v4-parity-tmp'), autoTimers: false, autoGrams: false });
     const ready = store.start();
-    assert.equal(ready, true, '应能直接从快照装载');
+    if (!ready && !store.ready) {
+        const deadline = Date.now() + 120000;
+        while (!store.ready && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.equal(store.ready, true, '快照装载或自动重建后就绪');
     try {
         assert.equal(store.size, index.items.length, '数量一致');
 

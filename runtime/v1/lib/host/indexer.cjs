@@ -48,7 +48,7 @@ const ITEM_SHAPE = [
     'id', 'board', 'type', 'tags', 'knowledge', 'catalog',
     'track', 'stage', 'difficulty', 'kind',
     'answer', 'analysis', 'answerSource', 'review', 'reviewNote', 'origin',
-    'source', 'figs', 'assets', 'created', 'updated', 'fingerprint', 'excerpt', 'hasTex'
+    'source', 'figs', 'assets', 'created', 'updated', 'fingerprint', 'excerpt', 'excerptPublic', 'hasTex'
 ];
 
 /** 原子写文本。 */
@@ -98,6 +98,46 @@ function excerptOf(tex, limit = 120) {
     text = text.replace(/\s*_\s*/g, '_');                                   // E_ {k} → E_k
     text = text.replace(/\s+/g, ' ').trim();
     return text.length > limit ? `${text.slice(0, limit)}…` : text;
+}
+
+/**
+ * 答案宏（M4 · CR-17）：`\djykh{…}` 选择题答案、`\djytk{…}` 填空占位、`\djyda{…}` 答案 ——
+ * 参数可含嵌套花括号，必须配对扫描（正则处理不了嵌套）；`\begin{djyjiexi}…\end{djyjiexi}` 解析环境整段去掉。
+ * 其余内容（题干、选项 `\djyxx`、图引用、小问）原样保留。
+ */
+const ANSWER_MACRO_NAMES = ['djykh', 'djytk', 'djyda'];
+
+function stripMacroWithBalancedArg(text, macro) {
+    const needle = `\\${macro}`;
+    let out = '';
+    let i = 0;
+    while (i < text.length) {
+        const at = text.indexOf(needle, i);
+        if (at < 0) { out += text.slice(i); break; }
+        let j = at + needle.length;
+        while (j < text.length && /\s/.test(text[j])) j += 1;
+        if (text[j] !== '{') { out += text.slice(i, at + needle.length); i = at + needle.length; continue; }
+        let depth = 0;
+        let k = j;
+        for (; k < text.length; k += 1) {
+            const ch = text[k];
+            if (ch === '\\') { k += 1; continue; }
+            if (ch === '{') depth += 1;
+            else if (ch === '}') { depth -= 1; if (depth === 0) break; }
+        }
+        if (k >= text.length) { out += text.slice(i); break; } // 花括号未闭合：保留原文，不切坏
+        out += text.slice(i, at);
+        i = k + 1;
+    }
+    return out;
+}
+
+/** 剥离一题源码里的答案/解析（配对花括号扫描；解析环境整段去掉）。 */
+function stripAnswerMacros(tex) {
+    let text = String(tex ?? '');
+    text = text.replace(/\\begin\{djyjiexi\}[\s\S]*?\\end\{djyjiexi\}/g, ' ');
+    for (const macro of ANSWER_MACRO_NAMES) text = stripMacroWithBalancedArg(text, macro);
+    return text;
 }
 
 /** CSV 字段转义。 */
@@ -168,12 +208,15 @@ function collectIndex(dirs, onlyName = null) {
         if (match !== null) seq = Math.max(seq, Number(match[2]));
 
         const texPath = path.join(dirs.bank, entry.name, 'q.tex');
-        let excerpt = '';
+        let texRaw = null;
         try {
-            excerpt = excerptOf(fs.readFileSync(texPath, 'utf8'));
+            texRaw = fs.readFileSync(texPath, 'utf8');
         } catch {
-            excerpt = '';
+            texRaw = null;
         }
+        const excerpt = texRaw === null ? '' : excerptOf(texRaw);
+        // 学生可见的“去答案摘要”（CR-17）：先剥答案宏再截断
+        const excerptPublic = texRaw === null ? '' : excerptOf(stripAnswerMacros(texRaw));
 
         items.push({
             id,
@@ -241,6 +284,7 @@ function collectIndex(dirs, onlyName = null) {
             updated: meta.updated ?? null,
             fingerprint: meta.fingerprint ?? null,
             excerpt,
+            excerptPublic,
             hasTex: fs.existsSync(texPath)
         });
     }
@@ -364,6 +408,7 @@ function findByFingerprint(dirs, fingerprint) {
 module.exports = {
     INDEX_VERSION,
     excerptOf,
+    stripAnswerMacros,
     entryOf,
     applyIndexDelta,
     activeIndexStore,

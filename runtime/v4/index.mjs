@@ -24,6 +24,13 @@ import { createSubmissions } from './submissions/store.mjs';
 import { favoriteRoutes } from './routes/favorite-routes.mjs';
 import { correctionRoutes } from './routes/correction-routes.mjs';
 import { submissionRoutes } from './routes/submission-routes.mjs';
+import { createPapersAccess } from './papers/visibility.mjs';
+import { createPublishStore } from './papers/publish-store.mjs';
+import { createExportStore } from './exports/store.mjs';
+import { createExportRunner } from './exports/runner.mjs';
+import { publishRoutes } from './routes/publish-routes.mjs';
+import { myPaperRoutes } from './routes/mypaper-routes.mjs';
+import { exportRoutes } from './routes/export-routes.mjs';
 import { fail, ok, sendJson } from './http/respond.mjs';
 
 const require = createRequire(import.meta.url);
@@ -172,7 +179,15 @@ export async function apply(ctx) {
             const sessions = createSessions({ stateDir: config.stateDir, log });
             const limiter = createRateLimiter();
             const audit = createAudit({ stateDir: config.stateDir, log });
-            guard = createGuard({ accounts, sessions, audit, log });
+            // M4：卷发布/可见性先于 guard 装配，供其挂 answerContextForPaper / filterPapersText 钩子
+            const papersAccess = createPapersAccess({ dataRoot: config.dataRoot, log });
+            guard = createGuard({
+                accounts, sessions, audit, log,
+                hooks: {
+                    answerContextForPaper: (user, teacher, paperId) => papersAccess.answerContextForPaper(user, teacher, paperId),
+                    filterPapersText: (text, user) => papersAccess.filterPapersText(text, user, accounts)
+                }
+            });
             routes.push(...authRoutes({ accounts, sessions, limiter, audit }));
             routes.push(...userRoutes({ accounts, sessions, audit }));
             routes.push(...teacherRoutes({ accounts, audit }));
@@ -189,6 +204,19 @@ export async function apply(ctx) {
                 log(`[v4] collaboration routes ready (favorites/corrections/submissions)`);
             } catch (error) {
                 log(`[v4] collaboration init failed: ${error?.stack ?? error}`);
+            }
+            // M4：试卷发布 / 我的试卷 / 学生导出
+            try {
+                const publishStore = createPublishStore({ dataRoot: config.dataRoot, accounts, audit, log });
+                const exportsStore = createExportStore({ stateDir: config.stateDir, log });
+                const exportsRunner = createExportRunner({ store: exportsStore, dataRoot: config.dataRoot, config, log });
+                exportsRunner.start();
+                routes.push(...publishRoutes({ publishStore, audit }));
+                routes.push(...myPaperRoutes({ papersAccess, accounts, exportsStore, exportsRunner, audit }));
+                routes.push(...exportRoutes({ exportsStore, audit }));
+                log(`[v4] paper publish/export routes ready (exportConcurrency=${exportsRunner.concurrency})`);
+            } catch (error) {
+                log(`[v4] paper publish/export init failed: ${error?.stack ?? error}`);
             }
         } catch (error) {
             log(`[v4] auth init failed: ${error?.stack ?? error}`);

@@ -27,7 +27,6 @@ test('守护表（v4 开）：三角色对 v1/v2/v4 路由的放行与拒绝', a
             ['POST', '/physics-bank/items/update', { ids: [], patch: {} }],
             ['POST', '/physics-bank/commit', {}],
             ['POST', '/physics-bank-v2/intake/commit', {}],
-            ['GET', '/physics-bank-v2/papers/tree', undefined],
             ['GET', '/physics-bank-v2/settings', undefined],
             ['GET', '/physics-bank/trash', undefined],
             ['GET', '/physics-bank-v4/users', undefined],
@@ -39,6 +38,12 @@ test('守护表（v4 开）：三角色对 v1/v2/v4 路由的放行与拒绝', a
             assert.equal(res.status, 403, `学生应被拒：${method} ${url} → ${res.status} ${res.text.slice(0, 120)}`);
             assert.equal(res.json.error.code, 'FORBIDDEN', `${method} ${url}`);
         }
+
+        // M4：学生可读精品卷树（GET 放开，响应由投影过滤为可见已发布卷）；写卷树仍 403
+        const sPapers = await server.request('GET', '/physics-bank-v2/papers', { cookie: student.cookie });
+        assert.equal(sPapers.status, 200, sPapers.text.slice(0, 120));
+        const sPapersWrite = await server.request('POST', '/physics-bank-v2/papers/nodes', { cookie: student.cookie, csrf: student.csrf, body: { type: 'paper', name: 'x' } });
+        assert.equal(sPapersWrite.status, 403, '学生写卷树仍被拒');
 
         // —— 教师：导入/草稿/配置可，直接入库/改题/管理被拒且有提示 ——
         for (const url of ['/physics-bank/commit', '/physics-bank/staging/item/confirm', '/physics-bank/tex/auto-import', '/physics-bank-v2/intake/commit']) {

@@ -28,7 +28,13 @@ export const AUDIT_ACTIONS = new Set([
     'submission.withdraw',
     'submission.process',
     'submission.reject',
-    'submission.intake'
+    'submission.intake',
+    // M4 试卷发布 / 导出
+    'paper.publish',
+    'paper.publish.update',
+    'paper.unpublish',
+    'export.create',
+    'export.download'
 ]);
 
 export function createAudit({ stateDir, now = () => new Date(), log = () => {} }) {
