@@ -104,7 +104,8 @@ export function folderPathOf(nodes, node) {
     let cur = node && node.parent ? (byId.get(node.parent) ?? null) : null;
     let guard = 0;
     while (cur && guard < 32) {
-        if (cur.name) parts.unshift(String(cur.name));
+        // M10（D4）：隐藏系统组（「教师试卷」）不出现在路径里
+        if (cur.system !== true && cur.name) parts.unshift(String(cur.name));
         cur = cur.parent ? (byId.get(cur.parent) ?? null) : null;
         guard += 1;
     }

@@ -55,6 +55,8 @@ const V2_RULES = [
     // M4：教师导出（v3 原生 build → storage/files/download）
     { id: 'v2.storage.download', prefix: '/physics-bank-v2/storage/files/download', methods: ['GET', 'HEAD'], roles: AT },
     { id: 'v2.features', prefix: '/physics-bank-v2/features', methods: ['GET'], roles: ALL },
+    // M10（D2）：师生试卷详情题卡复用 v3 TikZ 渲染（POST /tikz/render 与 GET /tikz/<hash>.png）
+    { id: 'v2.tikz', prefix: '/physics-bank-v2/tikz', methods: ['GET', 'HEAD', 'POST'], roles: ALL },
     { id: 'v2.prefs', prefix: '/physics-bank-v2/prefs', methods: ['*'], roles: ALL },
     { id: 'v2.items', prefix: '/physics-bank-v2/items', methods: ['GET'], roles: ALL, project: true },
     { id: 'v2.selection', prefix: '/physics-bank-v2/selection/resolve', methods: ['*'], roles: AT },
@@ -80,6 +82,25 @@ const V4_RULES = [
     // M5 管理与系统（overview / audit / reindex）
     { id: 'v4.admin', prefix: '/physics-bank-v4/admin', methods: ['*'], roles: ADMIN }
 ];
+
+/**
+ * M10（D1）：非管理员（教师/学生）读取 `/physics-bank/asset` 的白名单。
+ * 只允许题库题图：scope=bank 且 path=<题号>/fig/<图片名>（png/jpg/jpeg/webp/gif/svg）。
+ * q.tex / meta.yml / drafts / staging / preview 等源文件一律拒绝（防止学生绕过答案投影）。
+ */
+const ASSET_IMAGE_EXT = /\.(png|jpe?g|webp|gif|svg)$/i;
+export function isAllowedAssetForNonAdmin(scope, relativePath) {
+    if (scope !== 'bank') return false;
+    const rel = String(relativePath ?? '').replace(/\\/g, '/');
+    if (rel === '' || rel.startsWith('/') || rel.includes('\0')) return false;
+    const segments = rel.split('/');
+    if (segments.length !== 3) return false;
+    const [qid, dir, file] = segments;
+    if (qid === '' || qid === '.' || qid === '..') return false;
+    if (dir !== 'fig') return false;
+    if (file === '' || file === '.' || file === '..') return false;
+    return ASSET_IMAGE_EXT.test(file);
+}
 
 function matchesMethod(rule, method) {
     return rule.methods.includes('*') || rule.methods.includes(method);

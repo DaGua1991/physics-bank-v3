@@ -55,7 +55,11 @@ export function createPapersAccess({ dataRoot, log = () => {} }) {
         return false;
     }
 
-    function folderPathOf(nodes, node) {
+    /**
+     * 文件夹路径（不含自身名）。M10（D4/D6）：系统组（教师试卷）永不出现在路径里；
+     * 学生视图下空间根（我的试卷）也不出现（与卷树剔除空间根后的层级一致）。
+     */
+    function folderPathOf(nodes, node, { skipSpaceRoots = false } = {}) {
         const byId = new Map(nodes.map((entry) => [entry.id, entry]));
         const parts = [];
         let cur = node?.parent ?? null;
@@ -63,7 +67,8 @@ export function createPapersAccess({ dataRoot, log = () => {} }) {
         while (cur && guard < 32) {
             const folder = byId.get(cur);
             if (!folder) break;
-            parts.unshift(String(folder.name ?? ''));
+            const hidden = folder.system === true || folder.id === TEACHERS_GROUP_ID || (skipSpaceRoots && folder.space === true);
+            if (!hidden && folder.name) parts.unshift(String(folder.name));
             cur = folder.parent ?? null;
             guard += 1;
         }
@@ -82,7 +87,7 @@ export function createPapersAccess({ dataRoot, log = () => {} }) {
             items.push({
                 paperId: node.id,
                 name: String(node.name ?? ''),
-                folderPath: folderPathOf(nodes, node),
+                folderPath: folderPathOf(nodes, node, { skipSpaceRoots: true }),
                 publisherName: String(publish.publishedByName ?? ''),
                 publishedAt: String(publish.publishedAt ?? ''),
                 questionCount: count,
@@ -105,7 +110,7 @@ export function createPapersAccess({ dataRoot, log = () => {} }) {
             paper: {
                 paperId: node.id,
                 name: String(node.name ?? ''),
-                folderPath: folderPathOf(nodes, node),
+                folderPath: folderPathOf(nodes, node, { skipSpaceRoots: true }),
                 publisherName: String(publish.publishedByName ?? ''),
                 publishedAt: String(publish.publishedAt ?? ''),
                 questionCount: Array.isArray(publish.snapshot?.qids) ? publish.snapshot.qids.length : (Array.isArray(node.ids) ? node.ids.length : 0)
@@ -132,13 +137,16 @@ export function createPapersAccess({ dataRoot, log = () => {} }) {
         return { publish: node.publish };
     }
 
-    /** 去掉学生不该看到的节点字段（publish 含 studentIds/publishedBy 等）。 */
-    function stripNodeForStudent(node) {
+    /**
+     * 去掉学生不该看到的节点字段（publish 含 studentIds/publishedBy 等）。
+     * M10（D6）：keptFolderIds 为本次过滤保留的文件夹集合；父节点不在其中（系统组/空间根被剔除）→ parent 置 null 提到顶层。
+     */
+    function stripNodeForStudent(node, keptFolderIds = null) {
         const copy = { ...node };
         delete copy.publish;
         delete copy.exportDir;
-        // M9：空间归属字段脱敏；系统组（教师试卷）不出现在学生视图，挂在其下的空间根提到顶层
         if (copy.parent === TEACHERS_GROUP_ID) copy.parent = null;
+        if (keptFolderIds && copy.parent && !keptFolderIds.has(copy.parent)) copy.parent = null;
         delete copy.ownerId;
         delete copy.space;
         delete copy.locked;
@@ -169,7 +177,9 @@ export function createPapersAccess({ dataRoot, log = () => {} }) {
             while (cur && guard < 32) {
                 const folder = byId.get(cur);
                 if (!folder) break;
-                keepFolders.add(folder.id);
+                // M10（D6）：系统组与教师空间根不下发给学生，也不作为祖先文件夹保留
+                const hidden = folder.system === true || folder.space === true || folder.id === TEACHERS_GROUP_ID;
+                if (!hidden) keepFolders.add(folder.id);
                 cur = folder.parent ?? null;
                 guard += 1;
             }
@@ -178,10 +188,10 @@ export function createPapersAccess({ dataRoot, log = () => {} }) {
         const uniqueQids = new Set();
         for (const node of nodes) {
             if (node.type === 'paper' && visibleIds.has(node.id)) {
-                kept.push(stripNodeForStudent(node));
+                kept.push(stripNodeForStudent(node, keepFolders));
                 for (const qid of (Array.isArray(node.publish?.snapshot?.qids) ? node.publish.snapshot.qids : (node.ids ?? []))) uniqueQids.add(String(qid));
             } else if (node.type === 'folder' && keepFolders.has(node.id) && node.id !== TEACHERS_GROUP_ID) {
-                kept.push(stripNodeForStudent(node));
+                kept.push(stripNodeForStudent(node, keepFolders));
             }
         }
         parsed.paperTree = { ...parsed.paperTree, nodes: kept };

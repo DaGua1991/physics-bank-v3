@@ -715,6 +715,8 @@ export function apply(ctx) {
                 // 内部自请求必须透传登录 Cookie，否则会被自己的鉴权拦成 401。
                 const internalHeaders = { accept: 'application/json' };
                 if (req.headers.cookie) internalHeaders.cookie = req.headers.cookie;
+                // M10（CR-22）：按卷答案上下文头透传给内部自请求（否则按卷 allow 在聚合出口会丢失 answer/analysis）
+                if (req.headers['x-pb4-paper']) internalHeaders['x-pb4-paper'] = req.headers['x-pb4-paper'];
                 const response = await fetch(`${origin}/physics-bank/items?${params.toString()}`, { headers: internalHeaders });
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok || data.ok !== true) { sendJson(res, response.status || 502, data); return; }

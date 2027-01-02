@@ -269,14 +269,17 @@ test('M8 教师空间隔离：读写归属 / 锁定根 / 复制 / 发布 / 试�
         assert.equal(t2PatchPub.status, 403);
         assert.equal(t2PatchPub.json.error.code, 'NOT_PUBLISHER');
 
-        // M9：学生可见已发布卷与其空间根（提层、脱敏），但绝看不到「教师试卷」系统组与归属字段
+        // M10（D6）：学生可见已发布卷，但教师空间根/系统组均不下发；根下试卷 parent 提为 null
         const treeStudentPub = await server.request('GET', '/physics-bank-v2/papers', { cookie: student.cookie });
         const sNodesPub = treeStudentPub.json.paperTree.nodes;
         const sIds = sNodesPub.map((n) => n.id);
         assert.ok(sIds.includes(paper1Id), '学生可见已发布卷');
-        assert.ok(sIds.includes(own1), '学生可见其空间根（作为祖先文件夹）');
+        assert.equal(sIds.includes(own1), false, '学生看不到教师空间根');
+        assert.equal(sIds.some((id) => String(id).startsWith('own-')), false, '学生响应不含 own-* 空间根');
         assert.equal(sIds.includes('teachers-spaces'), false, '学生看不到系统组');
-        assert.equal(sNodesPub.find((n) => n.id === own1).parent, null, '学生视图空间根 parent 置空');
+        assert.equal(treeStudentPub.text.includes('教师试卷'), false, '学生响应不含「教师试卷」');
+        assert.equal(treeStudentPub.text.includes(own1), false, '学生响应不含空间根 id');
+        assert.equal(sNodesPub.find((n) => n.id === paper1Id).parent, null, '根下试卷 parent 提到顶层');
         for (const n of sNodesPub) {
             assert.equal('ownerId' in n, false, '学生视图不暴露 ownerId');
             assert.equal('space' in n, false);
@@ -310,6 +313,7 @@ test('M8 教师空间隔离：读写归属 / 锁定根 / 复制 / 发布 / 试�
         assert.equal(itemOwn.published, true);
         assert.equal(itemOwn.publisherName, '张老师');
         assert.ok(itemOwn.folderPath.includes('我的试卷'), 'folderPath 含空间根名');
+        assert.equal(itemOwn.folderPath.includes('教师试卷'), false, 'folderPath 不暴露隐藏系统组名');
 
         const idsT1 = await server.request('GET', '/physics-bank-v4/me/paper-favorites?idsOnly=1', { cookie: teacher.cookie });
         assert.deepEqual(idsT1.json.data.ids.sort(), [paper1Id, 'PUBP'].sort());

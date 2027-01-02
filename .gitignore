@@ -7,8 +7,11 @@ standalone/release/
 原始文件备份/
 
 # ===== 开源边界（2026-12-29）=====
-# 本机私有配置（含管理员密码 / 默认密钥，禁止入库）
+# 本机私有配置（含管理员密码 / 默认密钥 / 外部模型密钥，禁止入库）
 solver-web/config.local.js
+config.local.json
+external-models.json
+**/external-models.json
 
 # 真实题目答案、判卷回归数据（含学生学号与本机路径）
 runtime/v2/vendor/gua-judge/data/

@@ -155,3 +155,26 @@ test('audit.query：坏行与缺失字段容错', () => {
         h.cleanup();
     }
 });
+
+test('M10：to=YYYY-MM-DD 取当日末尾（from=to=同一天能查到当天记录）', () => {
+    const h = makeAudit();
+    try {
+        h.setNow('2027-01-02T00:00:00.000Z');
+        h.audit.write({ actorId: 'U-1', actorRole: 'admin', action: 'login.success', summary: 'day-start' });
+        h.setNow('2027-01-02T12:34:56.000Z');
+        h.audit.write({ actorId: 'U-1', actorRole: 'admin', action: 'login.success', summary: 'day-noon' });
+        h.setNow('2027-01-02T23:59:59.999Z');
+        h.audit.write({ actorId: 'U-1', actorRole: 'admin', action: 'login.success', summary: 'day-end' });
+        h.setNow('2027-01-03T00:00:00.001Z');
+        h.audit.write({ actorId: 'U-1', actorRole: 'admin', action: 'login.success', summary: 'next-day' });
+        h.setNow('2027-01-03T08:00:00.000Z');
+
+        const sameDay = h.audit.query({ from: '2027-01-02', to: '2027-01-02' });
+        assert.equal(sameDay.total, 3, 'from=to=2027-01-02 应含当天全部 3 条（不含次日）');
+        assert.deepEqual(sameDay.items.map((it) => it.summary), ['day-end', 'day-noon', 'day-start']);
+        assert.equal(sameDay.window.to, '2027-01-02T23:59:59.999Z', 'window.to 为当日末尾');
+        assert.equal(sameDay.window.from, '2027-01-02T00:00:00.000Z');
+    } finally {
+        h.cleanup();
+    }
+});

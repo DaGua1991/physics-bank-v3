@@ -111,7 +111,7 @@ export function createAudit({ stateDir, now = () => new Date(), log = () => {} }
      */
     function query(params = {}) {
         const at = now();
-        const parsedTo = parseBound(params.to, false);
+        const parsedTo = parseBound(params.to, true);
         if (parsedTo === undefined) throw new AuditQueryError('to 不是合法日期');
         const toDate = parsedTo === null ? at : parsedTo;
         const parsedFrom = parseBound(params.from, false);

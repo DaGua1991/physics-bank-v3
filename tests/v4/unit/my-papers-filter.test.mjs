@@ -128,3 +128,56 @@ test('answerContextForPaper：仅对可见卷返回 publish 上下文', () => {
     assert.equal(ctx.access.answerContextForPaper(ctx.s1, teacher, 'P3'), null, '未发布不可给上下文');
     assert.equal(ctx.access.answerContextForPaper(ctx.s1, teacher, 'P2-NOPE'), null);
 });
+
+test('M10（D4/D6）：学生卷树剔除教师空间根与系统组；folderPath 不暴露「教师试卷」', () => {
+    const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'v4-mypapers-space-'));
+    const dir = path.join(dataRoot, '工具箱', '试卷');
+    fs.mkdirSync(dir, { recursive: true });
+    const pub = {
+        status: 'published', audience: 'my_students', answerOverride: 'inherit', publishedBy: 'U-t1',
+        publishedByName: '张老师', publishedAt: '2027-01-02T08:00:00.000Z', version: 1,
+        snapshot: { qids: ['Q1'], count: 1, exportConfig: null, takenAt: '2027-01-02T08:00:00.000Z' }
+    };
+    const store = {
+        version: 1,
+        paperTree: {
+            nodes: [
+                { id: 'teachers-spaces', type: 'folder', name: '教师试卷', parent: null, system: true, space: true, locked: true, order: -100 },
+                { id: 'own-U-t1', type: 'folder', name: '我的试卷', parent: 'teachers-spaces', ownerId: 'U-t1', space: true, locked: true },
+                { id: 'SF1', type: 'folder', name: '张老师专题', parent: 'own-U-t1' },
+                { id: 'SP1', type: 'paper', name: '根下卷', parent: 'own-U-t1', ids: ['Q1'], publish: pub },
+                { id: 'SP2', type: 'paper', name: '专题卷', parent: 'SF1', ids: ['Q1'], publish: pub },
+                { id: 'F1', type: 'folder', name: '公共文件夹', parent: null },
+                { id: 'PP1', type: 'paper', name: '公共卷', parent: 'F1', ids: ['Q1'], publish: pub }
+            ]
+        }
+    };
+    fs.writeFileSync(path.join(dir, 'papers.json'), `${JSON.stringify(store, null, 2)}\n`, 'utf8');
+    const accounts = createFakeAccounts();
+    const access = createPapersAccess({ dataRoot, log: () => {} });
+    const s1 = accounts.getById('U-s1');
+
+    const raw = fs.readFileSync(path.join(dir, 'papers.json'), 'utf8');
+    const filtered = JSON.parse(access.filterPapersText(JSON.stringify({ ok: true, ...JSON.parse(raw) }), s1, accounts));
+    const ids = filtered.paperTree.nodes.map((n) => n.id).sort();
+    assert.deepEqual(ids, ['F1', 'PP1', 'SF1', 'SP1', 'SP2'], '不含教师试卷组与 own-U-t1 空间根；保留公共文件夹与教师子文件夹');
+    assert.equal(filtered.paperTree.nodes.some((n) => n.id.startsWith('own-') || n.id === 'teachers-spaces'), false);
+    const sp1 = filtered.paperTree.nodes.find((n) => n.id === 'SP1');
+    const sp2 = filtered.paperTree.nodes.find((n) => n.id === 'SP2');
+    const sf1 = filtered.paperTree.nodes.find((n) => n.id === 'SF1');
+    assert.equal(sp1.parent, null, '空间根下的试卷 parent 提为 null');
+    assert.equal(sf1.parent, null, '空间根下的子文件夹 parent 提为 null');
+    assert.equal(sp2.parent, 'SF1', '子文件夹内的试卷保留父子关系');
+    assert.equal(filtered.paperTree.nodes.find((n) => n.id === 'PP1').parent, 'F1', '公共卷沿公共文件夹');
+    assert.equal(JSON.stringify(filtered).includes('教师试卷'), false, '响应不含「教师试卷」');
+    assert.equal(JSON.stringify(filtered).includes('own-U-t1'), false, '响应不含空间根 id');
+
+    const list = access.listMyPapers(s1, accounts);
+    const rootPaper = list.find((i) => i.paperId === 'SP1');
+    const subPaper = list.find((i) => i.paperId === 'SP2');
+    const publicPaper = list.find((i) => i.paperId === 'PP1');
+    assert.equal(rootPaper.folderPath, '', '空间根下试卷 folderPath 为空（不暴露我/教师试卷）');
+    assert.equal(subPaper.folderPath, '张老师专题', '子文件夹路径跳过空间根与系统组');
+    assert.equal(publicPaper.folderPath, '公共文件夹');
+    assert.equal(access.getMyPaper(s1, accounts, 'SP1').paper.folderPath, '');
+});

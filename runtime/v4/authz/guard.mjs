@@ -9,7 +9,7 @@
 import crypto from 'node:crypto';
 
 import { capabilitiesOf } from './capabilities.mjs';
-import { isPublicRequest, matchPolicy } from './policy.mjs';
+import { isAllowedAssetForNonAdmin, isPublicRequest, matchPolicy } from './policy.mjs';
 import { resolveAnswerVisible, projectJsonText } from './projection.mjs';
 import { searchContext } from '../index/search-context.mjs';
 import { clientIp, parseCookies, fail, sendJson } from '../http/respond.mjs';
@@ -189,6 +189,20 @@ export function createGuard({ accounts, sessions, audit, log = () => {}, hooks =
                     // 兼容旧客户端对 message 的展示：不加 hint 到 message，details.hint 已给
                 }
                 return 'handled';
+            }
+
+            // —— M10（D1）：asset 读取收紧 ——
+            // 非管理员仅可读题图（scope=bank 且 <题号>/fig/<图片>）；q.tex / meta.yml / drafts / staging / preview 一律 403。
+            if (pathname === '/physics-bank/asset' && user.role !== 'admin') {
+                let assetAllowed = false;
+                try {
+                    const assetUrl = new URL(req.url ?? '/', 'http://127.0.0.1');
+                    assetAllowed = isAllowedAssetForNonAdmin(assetUrl.searchParams.get('scope') ?? '', assetUrl.searchParams.get('path') ?? '');
+                } catch { assetAllowed = false; }
+                if (!assetAllowed) {
+                    fail(res, 403, 'FORBIDDEN', '无权读取该题库文件');
+                    return 'handled';
+                }
             }
 
             // —— 精品卷树响应过滤（GET /physics-bank-v2/papers）——

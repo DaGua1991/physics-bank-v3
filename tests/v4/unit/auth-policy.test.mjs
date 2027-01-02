@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CAPABILITIES, ROLE_CAPABILITIES, capabilitiesOf, hasCapability } from '../../../runtime/v4/authz/capabilities.mjs';
-import { isPublicRequest, matchPolicy } from '../../../runtime/v4/authz/policy.mjs';
+import { isAllowedAssetForNonAdmin, isPublicRequest, matchPolicy } from '../../../runtime/v4/authz/policy.mjs';
 
 const EXPECTED = {
     admin: ['question.read', 'question.answer', 'question.write', 'question.delete', 'import.use', 'import.commit', 'taxonomy.manage', 'favorite.manage', 'cart.use', 'submission.review', 'correction.create', 'correction.read', 'correction.handle', 'paper.write', 'paper.publish', 'export.create', 'user.manage', 'teacher.settings', 'audit.read'],
@@ -124,4 +124,32 @@ test('守护表：未列路由默认仅 admin；v4/v2 其余规则', () => {
     assert.deepEqual(matchPolicy('POST', '/physics-bank-v4/auth/logout').roles, ['admin', 'teacher', 'student']);
     assert.equal(matchPolicy('GET', '/physics-bank-v2/features').roles.length, 3);
     assert.deepEqual(matchPolicy('GET', '/physics-bank-v2/items').roles, ['admin', 'teacher', 'student']);
+});
+
+test('M10：TikZ 渲染放开全员；asset 非管理员只允许题图', () => {
+    assert.deepEqual(matchPolicy('POST', '/physics-bank-v2/tikz/render').roles, ['admin', 'teacher', 'student']);
+    assert.deepEqual(matchPolicy('GET', '/physics-bank-v2/tikz/0123456789abcdef0123').roles, ['admin', 'teacher', 'student']);
+    assert.deepEqual(matchPolicy('HEAD', '/physics-bank-v2/tikz/0123456789abcdef0123').roles, ['admin', 'teacher', 'student']);
+
+    // 允许：scope=bank 且 <题号>/fig/<图片>
+    assert.equal(isAllowedAssetForNonAdmin('bank', 'PHY-2026-4707/fig/q1.png'), true);
+    assert.equal(isAllowedAssetForNonAdmin('bank', 'PHY-2026-4707/fig/q1.JPG'), true);
+    assert.equal(isAllowedAssetForNonAdmin('bank', 'PHY-2026-4707/fig/q1.jpeg'), true);
+    // 拒绝：源文件 / 非 bank scope / 其它目录 / 多重路径 / 扩展名伪装
+    for (const [scope, rel] of [
+        ['bank', 'PHY-2026-4707/q.tex'],
+        ['bank', 'PHY-2026-4707/meta.yml'],
+        ['bank', 'PHY-2026-4707/fig/q1.png.txt'],
+        ['bank', 'PHY-2026-4707/fig/sub/q1.png'],
+        ['bank', 'PHY-2026-4707/fig/../q.tex'],
+        ['bank', '../etc/passwd'],
+        ['bank', '/PHY-2026-4707/fig/q1.png'],
+        ['drafts', 'PHY-2026-4707/fig/q1.png'],
+        ['staging', 'PHY-2026-4707/fig/q1.png'],
+        ['preview', 'PHY-2026-4707/fig/q1.png'],
+        ['', 'PHY-2026-4707/fig/q1.png'],
+        ['bank', '']
+    ]) {
+        assert.equal(isAllowedAssetForNonAdmin(scope, rel), false, `${scope}|${rel}`);
+    }
 });

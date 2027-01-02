@@ -95,6 +95,25 @@ test('M9 学生答案显隐矩阵：统一开关 × 按卷覆盖（my-papers / i
                 assert.equal('analysis' in item, false, `${label} 不可见时剥离 analysis`);
                 assert.equal(String(item.excerpt ?? '').includes('ALPHA'), false, `${label} 摘要不含答案文字`);
             }
+
+            // ④ M10（D5）：v2 聚合出口必须透传按卷头，与 v1 行为一致（含 include=texts 的题面文本）
+            const v2list = await server.request('GET', '/physics-bank-v2/items?page=1&pageSize=50&include=texts', {
+                cookie: student.cookie, headers: { 'x-pb4-paper': 'P1' }
+            });
+            assert.equal(v2list.status, 200, `${label} v2 items ${v2list.text.slice(0, 120)}`);
+            const v2item = (v2list.json.items || []).find((it) => it.id === 'TST-2027-0001');
+            assert.ok(v2item, `${label} v2 items 含首题`);
+            if (expectVisible) {
+                assert.equal('answer' in v2item, true, `${label} v2 items 可见时保留 answer`);
+                assert.equal('analysis' in v2item, true, `${label} v2 items 可见时保留 analysis`);
+            } else {
+                assert.equal('answer' in v2item, false, `${label} v2 items 不可见时剥离 answer`);
+                assert.equal('analysis' in v2item, false, `${label} v2 items 不可见时剥离 analysis`);
+                assert.equal(String(v2item.excerpt ?? '').includes('ALPHA'), false, `${label} v2 摘要不含答案文字`);
+            }
+            const v2tex = String(v2list.json.texts?.['TST-2027-0001'] ?? '');
+            assert.equal(v2tex.includes('解析文字BETA'), expectVisible, `${label} v2 include=texts 解析可见性`);
+            assert.equal(v2tex.includes('答案文字ALPHA'), expectVisible, `${label} v2 include=texts 答案宏可见性`);
         }
 
         // 1) 统一开关 off + inherit → 不可见
