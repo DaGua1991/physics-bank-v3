@@ -25,7 +25,7 @@ function freePort() {
     });
 }
 
-export async function startTestServer({ withV4 = true, items = sampleItems(), adminPassword = ADMIN_INITIAL_PASSWORD, env: extraEnv = {} } = {}) {
+export async function startTestServer({ withV4 = true, items = sampleItems(), adminPassword = ADMIN_INITIAL_PASSWORD, env: extraEnv = {}, withoutBankRootEnv = false } = {}) {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'v4-srv-'));
     const dataRoot = path.join(tmp, 'data');
     const stateDir = path.join(tmp, 'state');
@@ -51,6 +51,8 @@ export async function startTestServer({ withV4 = true, items = sampleItems(), ad
         PB_PORT: String(port),
         ...extraEnv
     };
+    // 复现生产 service.sh 的启法：不显式给 PHYSICS_BANK_ROOT（由 server.cjs 从 v4 配置注入）
+    if (withoutBankRootEnv) delete env.PHYSICS_BANK_ROOT;
     delete env.PB_CONFIG;
     delete env.PB_V4_DEV_GUARD;
     delete env.PB_PROD_DATA_ROOT;

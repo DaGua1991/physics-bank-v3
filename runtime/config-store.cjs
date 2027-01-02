@@ -32,7 +32,9 @@ function expandHome(value) {
 /** v4 配置快照（CR-03）：v4 启动时注入；未开 v4 时返回 null → 下面回退旧默认。 */
 function v4ConfigSnapshot() {
     try {
-        const hook = require('../v4/config/hook.cjs');
+        // 修复（M6 上线首启）：原为 '../v4/config/hook.cjs'（多跳一级到仓库根，require 恒失败被吞 → 快照恒 null，
+        // v4 的 stateDir / suggest / configured 全部回退旧默认值）
+        const hook = require('./v4/config/hook.cjs');
         return typeof hook.getConfig === 'function' ? hook.getConfig() : null;
     } catch {
         return null;
@@ -109,10 +111,17 @@ function resolveBankRoot() {
 function setupStatus() {
     const saved = loadSettings();
     const hasEnv = Boolean(BOOT_ENV_BANK_ROOT);
-    const root = resolveBankRoot();
+    // 修复（M6 上线首启）：v4 模式下题库根由 config.local.json 的 dataRoot 决定，
+    // 而 server.cjs 是在本模块加载之后才把 dataRoot 注入 PHYSICS_BANK_ROOT 的，
+    // BOOT_ENV_BANK_ROOT 快照仍为空 → 首启向导会误判 needsSetup 并锁死界面。
+    // 这里把 v4 配置里的 dataRoot 视为"已配置"（v3 模式 v4ConfigSnapshot() 恒为 null，行为不变）。
+    const v4 = v4ConfigSnapshot();
+    const v4Root = v4 && typeof v4.dataRoot === 'string' ? v4.dataRoot.trim() : '';
+    const v4Configured = v4Root !== '';
+    const root = resolveBankRoot() || (v4Configured ? path.resolve(expandHome(v4Root)) : '');
     return {
-        needsSetup: !hasEnv && !saved.bankRoot,
-        configured: Boolean(saved.bankRoot),
+        needsSetup: !hasEnv && !saved.bankRoot && !v4Configured,
+        configured: Boolean(saved.bankRoot) || v4Configured,
         envOverride: hasEnv,
         bankRoot: root,
         suggest: suggestedBankRoot(),

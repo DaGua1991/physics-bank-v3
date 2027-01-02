@@ -82,3 +82,32 @@ test('T6：v4 写出的 index.json（含 excerptPublic）可被 v3 的索引读�
         await server.close();
     }
 });
+
+test('T6/M6 上线首启回归：无 PHYSICS_BANK_ROOT 启法下向导不误判；403 带顶层 message', async () => {
+    // 复现生产 service.sh 的 v4 启法：只给 PB_V4+PB_CONFIG，不显式设 PHYSICS_BANK_ROOT。
+    // 修复前：config-store 在模块加载时快照到的 env 为空 → needsSetup=true（首启向导卡死）；
+    //         且 403 响应无顶层 message → 旧前端显示 [object Object]。
+    const server = await startTestServer({ withoutBankRootEnv: true });
+    try {
+        const { admin } = await seedUsers(server);
+
+        const status = await server.request('GET', '/physics-bank-v2/settings/setup-status', { cookie: admin.cookie });
+        assert.equal(status.status, 200, status.text.slice(0, 200));
+        assert.equal(status.json.needsSetup, false, 'v4 配置了 dataRoot，不应再要求首启向导');
+        assert.equal(status.json.configured, true);
+        assert.equal(status.json.bankRoot, server.dataRoot);
+
+        const blocked = await server.request('POST', '/physics-bank-v2/settings/bank-root', {
+            cookie: admin.cookie,
+            csrf: admin.csrf,
+            body: { bankRoot: server.dataRoot }
+        });
+        assert.equal(blocked.status, 403, blocked.text.slice(0, 200));
+        assert.equal(blocked.json.error.code, 'DISABLED_IN_V4');
+        assert.equal(typeof blocked.json.message, 'string', '顶层 message 供旧前端直接展示');
+        assert.ok(blocked.json.message.length > 0);
+        assert.equal(blocked.json.error.message, blocked.json.message);
+    } finally {
+        await server.close();
+    }
+});

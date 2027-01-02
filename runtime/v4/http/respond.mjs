@@ -18,9 +18,10 @@ export function ok(res, data, status = 200) {
     sendJson(res, status, { ok: true, data: data ?? null });
 }
 
-/** 失败响应。error.code 用大写下划线；details 可选（不放堆栈）。 */
+/** 失败响应。error.code 用大写下划线；details 可选（不放堆栈）。
+ *  顶层 message 为兼容 v3 旧前端（其错误展示读 payload.message，缺失时会把 error 对象渲染成 [object Object]）。 */
 export function fail(res, status, code, message, details) {
-    sendJson(res, status, { ok: false, error: { code, message, ...(details === undefined ? {} : { details }) } });
+    sendJson(res, status, { ok: false, error: { code, message, ...(details === undefined ? {} : { details }) }, message });
 }
 
 export function noContent(res) {
