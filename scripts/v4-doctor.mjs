@@ -139,15 +139,18 @@ const config = loaded?.config ?? null;
 
 // 7. Python 与依赖包
 {
+    const pythonFromConfig = Boolean(config?.pythonBin);
     let bin = '';
-    try { bin = platform.pythonBin(); } catch { bin = ''; }
+    if (pythonFromConfig) bin = config.pythonBin;
+    else { try { bin = platform.pythonBin(); } catch { bin = ''; } }
+    const pythonSource = pythonFromConfig ? '（来自配置 pythonBin）' : '（自动探测）';
     if (!bin) {
-        add('python', 'Python', 'fail', '未找到 python 解释器（可设 PB_PYTHON 指定）');
+        add('python', 'Python', 'fail', '未找到 python 解释器（可设 PB_PYTHON 或配置 pythonBin 指定）');
     } else {
         const version = run(bin, ['-V']);
         const probe = run(bin, ['-c', "import importlib.util as u;mods=['numpy','PIL','fitz','scipy','zxingcpp'];print(','.join(m for m in mods if u.find_spec(m) is None))"]);
         const missing = (probe.out || '').split(',').map((s) => s.trim()).filter(Boolean);
-        const detail = `${bin} ${(version.out || '').split('\n').pop() ?? ''}`.trim();
+        const detail = `${bin} ${(version.out || '').split('\n').pop() ?? ''}${pythonSource}`.trim();
         if (!version.ok) {
             add('python', 'Python', 'fail', `解释器不可执行：${bin}`);
         } else if (missing.length > 0) {
@@ -165,7 +168,7 @@ const config = loaded?.config ?? null;
         add('xelatex', 'XeLaTeX', 'warn', '未找到 xelatex（导出与编译导出会受影响）');
     } else {
         const version = run(bin, ['--version']);
-        add('xelatex', 'XeLaTeX', version.ok ? 'ok' : 'warn', `${bin} ${version.ok ? (version.out.split('\n')[0] ?? '') : '（版本探测失败）'}`.trim());
+        add('xelatex', 'XeLaTeX', version.ok ? 'ok' : 'warn', `${bin} ${version.ok ? (version.out.split('\n')[0] ?? '') : '（版本探测失败）'}${config?.xelatexBin ? '（来自配置 xelatexBin）' : '（自动探测）'}`.trim());
     }
 }
 
@@ -176,7 +179,7 @@ const config = loaded?.config ?? null;
         add('gs', 'Ghostscript', 'warn', '未找到 gs（预览栅格化会受影响）');
     } else {
         const version = run(bin, ['--version']);
-        add('gs', 'Ghostscript', version.ok ? 'ok' : 'warn', `${bin} ${version.ok ? (version.out.split('\n')[0] ?? '') : '（版本探测失败）'}`.trim());
+        add('gs', 'Ghostscript', version.ok ? 'ok' : 'warn', `${bin} ${version.ok ? (version.out.split('\n')[0] ?? '') : '（版本探测失败）'}${config?.gsBin ? '（来自配置 gsBin）' : '（自动探测）'}`.trim());
     }
 }
 

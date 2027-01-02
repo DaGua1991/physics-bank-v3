@@ -26,7 +26,11 @@ const HOME = process.env.HOME;
 // skill 自带 cls/ 与 scripts/，题库与 gua 模板仍取用户既有资产（可用环境变量覆盖）
 const SKILL_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLS_DIR = path.join(SKILL_DIR, 'cls');
-const BANK = process.env.BANK_ROOT || path.join(HOME, 'Documents/物理题库/physics-bank');
+const BANK = process.env.BANK_ROOT || process.env.PHYSICS_BANK_ROOT || '';
+if (!BANK) {
+    console.error('需要环境变量 BANK_ROOT 或 PHYSICS_BANK_ROOT 指定题库根（不再内置默认路径）');
+    process.exit(2);
+}
 const TEMPLATE = process.env.GUA_TEMPLATE || path.join(HOME, 'Documents/gua/Latex模板/gua的模板');
 
 // ---------------- 参数 ----------------
@@ -70,7 +74,7 @@ const idGrid = arg('id-grid', answerMode ? 'none' : 'first');
 const now = new Date();
 const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
 // 产物默认落在「当前目录/出卡-<时间戳>」，可用 --out 或 GUA_CARD_OUT 指定
-const batch = arg('out', path.join(process.env.GUA_CARD_OUT || process.cwd(), `出卡-${stamp}`));
+const batch = arg('out', path.join(process.env.GUA_CARD_OUT || path.resolve('.'), `出卡-${stamp}`));
 const title = arg('title', path.basename(batch));
 
 const TEXINPUTS = `.:${CLS_DIR}//:${TEMPLATE}//:`;

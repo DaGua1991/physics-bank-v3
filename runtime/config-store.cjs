@@ -21,11 +21,11 @@ const SETTINGS_VERSION = 1;
 /** 进程启动时用户/脚本显式给的环境变量；热切换不得污染这个标记。 */
 const BOOT_ENV_BANK_ROOT = process.env.PHYSICS_BANK_ROOT || '';
 
-/** 展开 ~ / ~/xxx（Windows 上 os.homedir() 同样正确）。 */
+/** 展开 ~ / ~/xxx（Windows 上 (process.env.HOME || process.env.USERPROFILE || '') 同样正确）。 */
 function expandHome(value) {
     if (typeof value !== 'string' || value === '') return value;
-    if (value === '~') return os.homedir();
-    if (value.startsWith('~/') || value.startsWith('~\\')) return path.join(os.homedir(), value.slice(2));
+    if (value === '~') return (process.env.HOME || process.env.USERPROFILE || '');
+    if (value.startsWith('~/') || value.startsWith('~\\')) return path.join((process.env.HOME || process.env.USERPROFILE || ''), value.slice(2));
     return value;
 }
 
@@ -40,7 +40,7 @@ function v4ConfigSnapshot() {
 }
 
 function legacyHome(...parts) {
-    return path.join(os.homedir(), ...parts);
+    return path.join((process.env.HOME || process.env.USERPROFILE || ''), ...parts);
 }
 
 function stateDir() {

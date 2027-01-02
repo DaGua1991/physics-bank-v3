@@ -87,7 +87,7 @@ function main() {
     for (const id of opt.ids) if (!known.has(id) && !/^PHY-/.test(id)) { console.error(`未知题号: ${id}`); process.exit(2); }
   }
   const beforeStamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 12);
-  const backupDir = opt.apply ? (opt.backup || path.join(process.cwd(), 'docs/backups', beforeStamp + '-qtex-fix')) : null;
+  const backupDir = opt.apply ? (opt.backup || path.resolve('docs/backups', beforeStamp + '-qtex-fix')) : null;
   if (backupDir) fs.mkdirSync(backupDir, { recursive: true });
 
   const report = { bank: opt.bank, dryRun: !opt.apply, rules: wanted, backupDir, total: files.length, changed: 0, appliedByRule: {}, skipped: [], errors: [], diffs: [] };

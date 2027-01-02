@@ -43,13 +43,33 @@ export const RULES = [
         id: 'R4',
         desc: '端口 8799/5178 字面量',
         test: /(?<![\d.])(8799|5178)(?![\d.])/,
-        allow: ['runtime/v4/config/load.mjs', 'scripts/service.sh', 'scripts/service-cli.cjs']
+        // 白名单（M6 登记，逐项有理由）：
+        //   config/load.mjs            —— 配置默认值唯一定义处
+        //   service.sh / service-cli.cjs —— 启动入口默认端口（PB3_PORT/PB_PORT 可覆盖）
+        //   autostart.sh / install-linux.sh / setup-windows.cjs / start-windows.cmd —— 启动入口缺省端口（env 可覆盖）
+        //   lan-server.cjs / lan-init.mjs / lan.sh —— 已停用的 LAN 第二宿主（v4 单入口 8799，代码留作备查）
+        allow: [
+            'runtime/v4/config/load.mjs', 'scripts/service.sh', 'scripts/service-cli.cjs',
+            'scripts/autostart.sh', 'scripts/install-linux.sh', 'scripts/setup-windows.cjs', 'scripts/start-windows.cmd',
+            'runtime/lan-server.cjs', 'scripts/lan-init.mjs', 'scripts/lan.sh'
+        ]
     },
     {
         id: 'R5',
         desc: '平台命令未守卫（osascript/launchctl/pkill/lsof）',
         test: /\b(osascript|launchctl|pkill|lsof)\b/,
-        allow: ['scripts/v4-sandbox.sh']
+        // 白名单（M6 登记，逐项有理由）：
+        //   v4-sandbox.sh / service.sh —— shell 内按平台条件使用 lsof/launchctl（沙箱/服务管理）
+        //   platform.cjs —— pkill 等仅非 Windows 分支使用（自带平台分支）
+        //   pdf2image 两套（lib + src）—— macOS 专用 osascript 文件选择框（TOOLS.osascript === null 已判空）
+        //   word-import/docx2pdf.py —— macOS Word 转 PDF（osascript 为该脚本唯一实现方式）
+        //   autostart.sh / lan.sh —— macOS launchctl 自启/局域网管理脚本（lan 宿主已停用）
+        allow: [
+            'scripts/v4-sandbox.sh', 'scripts/service.sh', 'runtime/platform.cjs',
+            'runtime/v2/tools/pdf2image/lib/host/gs.cjs', 'runtime/v2/tools/pdf2image/lib/host/pick.cjs',
+            'runtime/v2/tools/pdf2image/src/host/gs.cjs', 'runtime/v2/tools/pdf2image/src/host/pick.cjs',
+            'runtime/v2/tools/word-import/docx2pdf.py', 'scripts/autostart.sh', 'scripts/lan.sh'
+        ]
     }
 ];
 

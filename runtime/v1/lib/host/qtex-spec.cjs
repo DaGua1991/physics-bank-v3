@@ -6,7 +6,8 @@
  */
 const os = require('node:os');
 const path = require('node:path');
-const DEFAULT_BANK = path.join(os.homedir(), 'Documents', '物理题库', 'physics-bank', 'bank');
+const HOME_DIR = process.env.HOME || process.env.USERPROFILE || '';
+const DEFAULT_BANK = process.env.PHYSICS_BANK_ROOT ? path.join(process.env.PHYSICS_BANK_ROOT, 'bank') : path.join(HOME_DIR, 'Documents', '物理题库', 'physics-bank', 'bank');
 const OPTION_ALIASES = ['djyoneLineOption', 'djytwoLineOption', 'djyfourLineOption'];
 const BAD_ROMAN = ['djyRomen', 'djyroman'];
 function lineOf(s, idx) {

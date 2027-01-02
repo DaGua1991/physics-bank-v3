@@ -12,7 +12,7 @@ import { readExternalStore } from './model-gateway.mjs';
 
 /** 测试可用 PB3_MODEL_KEY_FILE 指向不存在的文件，确保「无 Key」分支确定性（不读真实 Key）。 */
 function keyFile() {
-    return process.env.PB3_MODEL_KEY_FILE || path.join(os.homedir(), '.config', 'keyanke', 'deepseek.key');
+    return process.env.PB3_MODEL_KEY_FILE || path.join((process.env.HOME || process.env.USERPROFILE || ''), '.config', 'keyanke', 'deepseek.key');
 }
 
 export function modelKeyValue() {

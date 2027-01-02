@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 
-export const DSH_HOME = process.env.DSH_HOME || path.join(os.homedir(), '.dsh');
+export const DSH_HOME = process.env.DSH_HOME || path.join((process.env.HOME || process.env.USERPROFILE || ''), '.dsh');
 export const EXTERNAL_STORE = path.join(DSH_HOME, 'physics-bank-v2', 'external-models.json');
 export const DEFAULT_OLLAMA = 'http://127.0.0.1:11434';
 const CACHE_DIR = path.join(DSH_HOME, 'physics-bank-v2', 'model-cache');

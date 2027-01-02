@@ -16,7 +16,7 @@ export const KNOWN_TOOLS = [
     'catalog-editor', 'jobs'
 ];
 
-const DSH_HOME = process.env.DSH_HOME || path.join(os.homedir(), '.dsh');
+const DSH_HOME = process.env.DSH_HOME || path.join((process.env.HOME || process.env.USERPROFILE || ''), '.dsh');
 export const FEATURES_FILE = path.join(DSH_HOME, 'physics-bank-v2', 'features.json');
 
 function cleanId(value) {

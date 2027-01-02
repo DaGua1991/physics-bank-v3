@@ -23,7 +23,7 @@ const { hashPassword } = require('../runtime/lan-auth.cjs');
 
 const stateDir = process.env.PB3_STATE_DIR
   ? path.resolve(process.env.PB3_STATE_DIR)
-  : path.join(os.homedir(), '.physics-bank-v3');
+  : path.join((process.env.HOME || process.env.USERPROFILE || ''), '.physics-bank-v3');
 const file = process.env.LAN_CONFIG || path.join(stateDir, 'lan.json');
 const args = process.argv.slice(2);
 const value = (name) => {
@@ -56,7 +56,7 @@ if (has('status')) {
 }
 
 if (has('migrate-v2')) {
-  const legacy = path.join(os.homedir(), '.physics-bank-v2', 'lan.json');
+  const legacy = path.join((process.env.HOME || process.env.USERPROFILE || ''), '.physics-bank-v2', 'lan.json');
   if (!fs.existsSync(legacy)) { console.error(`找不到 v2 配置：${legacy}`); process.exit(1); }
   const old = load(legacy);
   if (!old.username || !old.passwordHash || !old.secret) { console.error('v2 配置不完整'); process.exit(1); }

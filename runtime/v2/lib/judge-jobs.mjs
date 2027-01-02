@@ -36,9 +36,9 @@ function pythonBin() { return platform.pythonBin(); }
 /** key 优先用环境/文件；没有就沿用 App 里配置的 DeepSeek provider（Key 不下发前端）。 */
 function keyValue() {
   if (String(process.env.DEEPSEEK_API_KEY || '').trim() !== '') return String(process.env.DEEPSEEK_API_KEY).trim();
-  try { const text = fs.readFileSync(path.join(os.homedir(), '.config', 'keyanke', 'deepseek.key'), 'utf8').trim(); if (text) return text; } catch { /* 没配置 */ }
+  try { const text = fs.readFileSync(path.join((process.env.HOME || process.env.USERPROFILE || ''), '.config', 'keyanke', 'deepseek.key'), 'utf8').trim(); if (text) return text; } catch { /* 没配置 */ }
   try {
-    const home = process.env.DSH_HOME || path.join(os.homedir(), '.dsh');
+    const home = process.env.DSH_HOME || path.join((process.env.HOME || process.env.USERPROFILE || ''), '.dsh');
     const store = JSON.parse(fs.readFileSync(path.join(home, 'physics-bank-v2', 'external-models.json'), 'utf8'));
     const provider = (store.providers || []).find((item) => item && item.enabled !== false && item.apiKey && /deepseek/i.test(`${item.baseUrl || ''} ${item.name || ''} ${item.model || ''}`));
     if (provider) return String(provider.apiKey);

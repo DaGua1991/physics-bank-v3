@@ -50,8 +50,8 @@ function validateBankRoot(value, options = {}) {
     if (raw === '') return { ok: false, reason: '请先填写题库根目录，或点「浏览…」选择。' };
     if (!path.isAbsolute(configStore.expandHome(raw))) {
         return { ok: false, reason: process.platform === 'win32'
-            ? '请填 Windows 绝对路径（例如 C:\\Users\\你的名字\\Documents\\物理题库\\physics-bank）。'
-            : '请填本机绝对路径（例如 /Users/你的名字/Documents/物理题库/physics-bank）。' };
+            ? '请填 Windows 绝对路径（例如 D:\\物理题库\\physics-bank）。'
+            : '请填本机绝对路径（例如 /data/physics-bank）。' };
     }
     const root = path.resolve(configStore.expandHome(raw));
     if (root.split(path.sep).includes('..')) return { ok: false, reason: '路径不能包含 .. 跳转。' };

@@ -51,8 +51,8 @@ function parseArgs(argv) {
 }
 const args = parseArgs(process.argv.slice(2));
 const MODE = String(args.mode ?? 'shadow');
-const MIRROR = path.resolve(String(args.mirror ?? path.join(os.homedir(), 'Documents', 'wasio-mirror')));
-const BANK = path.resolve(String(args.bank ?? path.join(os.homedir(), 'Documents', '物理题库', 'physics-bank')));
+const MIRROR = path.resolve(String(args.mirror ?? path.join((process.env.HOME || process.env.USERPROFILE || ''), 'Documents', 'wasio-mirror')));
+const BANK = path.resolve(String(args.bank ?? path.join((process.env.HOME || process.env.USERPROFILE || ''), 'Documents', '物理题库', 'physics-bank')));
 const LIMIT = args.limit ? Number(args.limit) : null;
 
 const PAPER_SLUG = String(args.paper ?? '');

@@ -135,9 +135,11 @@ def main():
     ap.add_argument("--key-dir", default=os.path.join(BASE, "data", "keys"))
     ap.add_argument("--out", required=True)
     ap.add_argument("--only", default="", help="只处理这些 group_id，逗号分隔")
-    ap.add_argument("--bank", default=os.path.expanduser("~/Documents/物理题库/physics-bank/bank"),
-                    help="真库目录（只读，取题干原文）")
+    ap.add_argument("--bank", default=(os.path.join(os.environ.get("PHYSICS_BANK_ROOT", ""), "bank") if os.environ.get("PHYSICS_BANK_ROOT") else ""),
+                    help="真库目录（只读，取题干原文）；缺省取环境变量 PHYSICS_BANK_ROOT/bank")
     args = ap.parse_args()
+    if not args.bank:
+        ap.error("需用 --bank 或环境变量 PHYSICS_BANK_ROOT 指定题库目录")
 
     sheets_doc = load(args.sheets)
     base = sheets_doc.get("root") or os.path.dirname(os.path.abspath(args.sheets))

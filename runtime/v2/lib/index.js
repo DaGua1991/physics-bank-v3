@@ -47,7 +47,7 @@ const STOP_WAIT_MS = 12000;
 const execFileAsync = promisify(execFile);
 
 /** 外部模型配置存在 DSH 用户目录，权限 0600，避免把 Key 写进插件包。 */
-const DSH_HOME = process.env.DSH_HOME || path.join(os.homedir(), '.dsh');
+const DSH_HOME = process.env.DSH_HOME || path.join((process.env.HOME || process.env.USERPROFILE || ''), '.dsh');
 const PREFS_STORE = path.join(DSH_HOME, 'physics-bank-v2', 'prefs.json');
 const EXTERNAL_BODY_LIMIT = 64 * 1024;
 

@@ -11,6 +11,19 @@
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# CR-18（M6）：存在 v4 生产配置（~/.physics-bank-v4/config.local.json）时，自动以 v4 模式启动，
+# 并让端口/状态目录跟随该配置；回滚切回 pre-v4 tag 的旧脚本无此段，自动回到 v3。
+_v4_conf="${PB4_CONFIG_FILE:-$HOME/.physics-bank-v4/config.local.json}"
+if [ -f "$_v4_conf" ] && [ -d "$ROOT/runtime/v4" ]; then
+  export PB_V4=1
+  export PB_CONFIG="${PB_CONFIG:-$_v4_conf}"
+  if command -v node >/dev/null 2>&1; then
+    _v4_port="$(node -e 'try{const c=require(process.argv[1]);if(c.port)process.stdout.write(String(c.port))}catch(e){}' "$_v4_conf" 2>/dev/null || true)"
+    if [ -z "${PB3_PORT:-}" ] && [ -n "$_v4_port" ]; then export PB3_PORT="$_v4_port"; fi
+    _v4_state="$(node -e 'try{const c=require(process.argv[1]);if(c.stateDir)process.stdout.write(String(c.stateDir))}catch(e){}' "$_v4_conf" 2>/dev/null || true)"
+    if [ -z "${PB3_STATE_DIR:-}" ] && [ -n "$_v4_state" ]; then export PB3_STATE_DIR="$_v4_state"; fi
+  fi
+fi
 RUNTIME="$ROOT/runtime/server.cjs"
 STATE_DIR="${PB3_STATE_DIR:-$HOME/.physics-bank-v3}"
 PID_FILE="$STATE_DIR/service.pid"

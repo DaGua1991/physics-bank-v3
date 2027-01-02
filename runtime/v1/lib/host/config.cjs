@@ -118,8 +118,8 @@ const DEFAULT_CONFIG = {
  */
 function expandHome(value) {
     if (typeof value !== 'string' || value === '') return value;
-    if (value === '~') return os.homedir();
-    if (value.startsWith('~/')) return path.join(os.homedir(), value.slice(2));
+    if (value === '~') return (process.env.HOME || process.env.USERPROFILE || '');
+    if (value.startsWith('~/')) return path.join((process.env.HOME || process.env.USERPROFILE || ''), value.slice(2));
     return value;
 }
 

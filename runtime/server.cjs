@@ -65,6 +65,10 @@ async function startServer(options = {}) {
                 if (v4Config.dataRoot && !process.env.PHYSICS_BANK_ROOT) process.env.PHYSICS_BANK_ROOT = v4Config.dataRoot;
                 if (!process.env.DSH_HOME) process.env.DSH_HOME = path.join(v4Config.stateDir, 'dsh');
                 process.env.PB3_STATE_DIR = v4Config.stateDir;
+                // M6（CR-03 扩面）：工具链配置 xelatexBin/gsBin/pythonBin → v3 读取的 env（目标 env 未显式设置时）
+                const toolEnvModule = await import(pathToFileURL(path.join(__dirname, 'v4', 'config', 'toolchain-env.mjs')).href);
+                const toolEnvApplied = toolEnvModule.applyToolchainEnv(v4Config, process.env);
+                if (toolEnvApplied.length > 0) log(`v4 toolchain env applied: ${toolEnvApplied.join(',')}`);
             } else {
                 log(`v4 config errors: ${loadedCfg.meta.errors.join('; ')}`);
             }

@@ -209,7 +209,7 @@ async function pickDirectory(options = {}) {
 function pythonBin() {
     const candidates = [
         process.env.PHYSICS_PYTHON,
-        path.join(os.homedir(), '.dsh', 'dsh-runtimes', 'dsh-primary-runtime', 'dependencies', 'python', 'bin', 'python3'),
+        path.join((process.env.HOME || process.env.USERPROFILE || ''), '.dsh', 'dsh-runtimes', 'dsh-primary-runtime', 'dependencies', 'python', 'bin', 'python3'),
         '/opt/homebrew/bin/python3',
         '/usr/local/bin/python3',
         '/usr/bin/python3'
@@ -243,8 +243,8 @@ function pythonBinWith(modules) {
     const candidates = Array.from(new Set([
         process.env.PHYSICS_PYTHON,
         DEPS_PYTHON_BIN,
-        path.join(os.homedir(), '.workbuddy', 'binaries', 'python', 'envs', 'default', 'bin', 'python3'),
-        path.join(os.homedir(), '.dsh', 'dsh-runtimes', 'dsh-primary-runtime', 'dependencies', 'python', 'bin', 'python3'),
+        path.join((process.env.HOME || process.env.USERPROFILE || ''), '.workbuddy', 'binaries', 'python', 'envs', 'default', 'bin', 'python3'),
+        path.join((process.env.HOME || process.env.USERPROFILE || ''), '.dsh', 'dsh-runtimes', 'dsh-primary-runtime', 'dependencies', 'python', 'bin', 'python3'),
         '/opt/homebrew/bin/python3',
         '/usr/local/bin/python3',
         '/usr/bin/python3',

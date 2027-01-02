@@ -94,7 +94,7 @@ class DocumentStore {
     constructor(options = {}) {
         this.log = options.log ?? (() => {});
         this.engine = options.engine;
-        this.uploadDir = options.uploadDir ?? path.join(os.homedir(), '.dsh', 'pdf2image', 'uploads');
+        this.uploadDir = options.uploadDir ?? path.join((process.env.HOME || process.env.USERPROFILE || ''), '.dsh', 'pdf2image', 'uploads');
         this.cacheRoot = options.cacheRoot ?? path.join(os.tmpdir(), 'dsh-pdf2image', 'thumbs');
         this.workRoot = options.workRoot ?? path.join(os.tmpdir(), 'dsh-pdf2image', 'work');
         this.docs = new Map();

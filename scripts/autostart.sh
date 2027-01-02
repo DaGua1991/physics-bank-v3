@@ -18,6 +18,11 @@ SRC="$HERE/$LABEL.plist"
 DST="$HOME/Library/LaunchAgents/$LABEL.plist"
 UID_NUM="$(id -u)"
 PORT="${PB3_PORT:-8799}"
+# CR-18（M6）：v4 生产配置存在时端口跟随配置（安装 plist 时由 render_plist 自动注入 PB_V4/PB_CONFIG）
+if [ -z "${PB3_PORT:-}" ] && [ -f "$HOME/.physics-bank-v4/config.local.json" ] && command -v node >/dev/null 2>&1; then
+  _v4_port="$(node -e 'try{const c=require(process.argv[1]);if(c.port)process.stdout.write(String(c.port))}catch(e){}' "$HOME/.physics-bank-v4/config.local.json" 2>/dev/null || true)"
+  [ -n "$_v4_port" ] && PORT="$_v4_port"
+fi
 HEALTH="http://127.0.0.1:$PORT/healthz"
 
 node_bin="$(command -v node || true)"
@@ -66,6 +71,13 @@ s = s.replace("@@ROOT@@", root)
 s = s.replace("@@NODE@@", node_bin)
 # P1 修复：端口跟随 PB3_PORT，避免 health 查 $PORT 而 plist 恒启 8799
 s = s.replace("@@PORT@@", port)
+# CR-18（M6）：存在 v4 生产配置时，plist 注入 PB_V4 / PB_CONFIG，使 launchd 自启同样以 v4 启动
+import os as _os
+_v4cfg = _os.path.join(home, ".physics-bank-v4", "config.local.json")
+if _os.path.isfile(_v4cfg):
+    _anchor = "<key>EnvironmentVariables</key>\n    <dict>"
+    if _anchor in s:
+        s = s.replace(_anchor, _anchor + "\n        <key>PB_V4</key>\n        <string>1</string>\n        <key>PB_CONFIG</key>\n        <string>" + _v4cfg + "</string>", 1)
 open(dst, "w", encoding="utf-8").write(s)
 PYEOF
 }

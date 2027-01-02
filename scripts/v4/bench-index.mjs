@@ -40,13 +40,24 @@ if (!fs.existsSync(path.join(DATA, 'bank'))) {
 }
 
 const agent = new http.Agent({ keepAlive: true, maxSockets: 100 });
-function request(url, { method = 'GET', body = null } = {}) {
+// M2 起 v4 全接口需登录：基准在临时 state 里首启会生成 admin，口令由环境注入（仅临时目录，不触碰生产/沙箱配置）
+// 首启账号带 mustChangePassword，守卫会拦下其它接口 → 登录后先改密再压测
+const BENCH_INITIAL_PASSWORD = 'Bench-Pass-2027x';
+const BENCH_ADMIN_PASSWORD = 'Bench-Pass-2027y';
+let authCookie = '';
+function request(url, { method = 'GET', body = null, headers = {} } = {}) {
     return new Promise((resolve) => {
         const payload = body ? JSON.stringify(body) : null;
-        const req = http.request(url, { method, agent, headers: payload ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload) } : {} }, (res) => {
+        const merged = { ...headers };
+        if (payload) {
+            merged['content-type'] = 'application/json';
+            merged['content-length'] = Buffer.byteLength(payload);
+        }
+        if (authCookie) merged.cookie = authCookie;
+        const req = http.request(url, { method, agent, headers: merged }, (res) => {
             const chunks = [];
             res.on('data', (chunk) => chunks.push(chunk));
-            res.on('end', () => resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString('utf8') }));
+            res.on('end', () => resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString('utf8'), setCookie: res.headers['set-cookie'] ?? null }));
         });
         req.setTimeout(120000, () => { req.destroy(); resolve({ status: 0, text: 'timeout' }); });
         req.on('error', (error) => resolve({ status: 0, text: String(error?.message ?? error) }));
@@ -73,6 +84,7 @@ function spawnServer({ withV4 }) {
         env.PB_V4 = '1';
         env.PB_DATA_ROOT = DATA;
         env.PB_STATE_DIR = STATE_DIR;
+        env.PB4_ADMIN_INITIAL_PASSWORD = BENCH_INITIAL_PASSWORD;
     } else {
         delete env.PB_V4;
         delete env.PB_DATA_ROOT;
@@ -95,13 +107,39 @@ async function waitHttp(pathname, timeoutMs = 180000) {
     }
 }
 
-async function waitStatus(predicate, timeoutMs = 600000) {
-    const deadline = Date.now() + timeoutMs;
+const cookieFrom = (res) => {
+    const cookie = Array.isArray(res.setCookie) ? res.setCookie[0] : res.setCookie;
+    return String(cookie ?? '').split(';')[0];
+};
+
+async function loginAdmin() {
+    authCookie = '';
+    // 1) 先试"已改密"口令（同一次运行里重启后的第二阶段，state 已保存新口令）
+    let res = await request(`${BASE}/physics-bank-v4/auth/login`, { method: 'POST', body: { username: 'admin', password: BENCH_ADMIN_PASSWORD } });
+    if (res.status === 200) {
+        authCookie = cookieFrom(res);
+        if (!authCookie) throw new Error('登录响应未下发 Cookie');
+        return;
+    }
+    // 2) 新 state：用注入的首启口令登录，随后必须先改密（否则其它接口 403 MUST_CHANGE_PASSWORD）
+    res = await request(`${BASE}/physics-bank-v4/auth/login`, { method: 'POST', body: { username: 'admin', password: BENCH_INITIAL_PASSWORD } });
+    if (res.status !== 200) throw new Error(`登录失败 status=${res.status} body=${String(res.text).slice(0, 200)}`);
+    authCookie = cookieFrom(res);
+    if (!authCookie) throw new Error('登录响应未下发 Cookie');
+    const changed = await request(`${BASE}/physics-bank-v4/auth/change-password`, { method: 'POST', body: { oldPassword: BENCH_INITIAL_PASSWORD, newPassword: BENCH_ADMIN_PASSWORD } });
+    if (changed.status !== 200) throw new Error(`首启改密失败 status=${changed.status} body=${String(changed.text).slice(0, 200)}`);
+    const freshCookie = cookieFrom(changed);
+    if (freshCookie) authCookie = freshCookie;
+}
+
+async function waitStatus(predicate, timeoutMs = 600000) {    const deadline = Date.now() + timeoutMs;
     for (;;) {
         const res = await request(`${BASE}/physics-bank-v4/index/status`);
         if (res.status === 200) {
             try {
-                const json = JSON.parse(res.text);
+                const parsed = JSON.parse(res.text);
+                // M2 起响应统一包装为 { ok: true, data: {...} }
+                const json = parsed && typeof parsed === 'object' && parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
                 if (predicate(json)) return json;
             } catch { /* ignore */ }
         }
@@ -167,8 +205,15 @@ fs.rmSync(STATE_DIR, { recursive: true, force: true });
 
 if (MODE === 'v4' || MODE === 'both') {
     console.log('— v4 冷构建（无快照）—');
-    let server = spawnServer({ withV4: true });
     const t0 = Date.now();
+    let server = spawnServer({ withV4: true });
+    const bootHealth = await waitHttp('/healthz', 120000);
+    if (bootHealth.status !== 200) {
+        console.error('v4 服务未起：\n' + server.getLog().slice(-2000));
+        server.child.kill('SIGKILL');
+        process.exit(1);
+    }
+    await loginAdmin();
     let status = await waitStatus((s) => s.ready === true, 600000);
     result.coldBuildMs = Date.now() - t0;
     if (!status) {
@@ -191,7 +236,8 @@ if (MODE === 'v4' || MODE === 'both') {
     for (const [name, url] of payloads) {
         result.v4.load.push(await runLoad(name, url, { conc: CONC, seconds: SECONDS }));
     }
-    const statusAfterLoad = JSON.parse((await request(`${BASE}/physics-bank-v4/index/status`)).text);
+    const statusAfterLoadRaw = JSON.parse((await request(`${BASE}/physics-bank-v4/index/status`)).text);
+    const statusAfterLoad = statusAfterLoadRaw?.data ?? statusAfterLoadRaw;
     result.v4.afterLoad = { rssMB: statusAfterLoad.rssMB, heapUsedMB: statusAfterLoad.heapUsedMB };
     console.log(`  压测后 rss=${statusAfterLoad.rssMB}MB heap=${statusAfterLoad.heapUsedMB}MB`);
 
@@ -199,8 +245,15 @@ if (MODE === 'v4' || MODE === 'both') {
     await sleep(500);
 
     console.log('— v4 快照装载（重启）—');
-    server = spawnServer({ withV4: true });
     const t1 = Date.now();
+    server = spawnServer({ withV4: true });
+    const warmHealth = await waitHttp('/healthz', 120000);
+    if (warmHealth.status !== 200) {
+        console.error('v4 重启失败：\n' + server.getLog().slice(-2000));
+        server.child.kill('SIGKILL');
+        process.exit(1);
+    }
+    await loginAdmin();
     const warm = await waitStatus((s) => s.ready === true, 60000);
     result.warmStartMs = Date.now() - t1;
     const warmGrams = await waitStatus((s) => s.gramsReady === true, 600000);
@@ -262,6 +315,7 @@ if (MODE === 'v4' || MODE === 'both') {
 
 if (MODE === 'v3' || MODE === 'both') {
     console.log('— v3 基线（PB_V4 未设，读同一 index.json；顺序请求）—');
+    authCookie = '';
     const server = spawnServer({ withV4: false });
     const health = await waitHttp('/healthz', 120000);
     if (health.status !== 200) {

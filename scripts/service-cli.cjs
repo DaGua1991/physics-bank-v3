@@ -21,7 +21,7 @@ const ROOT = path.resolve(__dirname, '..');
 const IS_WIN = process.platform === 'win32';
 const PORT = process.env.PB3_PORT || '8799';
 const HOST = process.env.PB3_HOST || '127.0.0.1';
-const STATE_DIR = path.resolve(process.env.PB3_STATE_DIR || path.join(os.homedir(), '.physics-bank-v3'));
+const STATE_DIR = path.resolve(process.env.PB3_STATE_DIR || path.join((process.env.HOME || process.env.USERPROFILE || ''), '.physics-bank-v3'));
 const PID_FILE = path.join(STATE_DIR, 'service.pid');
 const LOG_FILE = path.join(STATE_DIR, 'service.log');
 const RUNTIME = path.join(ROOT, 'runtime', 'server.cjs');

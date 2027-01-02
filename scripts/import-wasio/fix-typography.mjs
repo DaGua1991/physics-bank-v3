@@ -47,7 +47,7 @@ const AUDIT = args.audit === true || args.audit === '1';
 const STAGE_DIR = path.join(ROOT, 'docs/wasio-import/stage', PAPER);
 const EDITS_DIR = path.join(ROOT, 'docs/wasio-import/edits', PAPER);
 const MODEL = process.env.WASIO_TYPO_MODEL || 'deepseek-chat';
-const KEY_FILE = process.env.PB3_MODEL_KEY_FILE || path.join(os.homedir(), '.config', 'keyanke', 'deepseek.key');
+const KEY_FILE = process.env.PB3_MODEL_KEY_FILE || path.join((process.env.HOME || process.env.USERPROFILE || ''), '.config', 'keyanke', 'deepseek.key');
 const ENDPOINT = process.env.WASIO_TYPO_ENDPOINT || 'https://api.deepseek.com/chat/completions';
 const CONCURRENCY = Number(process.env.WASIO_TYPO_CONCURRENCY || 4);
 

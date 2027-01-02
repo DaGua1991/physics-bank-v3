@@ -21,7 +21,7 @@ const http = require('node:http');
 const { spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const STATE_DIR = path.resolve(process.env.PB3_STATE_DIR || path.join(os.homedir(), '.physics-bank-v3'));
+const STATE_DIR = path.resolve(process.env.PB3_STATE_DIR || path.join((process.env.HOME || process.env.USERPROFILE || ''), '.physics-bank-v3'));
 const PORT = process.env.PB3_PORT || '8799';
 const URL = `http://127.0.0.1:${PORT}/physics-bank-v2/`;
 const HEALTH = `http://127.0.0.1:${PORT}/healthz`;

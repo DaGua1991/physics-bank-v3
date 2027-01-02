@@ -33,7 +33,7 @@ export const DEFAULT_CONFIG = {
     /** 显式指定 gs 路径；留空则自动探测（PATH → Homebrew → MacTeX）。 */
     gsPath: '',
     /** 拖拽上传的 PDF 落在这个目录，它同时也是这些文件的「源文件夹」。 */
-    uploadDir: path.join(os.homedir(), '.dsh', 'pdf2image', 'uploads'),
+    uploadDir: path.join((process.env.HOME || process.env.USERPROFILE || ''), '.dsh', 'pdf2image', 'uploads'),
     /** 缩略图 / 预览图缓存目录。 */
     cacheRoot: path.join(os.tmpdir(), 'dsh-pdf2image', 'thumbs'),
     /** 渲染中转目录（PPM 之类的中间产物，任务结束就删）。 */
