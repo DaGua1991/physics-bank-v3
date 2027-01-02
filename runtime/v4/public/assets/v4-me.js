@@ -20,7 +20,7 @@
             btn.classList.toggle('is-active', active);
             btn.setAttribute('aria-pressed', active ? 'true' : 'false');
             btn.textContent = active ? '★ 已收藏' : '☆ 收藏';
-            btn.title = active ? '取消收藏' : '收藏这道题（收藏后可在左下角菜单 → 我的收藏 查看）';
+            btn.title = active ? '取消收藏' : '收藏这道题';
         });
     }
 
@@ -46,7 +46,7 @@
             if (active) favSet.delete(qid); else favSet.add(qid);
             applyFavButtons();
             try { document.dispatchEvent(new CustomEvent('pb4:favorites-changed', { detail: { qid: qid, active: !active } })); } catch (e) { /* ignore */ }
-            toast(active ? ('已取消收藏 ' + qid) : ('已收藏 ' + qid + '（可在左下角菜单 → 我的收藏 查看）'), 'success');
+            toast(active ? ('已取消收藏 ' + qid) : ('已收藏 ' + qid), 'success');
         }).catch(function () { toast('网络异常，请稍后重试', 'error'); });
     }
 
@@ -109,7 +109,7 @@
 
             var fileInput = el('input', { type: 'file', multiple: true, accept: '.pdf,.png,.jpg,.jpeg,.webp', class: 'v4-input-file' });
             var fileSummary = el('div', { class: 'v4-hint' }, '未选择文件');
-            var noteInput = el('textarea', { class: 'v4-textarea', rows: '2', maxlength: '500', placeholder: '说明（可选，例如：这几题请入库 · 来源 / 章节）' });
+            var noteInput = el('textarea', { class: 'v4-textarea', rows: '2', maxlength: '500', placeholder: '说明（可选）' });
             var submitBtn = el('button', { type: 'button', class: 'v4-btn v4-btn--primary' }, '提交投稿');
             var listBox = el('div', { class: 'v4-list' });
             var statusSelect = el('select', { class: 'v4-select', onchange: function () { status = statusSelect.value; page = 1; reload(); } },
@@ -183,7 +183,6 @@
 
             container.appendChild(el('section', { class: 'v4-card' }, [
                 el('h3', { class: 'v4-section-title', text: '提交投稿' }),
-                el('p', { class: 'v4-hint' }, '上传 PDF 文件或题目截图（1–10 个文件，单个 ≤20MB，合计 ≤60MB）。管理员审核后会自行入库。'),
                 el('div', { class: 'v4-form-row' }, [fileInput, fileSummary]),
                 el('div', { class: 'v4-form-row' }, [noteInput]),
                 el('div', { class: 'v4-form-row v4-form-row--end' }, [submitBtn])
@@ -218,7 +217,7 @@
             function renderList(data) {
                 listBox.replaceChildren();
                 if (!data.items || data.items.length === 0) {
-                    listBox.appendChild(el('p', { class: 'v4-empty' }, '还没有投稿。可在上方选择 PDF 或题目截图提交。'));
+                    listBox.appendChild(el('p', { class: 'v4-empty' }, '还没有投稿'));
                     return;
                 }
                 data.items.forEach(function (item) {
@@ -335,7 +334,6 @@
 
             container.appendChild(el('section', { class: 'v4-card' }, [
                 el('h3', { class: 'v4-section-title', text: '提交纠错' }),
-                el('p', { class: 'v4-hint' }, '也可以在题目卡片上点「纠错」按钮直接填写。'),
                 el('div', { class: 'v4-form-row' }, [qInput]),
                 el('div', { class: 'v4-form-row' }, [contentInput]),
                 el('div', { class: 'v4-form-row v4-form-row--end' }, [submitBtn])
@@ -443,8 +441,7 @@
         });
         container.appendChild(el('section', { class: 'v4-card' }, [
             el('div', { class: 'v4-card-head' }, [
-                el('h3', { class: 'v4-section-title', text: '按题号收藏' }),
-                el('span', { class: 'v4-hint', text: '也可以在题库列表 / 试卷详情的题卡上点「☆ 收藏」' })
+                el('h3', { class: 'v4-section-title', text: '按题号收藏' })
             ]),
             el('div', { class: 'v4-form-row v4-form-row--inline' }, [qInput, addBtn])
         ]));
@@ -460,7 +457,7 @@
                 var data = res.json.data;
                 listBox.replaceChildren();
                 if (!data.items || data.items.length === 0) {
-                    listBox.appendChild(el('p', { class: 'v4-empty' }, '还没有收藏。在题库列表或试卷详情的题卡上点「☆ 收藏」即可。'));
+                    listBox.appendChild(el('p', { class: 'v4-empty' }, '还没有收藏'));
                 }
                 (data.items || []).forEach(function (item) {
                     var excerpt = String(item.excerpt || '').length > 160 ? String(item.excerpt).slice(0, 160) + '…' : (item.excerpt || '');
@@ -512,7 +509,6 @@
 
         var navBox = el('div', { class: 'v4-fav-nav', role: 'tablist', 'aria-label': '收藏分类' });
         var bodyBox = el('div', { class: 'v4-fav-body' });
-        container.appendChild(el('p', { class: 'v4-hint v4-fav-note' }, '收藏只记录题号 / 卷号引用，不复制题目与试卷；取消收藏不影响原题原卷。'));
         if (!isStudent) container.appendChild(navBox);
         container.appendChild(bodyBox);
 
@@ -520,7 +516,7 @@
             if (isStudent) return;
             var qCount = st.counts.q == null ? '—' : String(st.counts.q);
             var pCount = st.counts.p == null ? '—' : String(st.counts.p);
-            function navCard(kind, label, value, unit, foot, iconText) {
+            function navCard(kind, label, value, unit, iconText) {
                 return el('button', {
                     type: 'button', role: 'tab', 'aria-selected': st.active === kind ? 'true' : 'false',
                     class: 'v4-stage-card v4-fav-nav-card' + (st.active === kind ? ' is-active' : ''),
@@ -534,13 +530,12 @@
                     el('div', { class: 'v4-stage-card-value' }, [
                         el('span', { id: 'v4-fav-count-' + kind, text: value }),
                         el('small', { text: ' ' + unit })
-                    ]),
-                    el('div', { class: 'v4-stage-card-foot', text: foot })
+                    ])
                 ]);
             }
             navBox.replaceChildren(
-                navCard('questions', '题目收藏', qCount, '题', '题库式题卡：收藏 / 纠错 / 加入试题栏', '题'),
-                navCard('papers', '试卷收藏', pCount, '套', '精品卷式卡片：打开 / 复制到我的试卷 / 管理', '卷')
+                navCard('questions', '题目收藏', qCount, '题', '题'),
+                navCard('papers', '试卷收藏', pCount, '套', '卷')
             );
         }
 
@@ -581,7 +576,6 @@
             });
 
             var head = el('div', { class: 'v4-fav-tab-head' }, [
-                el('span', { class: 'v4-hint', text: '题卡与题库页同源：点「★ 已收藏」取消收藏；「纠错」提交纠错' + (isStudent ? '' : '；「加入试题栏」后可到精品卷 →「我的试卷」建卷') + '。' }),
                 el('span', { class: 'v4-fav-inline-form' }, [addInput, addBtn])
             ]);
             var cards = el('div', { class: 'v4-fav-qcards', id: 'v4-fav-qcards' });
@@ -604,7 +598,7 @@
                     renderNav();
                     if (!st.q.items.length) {
                         cards.replaceChildren(el('div', { class: 'v4-card v4-fav-empty' }, [
-                            el('p', { class: 'v4-empty', text: '还没有收藏题目。到题库列表或试卷详情的题卡上点「☆ 收藏」即可。' }),
+                            el('p', { class: 'v4-empty', text: '还没有收藏题目' }),
                             isStudent ? null : el('button', { type: 'button', class: 'v4-btn v4-btn--sm', onclick: function () { window.location.hash = '#/bank'; } }, '去题库看看')
                         ]));
                         return;
@@ -634,7 +628,6 @@
             var pagerBox = el('div', { class: 'v4-pager-wrap' });
             bodyBox.appendChild(el('div', { class: 'v4-fav-tab' }, [
                 el('div', { class: 'v4-fav-tab-head' }, [
-                    el('span', { class: 'v4-hint', text: '收藏的试卷不复制副本；公共卷只读可「复制到我的试卷」，自己的卷可改名 / 删除 / 发布。' }),
                     el('button', { type: 'button', class: 'v4-btn v4-btn--sm', onclick: function () { window.location.hash = '#/papers'; } }, '去精品卷 › 我的试卷')
                 ]),
                 list,
@@ -756,7 +749,7 @@
                 list.replaceChildren();
                 if (!st.p.items.length) {
                     list.appendChild(el('div', { class: 'v4-card v4-fav-empty' }, [
-                        el('p', { class: 'v4-empty', text: '还没有收藏试卷。在精品卷书架卡片、试卷详情或这里点「☆ 收藏」即可。' }),
+                        el('p', { class: 'v4-empty', text: '还没有收藏试卷' }),
                         el('button', { type: 'button', class: 'v4-btn v4-btn--sm', onclick: function () { window.location.hash = '#/papers'; } }, '去精品卷看看')
                     ]));
                     pagerBox.replaceChildren();
@@ -857,7 +850,6 @@
     UI.registerView({
         hash: '#/favorites',
         title: '我的收藏',
-        subtitle: '题目收藏（v4 题卡：公式/题图/双态答案）与试卷收藏（v4 试卷卡）；只存引用、不复制记录',
         launcherLabel: '我的收藏',
         roles: ['admin', 'teacher', 'student'],
         mount: function (container) {
@@ -881,9 +873,7 @@
 
             var card = el('div', { class: 'v4-card' }, [
                 el('h3', { class: 'v4-section-title' }, '学生答案可见性'),
-                el('p', { class: 'v4-hint' }, '开启后，我名下的学生可在线查看答案与解析（按卷发布时的答案覆盖优先）。学生下载的试卷 PDF 始终不含答案。'),
-                el('label', { class: 'v4-check', for: 'v4-student-answer-access' }, [toggle, el('span', {}, '我的学生可查看答案与解析')]),
-                el('p', { class: 'v4-hint' }, '修改即时生效，无需学生重新登录。')
+                el('label', { class: 'v4-check', for: 'v4-student-answer-access' }, [toggle, el('span', {}, '我的学生可查看答案与解析')])
             ]);
             var listCard = el('div', { class: 'v4-card' }, [
                 el('h3', { class: 'v4-section-title' }, '名下学生'),
@@ -895,7 +885,7 @@
             function renderStudents() {
                 listBox.replaceChildren();
                 if (!state.students || state.students.length === 0) {
-                    listBox.appendChild(el('p', { class: 'v4-empty' }, '名下暂无学生（请管理员为学生账号绑定所属老师）。'));
+                    listBox.appendChild(el('p', { class: 'v4-empty' }, '名下暂无学生'));
                     return;
                 }
                 state.students.forEach(function (student) {
@@ -961,7 +951,6 @@
         var dialog = UI.modal({
             title: '纠错 · ' + questionId,
             content: [
-                el('p', { class: 'v4-hint' }, '提交后由管理员核对并修改题目。'),
                 textarea,
                 counter
             ],

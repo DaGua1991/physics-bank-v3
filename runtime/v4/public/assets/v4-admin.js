@@ -46,7 +46,6 @@
     UI.registerView({
         hash: '#/admin/users',
         title: '用户管理',
-        subtitle: '账号创建、角色与状态维护（账号只能由管理员创建）',
         launcherLabel: '用户管理',
         roles: ['admin'],
         mount: function (container) {
@@ -91,12 +90,12 @@
             }
 
             container.appendChild(el('section', { class: 'v4-card' }, [
-                cardHead('用户概览', '数据来自 /admin/overview，操作后自动刷新'),
+                cardHead('用户概览'),
                 overviewBox
             ]));
 
             container.appendChild(el('section', { class: 'v4-card' }, [
-                cardHead('筛选与操作', '按条件查找；新建用户后首次登录须改密'),
+                cardHead('筛选与操作'),
                 el('div', { class: 'v4-filter-grid v4-filter-grid--3' }, [
                     field('关键词', searchInput),
                     field('角色', roleSelect),
@@ -250,8 +249,7 @@
                             field('用户名', usernameInput), field('显示姓名', displayInput),
                             field('角色', roleSel), teacherField,
                             el('div', { class: 'v4-field v4-field--full' }, [el('span', { class: 'v4-field-label', text: '初始口令' }), pwInput])
-                        ]),
-                        el('p', { class: 'v4-hint', text: '账号创建后首次登录会被要求修改密码。角色互斥：管理员 / 教师 / 学生 三种角色只能选一。' })
+                        ])
                     ],
                     actions: [
                         { label: '取消', onClick: function (close) { close(); } },
@@ -297,8 +295,7 @@
                     content: [
                         el('div', { class: 'v4-form-grid' }, [
                             field('显示姓名', displayInput), field('角色', roleSel), teacherField
-                        ]),
-                        el('p', { class: 'v4-hint', text: '改角色会立即使该用户的所有会话失效；不能降级最后一个启用的管理员。' })
+                        ])
                     ],
                     actions: [
                         { label: '取消', onClick: function (close) { close(); } },
@@ -341,8 +338,7 @@
                 UI.modal({
                     title: '重置密码 · ' + u.username,
                     content: [
-                        field('新口令', pwInput),
-                        el('p', { class: 'v4-hint', text: '重置后该用户所有会话立即失效，下次登录须先修改密码。' })
+                        field('新口令', pwInput)
                     ],
                     actions: [
                         { label: '取消', onClick: function (close) { close(); } },
@@ -372,7 +368,6 @@
     UI.registerView({
         hash: '#/admin/system',
         title: '系统管理',
-        subtitle: '题库概览、索引维护与审计查询',
         launcherLabel: '系统管理',
         roles: ['admin'],
         mount: function (container) {
@@ -392,7 +387,7 @@
             var auditState = { page: 1, pageSize: 50, total: 0 };
 
             container.appendChild(el('section', { class: 'v4-card' }, [
-                cardHead('概览', '题库 / 协作 / 试卷三组指标'),
+                cardHead('概览'),
                 el('div', { class: 'v4-stat-groups' }, [
                     el('div', { class: 'v4-stat-group' }, [el('div', { class: 'v4-stat-group-title' }, '题库'), qBox]),
                     el('div', { class: 'v4-stat-group' }, [el('div', { class: 'v4-stat-group-title' }, '协作'), cBox]),
@@ -403,7 +398,7 @@
             ]));
 
             container.appendChild(el('section', { class: 'v4-card' }, [
-                cardHead('审计日志', '默认最近 30 天；筛选后点查询'),
+                cardHead('审计日志'),
                 el('div', { class: 'v4-filter-grid v4-filter-grid--4' }, [
                     field('用户 / 角色', actorInput), field('动作', actionInput),
                     field('起始日期', fromInput), field('结束日期', toInput)

@@ -193,8 +193,7 @@
                 el('div', { class: 'v4-stage-card-value' }, [
                     el('span', { id: 'v4-landing-total', text: '—' }),
                     el('small', { text: ' 题' })
-                ]),
-                el('div', { class: 'v4-stage-card-foot', text: '本地题库 · 登录后进入完整题库' })
+                ])
             ]),
             el('article', { class: 'v4-stage-card' }, [
                 el('div', { class: 'v4-stage-card-head' }, [
@@ -220,8 +219,7 @@
                     el('small', { text: 'DaGua Physics · 题库与组卷' })
                 ])
             ]),
-            cards,
-            el('p', { class: 'v4-stage-tip', text: '请使用管理员分配的账号登录。教师可组卷、下载与发布；学生可查看已发布试卷并在线学习。' })
+            cards
         ]);
         var slot = el('div', { class: 'v4-stage-right', id: 'v4-stage-slot' });
         var inner = el('div', { class: 'v4-stage-inner' }, [left, slot]);
@@ -290,7 +288,6 @@
         });
         var card = el('div', { class: 'v4-auth-card v4-stage-login-card' }, [
             el('h2', { class: 'v4-auth-title', text: '登录' }),
-            el('p', { class: 'v4-auth-sub', text: '使用管理员分配的账号进入题库' }),
             form
         ]);
         slot.appendChild(card);
@@ -345,7 +342,6 @@
         });
         var card = el('div', { class: 'v4-auth-card v4-stage-login-card' }, [
             el('h2', { class: 'v4-auth-title', text: opts.firstTime ? '首次登录：请修改初始密码' : '修改密码' }),
-            el('p', { class: 'v4-auth-sub', text: '密码至少 10 位，需同时包含字母与数字；不得与旧密码相同' }),
             form
         ]);
         slot.appendChild(card);
@@ -370,8 +366,7 @@
             content: [
                 row('原密码', oldInput),
                 row('新密码', newInput),
-                row('确认新密码', confirmInput),
-                el('p', { class: 'v4-hint', text: '密码至少 10 位，需同时包含字母与数字；不得与旧密码相同' })
+                row('确认新密码', confirmInput)
             ],
             actions: [
                 { label: '取消', onClick: function (close) { close(); } },

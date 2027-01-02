@@ -307,8 +307,7 @@
                 type: 'button', class: 'btn btn--ghost btn--sm v4-view-back',
                 onclick: function () { closeView(true); }
             }, '← 返回'),
-            el('h1', { class: 'v4-view-title', text: view.title || '' }),
-            el('span', { class: 'v4-view-sub', text: view.subtitle || '' })
+            el('h1', { class: 'v4-view-title', text: view.title || '' })
         ]);
         var section = el('section', { class: 'v4-view', id: 'v4-view', role: 'region', 'aria-label': view.title || '' }, [
             el('div', { class: 'v4-view-inner' }, [head, body])

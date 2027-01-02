@@ -206,7 +206,7 @@
                         intakeBtn.disabled = false;
                         intakeBtn.textContent = label;
                         if (!res.ok || !res.json || res.json.ok !== true) { toast(UI.errorMessage(res, '识别任务创建失败'), 'error'); return; }
-                        toast('识别任务已创建：' + res.json.data.jobId + '，识别完成后到「入库」→暂存批次处理', 'success');
+                        toast('识别任务已创建：' + res.json.data.jobId, 'success');
                         loadDetail(sub.id);
                     }).catch(function (error) {
                         intakeBtn.disabled = false;
@@ -216,7 +216,7 @@
                 }
             }, '用智能入库识别');
             wrap.appendChild(el('div', { class: 'v4-action-row' }, [
-                el('div', { class: 'v4-action-label' }, '智能识别（识别结果进暂存批次，仍需在「入库」确认入库）'),
+                el('div', { class: 'v4-action-label' }, '智能识别'),
                 el('div', { class: 'v4-action-line' }, [providerSelect, intakeBtn])
             ]));
 
@@ -239,12 +239,12 @@
                 }
             }, '标记已入库');
             wrap.appendChild(el('div', { class: 'v4-action-row' }, [
-                el('div', { class: 'v4-action-label' }, '标记已入库（管理员自己在入库流程完成后回填）'),
+                el('div', { class: 'v4-action-label' }, '标记已入库'),
                 el('div', { class: 'v4-action-line' }, [qidInput, noteInput, doneBtn])
             ]));
 
             // 驳回
-            var reasonInput = el('textarea', { class: 'v4-textarea', rows: '2', maxlength: '500', placeholder: '驳回原因（必填，会展示给提交人）' });
+            var reasonInput = el('textarea', { class: 'v4-textarea', rows: '2', maxlength: '500', placeholder: '驳回原因（必填）' });
             var rejectBtn = el('button', {
                 type: 'button', class: 'v4-btn v4-btn--danger',
                 onclick: function () {
@@ -319,7 +319,6 @@
                             el('button', { type: 'button', class: 'v4-btn v4-btn--primary', onclick: function () { handle('resolved'); } }, '已处理'),
                             el('button', { type: 'button', class: 'v4-btn v4-btn--danger', onclick: function () { handle('rejected'); } }, '驳回')
                         ]));
-                        actions.push(el('p', { class: 'v4-hint' }, '先在题库里编辑改正题目，再回来点「已处理」。'));
                     }
                     listBox.appendChild(el('div', { class: 'v4-row' }, [
                         el('div', { class: 'v4-row-head' }, [

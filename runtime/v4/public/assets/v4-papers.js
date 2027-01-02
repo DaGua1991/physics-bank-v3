@@ -91,12 +91,9 @@
 
         function refreshStudentsBox() {
             studentsBox.replaceChildren();
-            if (audience !== 'student_ids') {
-                studentsBox.appendChild(el('span', { class: 'v4-hint' }, role === 'teacher' ? '发给发布人名下的全部在读学生（实时名单，新增学生自动可见、禁用即不可见）' : '管理员不能按“我的学生”发布，请指定学生'));
-                return;
-            }
+            if (audience !== 'student_ids') return;
             if (candidates.length === 0) {
-                studentsBox.appendChild(el('span', { class: 'v4-hint' }, '没有可选学生（需先由管理员创建学生并绑定老师）'));
+                studentsBox.appendChild(el('span', { class: 'v4-hint' }, '没有可选学生'));
                 return;
             }
             candidates.forEach(function (stu) {
@@ -117,10 +114,9 @@
                 studentsBox
             ]),
             el('div', { class: 'v4-field' }, [
-                el('span', { class: 'v4-field-label' }, '答案策略（仅影响在线查看，下载 PDF 永远不含答案）'),
+                el('span', { class: 'v4-field-label' }, '答案策略'),
                 overrideSel
-            ]),
-            el('p', { class: 'v4-hint' }, '学生端的题目与试卷详情复用题库现有题卡组件；答案是否可见由本设置与老师统一开关决定，修改即时生效。')
+            ])
         ];
 
         loadCandidates(role).then(function (list) {
@@ -213,7 +209,7 @@
         if (role === 'admin') {
             return pub
                 ? { show: true, kind: 'manage', text: '已发布 · 管理…', title: '修改发布范围 / 答案策略 / 更新发布 / 撤回' }
-                : { show: true, kind: 'publish', text: '发布…', title: '发布给学生（我的学生或指定学生）' };
+                : { show: true, kind: 'publish', text: '发布…', title: '发布给学生' };
         }
         if (pub) {
             if (pub.publishedBy === user.id) {
@@ -222,7 +218,7 @@
             return { show: true, kind: 'readonly', text: '已发布', title: '由 ' + (pub.publishedByName || '其他发布人') + ' 发布，不可修改' };
         }
         if (node._pb4Writable === true) {
-            return { show: true, kind: 'publish', text: '发布…', title: '发布给学生（仅限「我的试卷」里的试卷）' };
+            return { show: true, kind: 'publish', text: '发布…', title: '发布给学生' };
         }
         return { show: false };
     }
@@ -259,7 +255,7 @@
             btn.setAttribute('aria-pressed', active ? 'true' : 'false');
             var iconOnly = btn.getAttribute('data-fav-icon') === '1';
             btn.textContent = iconOnly ? (active ? '★' : '☆') : (active ? '★ 已收藏' : '☆ 收藏');
-            var tip = active ? '取消收藏这份试卷' : '收藏这份试卷（我的收藏 → 试卷收藏）';
+            var tip = active ? '取消收藏这份试卷' : '收藏这份试卷';
             btn.title = tip;
             if (iconOnly) btn.setAttribute('aria-label', active ? '取消收藏' : '收藏试卷');
         });
@@ -295,7 +291,7 @@
             if (active) paperFavSet.delete(id); else paperFavSet.add(id);
             applyPaperFavButtons();
             notifyPaperFavs(id, !active);
-            toast(active ? '已取消收藏这份试卷' : '已收藏试卷（左下角菜单 → 我的收藏 → 试卷收藏 查看）', 'success');
+            toast(active ? '已取消收藏这份试卷' : '已收藏试卷', 'success');
             return !active;
         }).catch(function () { toast('网络异常，请稍后重试', 'error'); return active; });
     }
@@ -310,7 +306,7 @@
         var role = roleOf();
         if ((role !== 'admin' && role !== 'teacher') || !node || !node.id) return '';
         var active = Boolean(paperFavSet && paperFavSet.has(node.id));
-        var tip = active ? '取消收藏这份试卷' : '收藏这份试卷（我的收藏 → 试卷收藏）';
+        var tip = active ? '取消收藏这份试卷' : '收藏这份试卷';
         if (mode === 'icon') {
             return '<button type="button" class="pg-book-fav-btn' + (active ? ' is-active' : '') + '" data-fav-paper-toggle="' + UI.esc(node.id) +
                 '" data-fav-icon="1" aria-pressed="' + (active ? 'true' : 'false') + '" aria-label="' + (active ? '取消收藏' : '收藏试卷') + '" title="' +
@@ -356,7 +352,6 @@
     UI.registerView({
         hash: '#/papers-publish',
         title: '发布管理',
-        subtitle: '试卷发布总览（发布主入口在试卷详情页操作行；教师仅显示「我的试卷」与本人发布的卷）',
         launcherLabel: '发布管理',
         roles: ['admin', 'teacher'],
         mount: function (container) {
@@ -372,10 +367,7 @@
                 el('option', { value: 'draft' }, '未发布')
             ]);
             container.appendChild(el('section', { class: 'v4-card' }, [
-                el('div', { class: 'v4-card-head' }, [
-                    el('h3', { class: 'v4-section-title' }, '筛选'),
-                    el('span', { class: 'v4-hint' }, '发布用于把试卷发给学生（学生端首页「我的试卷」在线查看；下载仅 PDF 且不含答案）')
-                ]),
+                el('h3', { class: 'v4-section-title' }, '筛选'),
                 el('div', { class: 'v4-filter-grid v4-filter-grid--3' }, [
                     el('label', { class: 'v4-field' }, [el('span', { class: 'v4-field-label' }, '发布状态'), filterSel])
                 ]),
@@ -405,7 +397,7 @@
                 if (filter === 'published') papers = papers.filter(function (n) { return n.publish && n.publish.status === 'published'; });
                 if (filter === 'draft') papers = papers.filter(function (n) { return !(n.publish && n.publish.status === 'published'); });
                 if (papers.length === 0) {
-                    listBox.appendChild(el('p', { class: 'v4-empty' }, '没有符合条件的试卷（先在「精品卷」页面建卷）'));
+                    listBox.appendChild(el('p', { class: 'v4-empty' }, '没有符合条件的试卷'));
                     return;
                 }
                 papers.forEach(function (node) {
