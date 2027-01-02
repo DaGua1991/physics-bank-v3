@@ -1012,6 +1012,7 @@ function createRoutes({ ctx, config, preview, ollama, log }) {
                     }
                     let committed = 0;
                     let overwritten = 0;
+                    const committedIds = [];
                     let duplicate = 0;
                     let failed = 0;
                     let knowledge = 0;
@@ -1034,6 +1035,7 @@ function createRoutes({ ctx, config, preview, ollama, log }) {
                             } catch { result = null; }
                             if (!result) result = await commitMod.commit(dirs, draftsMod.readDraft(dirs, item.id), { skipIndex: true, overwriteTarget, appendSource: overwriteTarget !== null });
                             if (result.duplicate === true) { duplicate += 1; continue; }
+                            committedIds.push(result.id);
                             if (result.overwritten === true) {
                                 // 覆盖写入已由 commitInner 保留人工 meta（知识点/轨道/阶段/难度/标签/来源/答案等），
                                 // 绝不能再跑下面的 normalizeMeta/知识点建议——那会把老师批注冲掉。
@@ -1060,8 +1062,9 @@ function createRoutes({ ctx, config, preview, ollama, log }) {
                             failed += 1;
                         }
                     }
-                    // 统一重建一次索引
-                    const index = indexerMod.rebuildIndex(dirs);
+                    // M1 · CR-01：批量入库改为增量 upsert（不再全量重建），再取一次当前视图返回题数
+                    indexerMod.applyIndexDelta(dirs, { upsert: committedIds });
+                    const index = indexerMod.ensureIndex(dirs);
                     log(`自动导入 ${target.file}: 处理 ${considered}，新 ${fresh.length}，入库 ${committed}，覆盖 ${overwritten}，重复跳过 ${duplicate}，图不一致跳过 ${figureMissing.length}，失败 ${failed}`);
                     sendJson(res, 200, {
                         ok: true,

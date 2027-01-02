@@ -684,7 +684,7 @@ async function confirmItem(dirs, itemId, options = {}) {
     } else {
         writeBatchFile(dirs, batch);
     }
-    try { indexerMod.rebuildIndex(dirs); } catch { /* 下次读取会重建 */ }
+    try { indexerMod.applyIndexDelta(dirs, { upsert: [result?.id ?? targetId].filter(Boolean) }); } catch { /* 下次读取会重建 */ }
     return {
         ok: true,
         action,

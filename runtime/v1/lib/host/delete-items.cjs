@@ -6,7 +6,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { rebuildIndex } = require('./indexer.cjs');
+const { applyIndexDelta } = require('./indexer.cjs');
 
 function safeId(id) {
     const value = String(id ?? '');
@@ -35,7 +35,7 @@ function deleteItems(dirs, ids = []) {
             failed.push({ id, message: String(error?.message ?? error) });
         }
     }
-    if (removed.length > 0) rebuildIndex(dirs);
+    if (removed.length > 0) applyIndexDelta(dirs, { remove: removed });
     return { removed, failed, trash: trashRoot };
 }
 

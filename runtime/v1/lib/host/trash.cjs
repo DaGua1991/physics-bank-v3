@@ -7,7 +7,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseMeta } = require('./yaml.cjs');
-const { rebuildIndex } = require('./indexer.cjs');
+const { applyIndexDelta } = require('./indexer.cjs');
 
 function safePart(value) {
     const text = String(value ?? '');
@@ -87,7 +87,7 @@ function restoreTrash(dirs, trashIds = []) {
             failed.push({ trashId: String(raw), message: String(error?.message ?? error) });
         }
     }
-    if (restored.length > 0) rebuildIndex(dirs);
+    if (restored.length > 0) applyIndexDelta(dirs, { upsert: restored.map((entry) => entry.id) });
     return { restored, failed };
 }
 

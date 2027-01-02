@@ -18,7 +18,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { ensureIndex, rebuildIndex } = require('./indexer.cjs');
+const { ensureIndex, rebuildIndex, applyIndexDelta, activeIndexStore } = require('./indexer.cjs');
 const drafts = require('./drafts.cjs');
 const { itemContentFingerprint } = require('./commit.cjs');
 const { parseMeta, dumpMeta } = require('./yaml.cjs');
@@ -224,6 +224,9 @@ function filterIndexItems(items, filters = {}) {
  * @returns {{items: object[], facets: object, total: number}}
  */
 function listItems(dirs, filters = {}) {
+    // M1 · CR-01：有内存索引就直接走内存查询（语义与下面完全等价，见 index-parity 测试）
+    const v4store = activeIndexStore(dirs);
+    if (v4store !== null) return v4store.listItems(dirs, filters);
     const index = ensureIndex(dirs);
     const items = filterIndexItems(index.items, filters);
 
@@ -323,8 +326,8 @@ function updateItems(dirs, { ids = [], patch = {} } = {}) {
         }
     }
 
-    // 索引里有这些字段，改完必须重建（否则筛选还是老值）
-    if (updated.length > 0) rebuildIndex(dirs);
+    // 索引里有这些字段，改完必须同步（M1 · CR-01：有内存索引走增量，否则退回全量重建）
+    if (updated.length > 0) applyIndexDelta(dirs, { upsert: updated });
     return { updated, failed, skipped };
 }
 
@@ -375,7 +378,7 @@ function updateDerived(dirs, { ids = [], figs = [], assets = [], answer = '', an
             failed.push({ id: raw, message: String(error?.message ?? error) });
         }
     }
-    if (updated.length > 0) rebuildIndex(dirs);
+    if (updated.length > 0) applyIndexDelta(dirs, { upsert: updated });
     return { updated, failed };
 }
 

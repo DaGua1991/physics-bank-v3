@@ -49,7 +49,7 @@ l4() {
 step "L4 doctor" l4
 
 # L5 预留
-echo "[SKIP] L5 契约/越权/迁移演练（M1 起接入）"
+echo "[SKIP] L5 契约/越权/迁移演练（M2 起接入；M1 的索引基准另跑 scripts/v4/bench-index.mjs）"
 
 ELAPSED=$(( $(date +%s) - START_TS ))
 if [ "$FAILED" -eq 0 ]; then

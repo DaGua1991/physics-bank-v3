@@ -27,7 +27,7 @@ const { formatGuatex } = require('./tex-format.cjs');
 const { checkFragment, describeViolation } = require('./fragment.cjs');
 const { extractQtexAnswers } = require('./qtex-answers.cjs');
 const { dumpMeta, parseMeta } = require('./yaml.cjs');
-const { ensureIndex, rebuildIndex } = require('./indexer.cjs');
+const { ensureIndex, rebuildIndex, applyIndexDelta } = require('./indexer.cjs');
 const { repairQtexText } = require('./qtex-spec.cjs');
 
 /** 入库错误。 */
@@ -461,7 +461,7 @@ async function commitInner(dirs, draft, { skipIndex = false, overwriteTarget = n
          */
         try {
             // 批量导入可跳过：成百上千条时，每条都重建索引是 O(n²)；工具在末尾统一重建一次
-            if (skipIndex !== true) rebuildIndex(dirs);
+            if (skipIndex !== true) applyIndexDelta(dirs, { upsert: [id] });
         } catch {
             /* 索引是缓存，下次读的时候会重建 */
         }

@@ -17,6 +17,22 @@ const { parseMeta } = require('./yaml.cjs');
 // 难度的取值判断与草稿侧共用（`Number(null) === 0` 那个坑只在这里处理一次）
 const { difficultyOf } = require('./drafts.cjs');
 
+/**
+ * v4 内存索引桥（M1 · CR-01，经用户确认）。
+ * 未装配 store（PB_V4≠1 或 v4 未加载）→ 返回 null，本文件所有函数走原逻辑，行为与 v3 逐字一致。
+ */
+let v4HookResolved = false;
+let v4Hook = null;
+function activeIndexStore(dirs) {
+    if (!v4HookResolved) {
+        v4HookResolved = true;
+        try { v4Hook = require('../../../v4/index/hook.cjs'); } catch { v4Hook = null; }
+    }
+    const store = v4Hook !== null && typeof v4Hook.getStore === 'function' ? v4Hook.getStore() : null;
+    if (store !== null && typeof store.supports === 'function' && store.supports(dirs)) return store;
+    return null;
+}
+
 /** 索引格式版本。 */
 const INDEX_VERSION = 1;
 
@@ -124,13 +140,14 @@ function toCsv(items) {
  * @param dirs layout() 的结果。
  * @returns {object} 新索引。
  */
-function collectIndex(dirs) {
+function collectIndex(dirs, onlyName = null) {
     const items = [];
     /** 读不出来的条目（界面可以据此提示"N 条有问题"）。 */
     const broken = [];
     let seq = 0;
 
-    for (const entry of readDir(dirs.bank)) {
+    const scanEntries = onlyName === null ? readDir(dirs.bank) : [{ name: onlyName, isDirectory: () => true }];
+    for (const entry of scanEntries) {
         if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
 
         /**
@@ -246,12 +263,34 @@ function collectIndex(dirs) {
     return index;
 }
 
+/**
+ * 单条目的索引条目（M1 · CR-01 抽自 collectIndex）：解析逻辑与全量扫描同源，不另写一份。
+ * @returns {{ item: object } | { error: string }}
+ */
+function entryOf(dirs, dirName) {
+    const index = collectIndex(dirs, dirName);
+    if (index.items.length > 0) return { item: index.items[0] };
+    const brokenEntry = index.broken[0];
+    return { error: brokenEntry ? String(brokenEntry.error ?? 'broken') : '条目为空' };
+}
+
+/** 增量回调（M1 · CR-01）：有 store 走 store.applyDelta，没有则退回原来的全量重建。 */
+function applyIndexDelta(dirs, delta) {
+    const store = activeIndexStore(dirs);
+    if (store !== null) return store.applyDelta(dirs, delta);
+    return rebuildIndex(dirs);
+}
+
 /** 只读解析索引：优先读缓存，缓存缺失/过期时在内存里重建但**不写盘**（selection/resolve 用）。 */
 function readOrCollectIndex(dirs) {
+    const store = activeIndexStore(dirs);
+    if (store !== null) return store.ensure(dirs);
     return readIndex(dirs) ?? collectIndex(dirs);
 }
 
 function rebuildIndex(dirs) {
+    const store = activeIndexStore(dirs);
+    if (store !== null) return store.rebuildFull(dirs);
     const index = collectIndex(dirs);
     /**
      * 缓存写不进去（题库只读、磁盘满、权限被系统挡住…）时：
@@ -293,6 +332,8 @@ function readIndex(dirs) {
  * @returns {object} 索引。
  */
 function ensureIndex(dirs) {
+    const store = activeIndexStore(dirs);
+    if (store !== null) return store.ensure(dirs);
     return readIndex(dirs) ?? rebuildIndex(dirs);
 }
 
@@ -315,12 +356,17 @@ function shapeChanged(index) {
  */
 function findByFingerprint(dirs, fingerprint) {
     if (typeof fingerprint !== 'string' || fingerprint === '') return null;
+    const store = activeIndexStore(dirs);
+    if (store !== null) return store.findByFingerprint(dirs, fingerprint);
     return ensureIndex(dirs).items.find((item) => item.fingerprint === fingerprint) ?? null;
 }
 
 module.exports = {
     INDEX_VERSION,
     excerptOf,
+    entryOf,
+    applyIndexDelta,
+    activeIndexStore,
     rebuildIndex,
     readIndex,
     collectIndex,
