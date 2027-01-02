@@ -1,0 +1,159 @@
+/*
+ * v4 登录/会话界面（M2 · CR-11）。复用 v3 的 CSS 令牌（--bg/--surface/--text/--line/--accent…），不写死色值。
+ * 类名统一 v4- 前缀，不覆盖 v3 任何既有类。
+ */
+.v4-auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--scrim, rgba(15, 23, 42, 0.55));
+  font-family: var(--f-ui, var(--font, system-ui, sans-serif));
+  color: var(--text);
+}
+
+.v4-auth-card {
+  width: 372px;
+  max-width: 92vw;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 26px 26px 22px;
+}
+
+.v4-auth-title {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.v4-auth-sub {
+  margin: 0 0 18px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.v4-auth-field {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.v4-auth-field span {
+  display: block;
+  font-size: 13px;
+  color: var(--text-2);
+  margin-bottom: 5px;
+}
+
+.v4-auth-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  font-size: 15px;
+  color: var(--text);
+  background: var(--surface-2, var(--surface));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 8px);
+  outline: none;
+}
+
+.v4-auth-field input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.v4-auth-error {
+  min-height: 20px;
+  font-size: 13px;
+  color: var(--coral, var(--text));
+  margin: 2px 0 10px;
+}
+
+.v4-auth-hint {
+  font-size: 12px;
+  color: var(--text-3);
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+
+.v4-auth-submit {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--on-accent, var(--surface));
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm, 8px);
+  cursor: pointer;
+}
+
+.v4-auth-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.v4-auth-submit:hover:not(:disabled) {
+  background: var(--accent-strong, var(--accent));
+}
+
+.v4-account {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 9000;
+  font-family: var(--f-ui, var(--font, system-ui, sans-serif));
+  font-size: 13px;
+}
+
+.v4-account-toggle {
+  padding: 7px 12px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: var(--shadow-soft, var(--shadow));
+  cursor: pointer;
+}
+
+.v4-account-toggle:hover {
+  border-color: var(--accent);
+}
+
+.v4-account-menu {
+  position: absolute;
+  right: 0;
+  bottom: 40px;
+  min-width: 148px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  display: none;
+}
+
+.v4-account-menu.v4-open {
+  display: block;
+}
+
+.v4-account-menu button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 13px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.v4-account-menu button:hover {
+  background: var(--accent-soft);
+}

@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export const V4_VERSION = '4.0.0-alpha.0';
+export const V4_VERSION = '4.0.0-alpha.2';
 
 const CONFIG_FILE_NAME = 'config.local.json';
 

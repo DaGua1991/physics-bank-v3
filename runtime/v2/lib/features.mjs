@@ -25,6 +25,9 @@ function cleanId(value) {
 
 export function resolveUser(req) {
     try {
+        // CR-12：v4 守卫接入后以已认证用户为准（忽略可伪造的 header/query）
+        const authed = req?.pb4?.user?.id;
+        if (authed) return cleanId(authed) || 'default';
         const url = new URL(req?.url ?? '/', 'http://127.0.0.1');
         return cleanId(req?.headers?.['x-physics-user'] || url.searchParams.get('user') || 'default') || 'default';
     } catch {

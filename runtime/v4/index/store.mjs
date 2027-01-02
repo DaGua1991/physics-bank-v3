@@ -273,6 +273,7 @@ export class IndexStore {
         this.catalogKeysSet = new Set();
         this.catalogKeys = [];
         this.hayFull = [];
+        this.hayPublic = [];
         this.grams = null;
         this.gramsReady = false;
         this.fp = new Map();
@@ -389,6 +390,7 @@ export class IndexStore {
         }
         if (item.fingerprint) this.fp.set(item.fingerprint, idx);
         this.hayFull[idx] = buildHaystack(item);
+        this.hayPublic[idx] = buildHaystack(item, { publicOnly: true });
         const match = /^[A-Za-z]+-(\d{4})-(\d+)$/.exec(String(item.id ?? ''));
         if (match) this.seq = Math.max(this.seq, Number(match[2]));
         if (this.gramsReady && this.grams) this.grams.addDoc(idx, this.hayFull[idx]);
@@ -426,6 +428,7 @@ export class IndexStore {
         if (item.fingerprint && this.fp.get(item.fingerprint) === idx) this.fp.delete(item.fingerprint);
         if (this.gramsReady && this.grams) this.grams.removeDoc(idx, this.hayFull[idx]);
         this.hayFull[idx] = undefined;
+        this.hayPublic[idx] = undefined;
     }
 
     _rebuildRank() {
@@ -580,8 +583,8 @@ export class IndexStore {
         return idx === undefined ? null : this.items[idx] ?? null;
     }
 
-    listItems(dirs, filters = {}) {
-        return queryList(this, filters);
+    listItems(dirs, filters = {}, options = {}) {
+        return queryList(this, filters, options);
     }
 
     // ———————————————————————— 重建 / 核对 ————————————————————————

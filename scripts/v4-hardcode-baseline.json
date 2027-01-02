@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "generatedAt": "2027-01-02T00:59:25.631Z",
+  "generatedAt": "2027-01-02T02:26:33.073Z",
   "note": "存量基线，只减不增；--update-baseline --force 才可扩张",
   "entries": {
     "runtime/config-store.cjs": {
-      "R2": 4
+      "R2": 3
     },
     "runtime/lan-server.cjs": {
       "R4": 1

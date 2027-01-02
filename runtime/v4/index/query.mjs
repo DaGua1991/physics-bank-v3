@@ -1,5 +1,7 @@
+import { isPublicSearch } from './search-context.mjs';
+
 /**
- * 过滤 / 分面 / 分页 / 检索（M1 · CR-01）。
+ * 过滤 / 分面 / 分页 / 检索（M1 · CR-01；M2 起按观察者选 haystack）。
  * 语义必须与 v3 `runtime/v1/lib/host/build.cjs` 的 `normalizeFilterLists` + `matchItem` + `facetsOf` + `listItems` 逐字段一致；
  * 有 tests/v4/integration/index-parity.test.mjs 做逐字节比对。
  */
@@ -253,10 +255,12 @@ function fastPredicate(f) {
  * 与 v3 build.listItems(dirs, filters) 同语义同返回。
  * @param store 内存索引 store（见 store.mjs）
  */
-export function queryList(store, filters = {}) {
+export function queryList(store, filters = {}, options = {}) {
     const f = normalizeFilterLists(filters);
     const items = store.items;
-    const hay = store.hayFull;
+    // 学生且看不到答案时用去答案的 haystack（不搜 answer 字段）；教师/管理员/已开答案的学生用完整 haystack
+    const publicOnly = options.publicOnly ?? isPublicSearch();
+    const hay = publicOnly && Array.isArray(store.hayPublic) ? store.hayPublic : store.hayFull;
 
     let candidates = null; // number[]（gram 候选，升序）| Set<number>（桶并集）| null（全表）
     if (f.query !== '') {

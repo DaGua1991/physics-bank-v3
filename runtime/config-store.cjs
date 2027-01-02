@@ -29,18 +29,37 @@ function expandHome(value) {
     return value;
 }
 
+/** v4 配置快照（CR-03）：v4 启动时注入；未开 v4 时返回 null → 下面回退旧默认。 */
+function v4ConfigSnapshot() {
+    try {
+        const hook = require('../v4/config/hook.cjs');
+        return typeof hook.getConfig === 'function' ? hook.getConfig() : null;
+    } catch {
+        return null;
+    }
+}
+
+function legacyHome(...parts) {
+    return path.join(os.homedir(), ...parts);
+}
+
 function stateDir() {
     const custom = process.env.PB3_STATE_DIR;
-    return path.resolve(custom ? expandHome(custom) : path.join(os.homedir(), '.physics-bank-v3'));
+    if (custom) return path.resolve(expandHome(custom));
+    const cfg = v4ConfigSnapshot();
+    if (cfg && cfg.stateDir) return path.resolve(cfg.stateDir);
+    return path.resolve(legacyHome('.physics-bank-v3'));
 }
 
 function settingsFile() {
     return path.join(stateDir(), 'settings.json');
 }
 
-/** 内置建议值：只用于向导预填，不等于"已配置"。 */
+/** 内置建议值：只用于向导预填，不等于"已配置"。v4 模式取配置的 dataRoot。 */
 function suggestedBankRoot() {
-    return path.join(os.homedir(), 'Documents', '物理题库', 'physics-bank');
+    const cfg = v4ConfigSnapshot();
+    if (cfg && cfg.dataRoot) return path.resolve(cfg.dataRoot);
+    return legacyHome('Documents', '物理题库', 'physics-bank');
 }
 
 function blankSettings() {

@@ -1,26 +1,37 @@
 /**
  * v4 宿主入口：由 runtime/server.cjs 在 PB_V4=1 时动态 import 并 apply(ctx)。
- * M0：health；M1：装配内存索引（CR-01）+ index/status + admin/reindex。
+ * M0：health；M1：内存索引（CR-01）；M2：账号/会话/CSRF/守卫/投影（CR-02）+ 登录相关接口 + 前端静态资源。
+ * apply() 的返回值里 guard 供 server.cjs 在请求入口调用。
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
 import { loadConfig, V4_VERSION } from './config/load.mjs';
 import { createIndexStore } from './index/store.mjs';
+import { createAccounts } from './auth/accounts.mjs';
+import { createSessions } from './auth/sessions.mjs';
+import { createRateLimiter } from './auth/rate-limit.mjs';
+import { createAudit } from './audit/audit.mjs';
+import { createGuard, SESSION_COOKIE } from './authz/guard.mjs';
+import { authRoutes } from './routes/auth-routes.mjs';
+import { userRoutes } from './routes/user-routes.mjs';
+import { teacherRoutes } from './routes/teacher-routes.mjs';
+import { fail, ok, sendJson } from './http/respond.mjs';
 
 const require = createRequire(import.meta.url);
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ASSETS_DIR = path.resolve(HERE, 'public', 'assets');
 
-const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
-
-function sendJson(res, status, body) {
-    if (res.headersSent) {
-        res.end();
-        return;
-    }
-    const payload = JSON.stringify(body);
-    res.writeHead(status, { ...JSON_HEADERS, 'content-length': Buffer.byteLength(payload) });
-    res.end(payload);
-}
+const MIME = {
+    '.js': 'text/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.woff2': 'font/woff2',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.ico': 'image/x-icon'
+};
 
 function readJsonBody(req, limit = 1024 * 1024) {
     return new Promise((resolve) => {
@@ -51,15 +62,46 @@ function readJsonBody(req, limit = 1024 * 1024) {
     });
 }
 
+function serveAsset(req, res) {
+    try {
+        const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+        const relative = decodeURIComponent(pathname.slice('/physics-bank-v4/assets'.length)).replace(/^\/+/, '');
+        if (!relative || relative.includes('/') || relative.includes('\\') || relative.startsWith('.')) {
+            fail(res, 404, 'NOT_FOUND', '资源不存在');
+            return;
+        }
+        const ext = path.extname(relative).toLowerCase();
+        if (!MIME[ext]) {
+            fail(res, 404, 'NOT_FOUND', '资源不存在');
+            return;
+        }
+        const target = path.join(ASSETS_DIR, relative);
+        if (!target.startsWith(ASSETS_DIR + path.sep)) {
+            fail(res, 404, 'NOT_FOUND', '资源不存在');
+            return;
+        }
+        const body = fs.readFileSync(target);
+        res.writeHead(200, {
+            'content-type': MIME[ext],
+            'content-length': String(body.length),
+            'cache-control': 'no-cache'
+        });
+        res.end(body);
+    } catch {
+        fail(res, 404, 'NOT_FOUND', '资源不存在');
+    }
+}
+
 export async function apply(ctx) {
     const logger = ctx?.logger ?? { info() {} };
+    const log = (message) => logger.info(String(message));
     let loaded = null;
     let configError = null;
     try {
         loaded = loadConfig();
     } catch (error) {
         configError = String(error?.message ?? error);
-        logger.info(`[v4] config error: ${configError}`);
+        log(`[v4] config error: ${configError}`);
     }
 
     const config = loaded?.config ?? null;
@@ -75,21 +117,50 @@ export async function apply(ctx) {
         }
     }
 
-    // M1 · CR-01：内存索引（数据根来自 config.dataRoot；状态目录来自 config.stateDir）
+    const routes = [];
     let store = null;
-    if (config?.dataRoot && config?.stateDir && meta.errors.length === 0) {
+    let guard = null;
+
+    const configUsable = Boolean(config?.dataRoot && config?.stateDir && meta.errors.length === 0);
+
+    // —— 内存索引（M1） ——
+    if (configUsable) {
         try {
             const { layout } = require('../v1/lib/host/paths.cjs');
             const dirs = layout(config.dataRoot);
-            store = createIndexStore({ dirs, stateDir: config.stateDir, log: (message) => logger.info(String(message)) });
-            logger.info(`[v4] index store attached bank=${dirs.bank} ready=${store.ready} building=${store.building}`);
+            store = createIndexStore({ dirs, stateDir: config.stateDir, log });
+            log(`[v4] index store attached bank=${dirs.bank} ready=${store.ready} building=${store.building}`);
         } catch (error) {
-            logger.info(`[v4] index store failed: ${error?.stack ?? error}`);
+            log(`[v4] index store failed: ${error?.stack ?? error}`);
             store = null;
         }
     }
 
-    const routes = [
+    // —— 账号 / 会话 / 守卫（M2） ——
+    if (configUsable) {
+        try {
+            const accounts = createAccounts({
+                stateDir: config.stateDir,
+                log,
+                initialPasswordEnv: process.env.PB4_ADMIN_INITIAL_PASSWORD ?? ''
+            });
+            const boot = accounts.bootstrap();
+            if (boot.created) log(`[v4] 首次启动：已创建管理员 admin（初始口令文件 ${boot.passwordFile}）`);
+            const sessions = createSessions({ stateDir: config.stateDir, log });
+            const limiter = createRateLimiter();
+            const audit = createAudit({ stateDir: config.stateDir, log });
+            guard = createGuard({ accounts, sessions, audit, log });
+            routes.push(...authRoutes({ accounts, sessions, limiter, audit }));
+            routes.push(...userRoutes({ accounts, sessions, audit }));
+            routes.push(...teacherRoutes({ accounts, audit }));
+            log(`[v4] auth ready users=${accounts.list().length}`);
+        } catch (error) {
+            log(`[v4] auth init failed: ${error?.stack ?? error}`);
+            guard = null;
+        }
+    }
+
+    routes.push(
         {
             kind: 'exact',
             method: 'GET',
@@ -99,51 +170,59 @@ export async function apply(ctx) {
                     ok: true,
                     version: V4_VERSION,
                     configLoaded: Boolean(loaded) && meta.errors.length === 0,
-                    dataRootWritable
+                    dataRootWritable,
+                    indexReady: Boolean(store && store.ready),
+                    indexGramsReady: Boolean(store && store.gramsReady)
                 });
             }
         },
         {
-            /** M1 内部观测接口（M2 起由守卫接管为 admin 可见）。 */
+            kind: 'prefix',
+            method: 'GET',
+            path: '/physics-bank-v4/assets',
+            handler: serveAsset
+        },
+        {
             kind: 'exact',
             method: 'GET',
             path: '/physics-bank-v4/index/status',
             handler(req, res) {
                 if (!store) {
-                    sendJson(res, 503, { ok: false, code: 'INDEX_UNCONFIGURED', message: '索引未装配（配置无效或未提供 dataRoot）' });
+                    fail(res, 503, 'INDEX_UNCONFIGURED', '索引未装配（配置无效或未提供 dataRoot）');
                     return;
                 }
-                sendJson(res, 200, { ok: true, ...store.status() });
+                const status = store.status();
+                delete status.bankDir;
+                delete status.stateFile;
+                ok(res, status);
             }
         },
         {
-            /** 重建/核对：后台分片执行，期间事件循环照常服务；请求返回时已完成（并已热替换/落盘）。 */
             kind: 'exact',
             method: 'POST',
             path: '/physics-bank-v4/admin/reindex',
             async handler(req, res) {
                 if (!store) {
-                    sendJson(res, 503, { ok: false, code: 'INDEX_UNCONFIGURED', message: '索引未装配（配置无效或未提供 dataRoot）' });
+                    fail(res, 503, 'INDEX_UNCONFIGURED', '索引未装配（配置无效或未提供 dataRoot）');
                     return;
                 }
                 const body = await readJsonBody(req);
                 if (body === null) {
-                    sendJson(res, 400, { ok: false, code: 'bad-json', message: '请求体不是合法 JSON' });
+                    fail(res, 400, 'BAD_REQUEST', '请求体不是合法 JSON');
                     return;
                 }
                 const mode = body.mode === 'reconcile' ? 'reconcile' : 'full';
                 try {
                     const result = await store.reindex(mode);
-                    sendJson(res, 200, { ok: true, ...result, status: store.status() });
+                    ok(res, { ...result });
                 } catch (error) {
-                    sendJson(res, 500, { ok: false, code: 'REINDEX_FAILED', message: String(error?.message ?? error) });
+                    fail(res, 500, 'REINDEX_FAILED', String(error?.message ?? error));
                 }
             }
         }
-    ];
+    );
 
     for (const route of routes) ctx.webServer.register(route);
-    logger.info(`[v4] mounted ${routes.length} route(s) version=${V4_VERSION}`);
-
-    return { version: V4_VERSION, routes: routes.map((route) => route.path), configError, store };
+    log(`[v4] mounted ${routes.length} route(s) version=${V4_VERSION}`);
+    return { version: V4_VERSION, routes: routes.map((route) => route.path), configError, store, guard, SESSION_COOKIE };
 }

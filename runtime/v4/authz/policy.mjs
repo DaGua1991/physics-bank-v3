@@ -1,0 +1,105 @@
+/**
+ * 路由守护表（M2 · CR-02）：白名单式。未列出的路径一律仅 admin。
+ * 设计：v1 路由用"精确路径 + 方法"；v2/v4 用"前缀 + 方法（'*' 表示任意）"。
+ * 方法不受支持时回落到默认（admin），让路由自己返回 405。
+ */
+const ALL = ['admin', 'teacher', 'student'];
+const AT = ['admin', 'teacher'];
+const ADMIN = ['admin'];
+
+/** 公开（免认证）请求判定：仅静态壳资源、静态素材与登录/健康检查。 */
+export function isPublicRequest(method, pathname) {
+    const m = String(method || 'GET').toUpperCase();
+    if (m === 'POST' && pathname === '/physics-bank-v4/auth/login') return true;
+    if (m !== 'GET' && m !== 'HEAD') return false;
+    if (pathname === '/' || pathname === '/index.html') return true;
+    if (pathname === '/healthz') return true;
+    if (pathname === '/physics-bank-v4/health') return true;
+    if (pathname === '/physics-bank-v4/assets' || pathname.startsWith('/physics-bank-v4/assets/')) return true;
+    if (pathname === '/physics-bank-v2' || pathname === '/physics-bank-v2/') return true;
+    if (pathname === '/physics-bank-v2/index.html' || pathname === '/physics-bank-v2/pdf2img.html') return true;
+    if (pathname === '/physics-bank-v2/styles.css') return true;
+    if (pathname.startsWith('/physics-bank-v2/assets/')) return true;
+    if (pathname.startsWith('/physics-bank-v2/vendor/')) return true;
+    return false;
+}
+
+/** v1 精确路径规则（先匹配先生效）。 */
+const V1_RULES = [
+    { id: 'v1.read.items', methods: ['GET'], paths: ['/physics-bank/items'], roles: ALL, project: true },
+    { id: 'v1.read.texts', methods: ['POST'], paths: ['/physics-bank/item-texts'], roles: ALL, project: true },
+    { id: 'v1.read.meta', methods: ['GET'], paths: ['/physics-bank/asset', '/physics-bank/catalog', '/physics-bank/knowledge-points'], roles: ALL },
+    { id: 'v1.config.read', methods: ['GET'], paths: ['/physics-bank/config'], roles: AT },
+    { id: 'v1.read.preview', methods: ['POST'], paths: ['/physics-bank/preview', '/physics-bank/preview/clean', '/physics-bank/similar', '/physics-bank/selection/resolve'], roles: AT },
+    { id: 'v1.tool.polish', methods: ['POST'], paths: ['/physics-bank/polish', '/physics-bank/report', '/physics-bank/layout/image', '/physics-bank/layout/test'], roles: AT },
+    { id: 'v1.draft', methods: ['GET', 'POST', 'DELETE'], paths: ['/physics-bank/draft', '/physics-bank/draft/figs', '/physics-bank/draft/save', '/physics-bank/draft/source'], roles: AT },
+    { id: 'v1.staging', methods: ['GET', 'POST', 'DELETE'], paths: ['/physics-bank/staging/batches', '/physics-bank/staging/batches/close', '/physics-bank/staging/item', '/physics-bank/staging/item/preview', '/physics-bank/staging/item/discard'], roles: AT },
+    { id: 'v1.tex', methods: ['POST'], paths: ['/physics-bank/tex-scan', '/physics-bank/tex/file-bodies'], roles: AT },
+    { id: 'v1.purge', methods: ['POST'], paths: ['/physics-bank/trash/purge'], roles: [], code: 'PURGE_DISABLED', message: '迁移期已关闭彻底删除，请使用回收站软删' },
+    { id: 'v1.commit', methods: ['POST'], paths: ['/physics-bank/commit', '/physics-bank/staging/item/confirm', '/physics-bank/tex/auto-import'], roles: ADMIN, denyHint: '教师不能直接入库，请提交投稿（/physics-bank-v4/submissions）' },
+    { id: 'v1.write', methods: ['POST'], paths: ['/physics-bank/items/update', '/physics-bank/items/delete', '/physics-bank/items/derived', '/physics-bank/items/figure', '/physics-bank/items/rebuild', '/physics-bank/build', '/physics-bank/catalog/save', '/physics-bank/knowledge/save', '/physics-bank/trash/restore'], roles: ADMIN },
+    { id: 'v1.trash.read', methods: ['GET'], paths: ['/physics-bank/trash'], roles: ADMIN }
+];
+
+/** v2 前缀规则（按顺序首次命中；更具体的前缀写前面）。 */
+const V2_RULES = [
+    { id: 'v2.intake.commit', prefix: '/physics-bank-v2/intake/commit', methods: ['*'], roles: ADMIN, denyHint: '教师不能直接入库，请提交投稿（/physics-bank-v4/submissions）' },
+    { id: 'v2.intake', prefix: '/physics-bank-v2/intake', methods: ['*'], roles: AT },
+    { id: 'v2.jobs', prefix: '/physics-bank-v2/jobs', methods: ['GET'], roles: AT },
+    { id: 'v2.papers', prefix: '/physics-bank-v2/papers', methods: ['*'], roles: AT },
+    { id: 'v2.features', prefix: '/physics-bank-v2/features', methods: ['GET'], roles: ALL },
+    { id: 'v2.prefs', prefix: '/physics-bank-v2/prefs', methods: ['*'], roles: ALL },
+    { id: 'v2.items', prefix: '/physics-bank-v2/items', methods: ['GET'], roles: ALL, project: true },
+    { id: 'v2.selection', prefix: '/physics-bank-v2/selection/resolve', methods: ['*'], roles: AT },
+    { id: 'v2.settings.read', prefix: '/physics-bank-v2/settings', methods: ['GET'], roles: ADMIN },
+    { id: 'v2.settings.write', prefix: '/physics-bank-v2/settings', methods: ['POST', 'PUT', 'PATCH', 'DELETE'], roles: [], code: 'DISABLED_IN_V4', message: 'v4 模式不支持在界面切换题库根或写入设置，请修改 config.local.json 并重启' }
+];
+
+/** v4 自己的前缀规则。 */
+const V4_RULES = [
+    { id: 'v4.auth', prefix: '/physics-bank-v4/auth', methods: ['*'], roles: ALL },
+    { id: 'v4.teacher', prefix: '/physics-bank-v4/teacher', methods: ['*'], roles: AT }
+];
+
+function matchesMethod(rule, method) {
+    return rule.methods.includes('*') || rule.methods.includes(method);
+}
+
+function toResult(rule) {
+    return {
+        id: rule.id,
+        roles: rule.roles,
+        project: rule.project === true,
+        code: rule.code ?? null,
+        message: rule.message ?? null,
+        hint: rule.denyHint ?? null
+    };
+}
+
+/**
+ * 匹配策略：返回 {id, roles, project, code, message, hint}。
+ * 未命中任何规则 → 默认仅 admin。
+ */
+export function matchPolicy(method, pathname) {
+    const m = String(method || 'GET').toUpperCase();
+    const path = String(pathname || '/');
+    for (const rule of V1_RULES) {
+        if (rule.paths.includes(path) && matchesMethod(rule, m)) return toResult(rule);
+    }
+    if (path === '/physics-bank-v2' ) {
+        // 无前缀子路径（静态入口由 public 处理；其余走默认）
+    }
+    for (const rule of V2_RULES) {
+        if (path === rule.prefix || path.startsWith(`${rule.prefix}/`)) {
+            if (matchesMethod(rule, m)) return toResult(rule);
+        }
+    }
+    for (const rule of V4_RULES) {
+        if (path === rule.prefix || path.startsWith(`${rule.prefix}/`)) {
+            if (matchesMethod(rule, m)) return toResult(rule);
+        }
+    }
+    return { id: 'default', roles: ADMIN, project: false, code: null, message: null, hint: null };
+}
+
+export const POLICY_SUMMARY = { v1: V1_RULES.map((rule) => rule.id), v2: V2_RULES.map((rule) => rule.id), v4: V4_RULES.map((rule) => rule.id) };

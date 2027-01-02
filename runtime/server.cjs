@@ -52,6 +52,24 @@ function methodNotAllowed(res, route) {
  */
 async function startServer(options = {}) {
     const log = typeof options.log === 'function' ? options.log : (message) => console.log(message);
+    // CR-03：v4 模式下配置单一来源（端口/主机/数据根/状态目录），并注入 v3 既有环境变量
+    let v4Config = null;
+    if (process.env.PB_V4 === '1') {
+        try {
+            const cfgModule = await import(pathToFileURL(path.join(__dirname, 'v4', 'config', 'load.mjs')).href);
+            const cfgHook = require(path.join(__dirname, 'v4', 'config', 'hook.cjs'));
+            const loadedCfg = cfgModule.loadConfig();
+            if (loadedCfg.meta.errors.length === 0) {
+                v4Config = loadedCfg.config;
+                cfgHook.setConfig(v4Config);
+                if (v4Config.dataRoot && !process.env.PHYSICS_BANK_ROOT) process.env.PHYSICS_BANK_ROOT = v4Config.dataRoot;
+                if (!process.env.DSH_HOME) process.env.DSH_HOME = path.join(v4Config.stateDir, 'dsh');
+                process.env.PB3_STATE_DIR = v4Config.stateDir;
+            } else {
+                log(`v4 config errors: ${loadedCfg.meta.errors.join('; ')}`);
+            }
+        } catch (error) { log(`v4 config load failed: ${error?.stack ?? error}`); }
+    }
     const bankRoot = path.resolve(options.bankRoot || defaultBankRoot());
     const config = resolveConfig({
         bankRoot,
@@ -110,13 +128,20 @@ async function startServer(options = {}) {
     }
 
     // CR-10：v4 挂载钩子。仅 PB_V4=1 时启用；不设该环境变量时不执行，行为与 v3 逐字一致。
+    // CR-02：apply() 返回的 guard 用于请求入口的认证/授权/投影与检索口径上下文。
+    let v4Mount = null;
     const v4Routes = [];
     if (process.env.PB_V4 === '1') {
         try {
             const v4Module = await import(pathToFileURL(path.join(__dirname, 'v4', 'index.mjs')).href);
-            await v4Module.apply({ ...fakeCtx, webServer: { register(route) { v4Routes.push(route); return () => {}; } } });
+            v4Mount = await v4Module.apply({ ...fakeCtx, webServer: { register(route) { v4Routes.push(route); return () => {}; } } });
         } catch (error) { log(`v4 mount failed: ${error?.stack ?? error}`); }
     }
+    const v4Guard = v4Mount !== null && v4Mount.guard ? v4Mount.guard : null;
+    const invokeHandler = (route, req, res) => {
+        if (v4Guard !== null && typeof v4Guard.withViewer === 'function' && req.pb4) return v4Guard.withViewer(req, () => route.handler(req, res));
+        return route.handler(req, res);
+    };
 
     const routes = [
         ...v1Routes.map((route) => ({ ...route, source: 'v1' })),
@@ -217,6 +242,12 @@ async function startServer(options = {}) {
                 return;
             }
 
+            // CR-02：v4 守卫（认证/强制改密/CSRF/路由策略/学生投影）；未开启或未装配时跳过，v3 行为不变
+            if (v4Guard !== null) {
+                const guardOutcome = await v4Guard.handle(req, res, { pathname, method: req.method });
+                if (guardOutcome === 'handled') return;
+            }
+
             const exactHits = exact.get(pathname);
             if (exactHits !== undefined) {
                 const hit = exactHits.find((route) => route.method === req.method || route.method === undefined);
@@ -225,7 +256,7 @@ async function startServer(options = {}) {
                     methodNotAllowed(res, { allow });
                     return;
                 }
-                await hit.handler(req, res);
+                await invokeHandler(hit, req, res);
                 return;
             }
 
@@ -235,7 +266,7 @@ async function startServer(options = {}) {
                     methodNotAllowed(res, { allow: prefix.method });
                     return;
                 }
-                await prefix.handler(req, res);
+                await invokeHandler(prefix, req, res);
                 return;
             }
 
@@ -253,14 +284,17 @@ async function startServer(options = {}) {
     server.requestTimeout = 300000;
     server.headersTimeout = 310000;
 
+    // CR-03：v4 模式下监听地址/端口来自配置（显式 options 优先，测试用）
+    const listenHost = options.host ?? (v4Config ? v4Config.host : '127.0.0.1');
+    const listenPort = options.port ?? (v4Config ? v4Config.port : 0);
     await new Promise((resolve, reject) => {
         server.once('error', reject);
-        server.listen(options.port ?? 0, options.host ?? '127.0.0.1', () => resolve());
+        server.listen(listenPort, listenHost, () => resolve());
     });
     const address = server.address();
     const port = typeof address === 'object' && address !== null ? address.port : 0;
     internalHost = `127.0.0.1:${port}`;
-    const origin = `http://${options.host ?? '127.0.0.1'}:${port}`;
+    const origin = `http://${listenHost}:${port}`;
     log(`standalone host ready ${origin} bankRoot=${bankRoot} routes=${routes.length}`);
 
     return {
@@ -279,7 +313,7 @@ async function startServer(options = {}) {
 
 if (require.main === module) {
     const arg = process.argv.find((value) => value.startsWith('--port='));
-    const port = arg ? Number(arg.slice('--port='.length)) : 0;
+    const port = arg ? Number(arg.slice('--port='.length)) : undefined;
     startServer({ port }).then((instance) => {
         console.log(instance.origin);
     }).catch((error) => {
