@@ -142,16 +142,27 @@ async function startServer(options = {}) {
         } catch (error) { log(`v4 mount failed: ${error?.stack ?? error}`); }
     }
     const v4Guard = v4Mount !== null && v4Mount.guard ? v4Mount.guard : null;
+    // CR-20：v4 可按路由包装 v3 handler（M8 教师空间写守卫）；未开启/未装配时不生效
+    const v4WrapRoute = v4Mount !== null && typeof v4Mount.wrapRoute === 'function' ? v4Mount.wrapRoute : null;
     const invokeHandler = (route, req, res) => {
         if (v4Guard !== null && typeof v4Guard.withViewer === 'function' && req.pb4) return v4Guard.withViewer(req, () => route.handler(req, res));
         return route.handler(req, res);
     };
 
-    const routes = [
+    const baseRoutes = [
         ...v1Routes.map((route) => ({ ...route, source: 'v1' })),
         ...v2Routes.map((route) => ({ ...route, source: 'v2' })),
         ...v4Routes.map((route) => ({ ...route, source: 'v4' }))
     ].filter((route) => typeof route.path === 'string' && typeof route.handler === 'function');
+    // CR-20：仅当 PB_V4=1 且 v4 装配成功（存在 wrapRoute）时包装；纯 v3 逐字不变
+    const routes = v4WrapRoute === null ? baseRoutes : baseRoutes.map((route) => {
+        try {
+            const wrapped = v4WrapRoute(route);
+            return wrapped && typeof wrapped.handler === 'function' && typeof wrapped.path === 'string' ? wrapped : route;
+        } catch {
+            return route;
+        }
+    });
 
     const exact = new Map();
     const prefixes = [];

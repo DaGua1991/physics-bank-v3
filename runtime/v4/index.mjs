@@ -25,7 +25,14 @@ import { favoriteRoutes } from './routes/favorite-routes.mjs';
 import { correctionRoutes } from './routes/correction-routes.mjs';
 import { submissionRoutes } from './routes/submission-routes.mjs';
 import { createPapersAccess } from './papers/visibility.mjs';
-import { createPublishStore } from './papers/publish-store.mjs';
+import { createPapersStore } from './papers/papers-store.mjs';
+import { createSpaceStore } from './papers/space-store.mjs';
+import { createPapersSpaceScope } from './papers/space-scope.mjs';
+import { ownerIdOfNode } from './papers/space.mjs';
+import { createPublishStore, PublishError } from './papers/publish-store.mjs';
+import { createPaperFavorites } from './personal/paper-favorites.mjs';
+import { paperFavoriteRoutes } from './routes/paper-favorite-routes.mjs';
+import { spaceRoutes } from './routes/space-routes.mjs';
 import { createExportStore } from './exports/store.mjs';
 import { createExportRunner } from './exports/runner.mjs';
 import { publishRoutes } from './routes/publish-routes.mjs';
@@ -141,6 +148,7 @@ export async function apply(ctx) {
     let submissionsMod = null;
     let correctionsMod = null;
     let papersAccessMod = null;
+    let wrapRouteImpl = null;
 
     const configUsable = Boolean(config?.dataRoot && config?.stateDir && meta.errors.length === 0);
 
@@ -187,28 +195,51 @@ export async function apply(ctx) {
             const audit = createAudit({ stateDir: config.stateDir, log });
             // M4：卷发布/可见性先于 guard 装配，供其挂 answerContextForPaper / filterPapersText 钩子
             const papersAccess = createPapersAccess({ dataRoot: config.dataRoot, log });
+            // M8：papers.json 共享存储 + 教师个人空间（空间根 sweep；读过滤/写守卫共用）
+            const papersStore = createPapersStore({
+                dataRoot: config.dataRoot, log,
+                makeError: (status, code, message) => new PublishError(status, code, message)
+            });
+            const spaceStore = createSpaceStore({ papersStore, accounts, audit, log });
+            try {
+                const swept = await spaceStore.sweep();
+                if (swept.created > 0 || swept.failed > 0) log(`[v4] 教师空间 sweep：新建 ${swept.created} 已存在 ${swept.existing} 失败 ${swept.failed}`);
+            } catch (error) {
+                log(`[v4] 教师空间 sweep 失败：${error?.stack ?? error}`);
+            }
+            const papersSpaceScope = createPapersSpaceScope({ spaceStore, audit, log });
+            wrapRouteImpl = (route) => {
+                if (route && route.kind === 'prefix' && route.path === '/physics-bank-v2/papers' && typeof route.handler === 'function') {
+                    return { ...route, handler: papersSpaceScope.wrap(route.handler) };
+                }
+                return route;
+            };
             accountsMod = accounts;
             papersAccessMod = papersAccess;
             guard = createGuard({
                 accounts, sessions, audit, log,
                 hooks: {
                     answerContextForPaper: (user, teacher, paperId) => papersAccess.answerContextForPaper(user, teacher, paperId),
-                    filterPapersText: (text, user) => papersAccess.filterPapersText(text, user, accounts)
+                    filterPapersText: (text, user) => (user.role === 'student'
+                        ? papersAccess.filterPapersText(text, user, accounts)
+                        : spaceStore.filterPapersResponse(text, user))
                 }
             });
             routes.push(...authRoutes({ accounts, sessions, limiter, audit }));
-            routes.push(...userRoutes({ accounts, sessions, audit }));
+            routes.push(...userRoutes({ accounts, sessions, audit, spaceStore }));
             routes.push(...teacherRoutes({ accounts, audit }));
             log(`[v4] auth ready users=${accounts.list().length}`);
 
             // M3：收藏 / 纠错 / 投稿（素材制）
             try {
                 const favorites = createFavorites({ stateDir: config.stateDir, log });
+                const paperFavorites = createPaperFavorites({ stateDir: config.stateDir, log });
                 const corrections = createCorrections({ stateDir: config.stateDir, log });
                 const submissions = createSubmissions({ dataRoot: config.dataRoot, log });
                 correctionsMod = corrections;
                 submissionsMod = submissions;
                 routes.push(...favoriteRoutes({ favorites, audit, itemsByIds }));
+                routes.push(...paperFavoriteRoutes({ paperFavorites, papersAccess, audit }));
                 routes.push(...correctionRoutes({ corrections, accounts, audit, itemsByIds }));
                 routes.push(...submissionRoutes({ submissions, accounts, audit, itemsByIds }));
                 log(`[v4] collaboration routes ready (favorites/corrections/submissions)`);
@@ -217,12 +248,13 @@ export async function apply(ctx) {
             }
             // M4：试卷发布 / 我的试卷 / 学生导出
             try {
-                const publishStore = createPublishStore({ dataRoot: config.dataRoot, accounts, audit, log });
+                const publishStore = createPublishStore({ dataRoot: config.dataRoot, papersStore, accounts, audit, log });
                 const exportsStore = createExportStore({ stateDir: config.stateDir, log });
                 const exportsRunner = createExportRunner({ store: exportsStore, dataRoot: config.dataRoot, config, log });
                 exportsRunner.start();
                 routes.push(...publishRoutes({ publishStore, audit }));
                 routes.push(...myPaperRoutes({ papersAccess, accounts, exportsStore, exportsRunner, audit }));
+                routes.push(...spaceRoutes({ spaceStore }));
                 routes.push(...exportRoutes({ exportsStore, audit }));
                 log(`[v4] paper publish/export routes ready (exportConcurrency=${exportsRunner.concurrency})`);
             } catch (error) {
@@ -285,6 +317,8 @@ export async function apply(ctx) {
                     let questions = 0;
                     for (const node of nodes) {
                         if (!node || node.type !== 'paper') continue;
+                        // M8：公开计数只算公共域（ownerId 为空）的卷；教师个人空间草稿不对外体现
+                        if (ownerIdOfNode(nodes, node) !== null) continue;
                         papers += 1;
                         questions += Array.isArray(node.ids) ? node.ids.length : 0;
                     }
@@ -342,5 +376,11 @@ export async function apply(ctx) {
 
     for (const route of routes) ctx.webServer.register(route);
     log(`[v4] mounted ${routes.length} route(s) version=${V4_VERSION}`);
-    return { version: V4_VERSION, routes: routes.map((route) => route.path), configError, store, guard, SESSION_COOKIE };
+    return {
+        version: V4_VERSION,
+        routes: routes.map((route) => route.path),
+        configError, store, guard, SESSION_COOKIE,
+        // CR-20：v4 可按路由包装 v3 handler（仅 PB_V4=1 且 v4 成功装配时生效）
+        wrapRoute: (route) => (wrapRouteImpl ? wrapRouteImpl(route) : route)
+    };
 }

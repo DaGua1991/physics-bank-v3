@@ -15,13 +15,17 @@ function writePapers(dataRoot, nodes) {
 test('发布接口：发布/预览/改覆盖/撤回 + 越权与校验', async () => {
     const server = await startTestServer();
     try {
+        const { admin, teacher, student, teacherId } = await seedUsers(server);
+        // M8：P1/P2/P3 放在张老师的「我的试卷」空间内；P_PUB 为公共域卷（教师不可发布）
+        const own = `own-${teacherId}`;
         writePapers(server.dataRoot, [
-            { id: 'F1', type: 'folder', name: '力学篇', parent: null },
+            { id: own, type: 'folder', name: '我的试卷', parent: null, ownerId: teacherId, space: true, locked: true },
+            { id: 'F1', type: 'folder', name: '力学篇', parent: own },
             { id: 'P1', type: 'paper', name: '力学卷 01', parent: 'F1', ids: ['TST-2027-0001', 'TST-2027-0002'], exportConfig: { template: 'guaExam', title: '力学卷 01', printAnswer: false, groupBy: 'none' } },
-            { id: 'P2', type: 'paper', name: '待发卷', parent: null, ids: ['TST-2027-0003'] },
-            { id: 'P3', type: 'paper', name: '空卷', parent: null, ids: [] }
+            { id: 'P2', type: 'paper', name: '待发卷', parent: own, ids: ['TST-2027-0003'] },
+            { id: 'P3', type: 'paper', name: '空卷', parent: own, ids: [] },
+            { id: 'P_PUB', type: 'paper', name: '公共精品卷', parent: null, ids: ['TST-2027-0001'] }
         ]);
-        const { admin, teacher, student } = await seedUsers(server);
 
         // 未登录 401
         const anon = await server.request('GET', '/physics-bank-v4/papers/P1/publish');
@@ -90,6 +94,23 @@ test('发布接口：发布/预览/改覆盖/撤回 + 越权与校验', async ()
             cookie: teacher.cookie, csrf: teacher.csrf, body: { audience: 'my_students', answerOverride: 'x' }
         });
         assert.equal(badOverride.status, 400);
+
+        // M8 归属：教师不能发布公共域卷（OUT_OF_SPACE）；管理员可发布；教师不能改管理员发布的卷
+        const outOfSpace = await server.request('POST', '/physics-bank-v4/papers/P_PUB/publish', {
+            cookie: teacher.cookie, csrf: teacher.csrf, body: { audience: 'my_students' }
+        });
+        assert.equal(outOfSpace.status, 403, outOfSpace.text.slice(0, 200));
+        assert.equal(outOfSpace.json.error.code, 'OUT_OF_SPACE');
+        const adminPub = await server.request('POST', '/physics-bank-v4/papers/P_PUB/publish', {
+            cookie: admin.cookie, csrf: admin.csrf, body: { audience: 'student_ids', studentIds: [otherStudentId] }
+        });
+        assert.equal(adminPub.status, 200, adminPub.text.slice(0, 200));
+        assert.equal(adminPub.json.data.publish.publishedBy, admin.user.id);
+        const teacherPatch = await server.request('PATCH', '/physics-bank-v4/papers/P_PUB/publish', {
+            cookie: teacher.cookie, csrf: teacher.csrf, body: { answerOverride: 'deny' }
+        });
+        assert.equal(teacherPatch.status, 403);
+        assert.equal(teacherPatch.json.error.code, 'NOT_PUBLISHER');
 
         // 空卷 / 不存在
         const empty = await server.request('POST', '/physics-bank-v4/papers/P3/publish', {

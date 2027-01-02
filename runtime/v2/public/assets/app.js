@@ -6414,7 +6414,7 @@
     const banned = paperDescendantIds(nodes, movingId);
     const moving = movingId ? nodes.find((node) => node.id === movingId) : null;
     const selectedInit = moving ? (moving.parent ?? '') : '';
-    const folders = nodes.filter((node) => node.type === 'folder' && !banned.has(node.id));
+    const folders = nodes.filter((node) => node.type === 'folder' && !banned.has(node.id) && pb4FolderTargetable(node));
     const byParent = new Map();
     for (const folder of folders) {
       const parent = folder.parent ?? '';
@@ -6454,7 +6454,7 @@
       </button>`;
     };
     const items = [
-      itemHtml('', '根目录（不放入文件夹）', 0, ''),
+      ...(pb4FolderTargetable(null) ? [itemHtml('', '根目录（不放入文件夹）', 0, '')] : []),
       ...rows.map(({ folder, depth }) => itemHtml(folder.id, String(folder.name ?? ''), depth, `${paperCountOf(folder.id)} 套`))
     ].join('');
     const overlay = document.createElement('div');
@@ -6516,12 +6516,18 @@
       const key = `${node.type === 'folder' ? 'paperFolder' : 'paper'}:${node.id}`;
       if (node.type === 'folder') {
         const expanded = term !== '' || state.filterTreeExpanded.has(key);
-        const actions = `<span class="tree-actions"><button type="button" data-paper-action="rename" data-paper-id="${escapeHtml(node.id)}" title="重命名">✎</button><button type="button" data-paper-action="move" data-paper-id="${escapeHtml(node.id)}" title="移动到文件夹">⇥</button><button type="button" data-paper-action="delete" data-paper-id="${escapeHtml(node.id)}" title="删除文件夹">×</button></span>`;
+        const canWrite = pb4NodeWritable(node);
+        const actions = canWrite
+          ? `<span class="tree-actions"><button type="button" data-paper-action="rename" data-paper-id="${escapeHtml(node.id)}" title="重命名">✎</button><button type="button" data-paper-action="move" data-paper-id="${escapeHtml(node.id)}" title="移动到文件夹">⇥</button><button type="button" data-paper-action="delete" data-paper-id="${escapeHtml(node.id)}" title="删除文件夹">×</button></span>`
+          : '';
         html.push(filterTreeNode('paperFolder', node.id, name, depth, null, { expandable: true, expanded, actions }));
         if (expanded) html.push(...paperTreeHtml(nodes, node.id, term, depth + 1, new Set([...stack, node.id])));
       } else {
-        const check = `<input class="paper-check" type="checkbox" data-paper-check="${escapeHtml(node.id)}" ${state.paperChecked.has(node.id) ? 'checked' : ''} title="勾选以批量移动">`;
-        const actions = `<span class="tree-actions">${check}<button type="button" data-paper-action="rename" data-paper-id="${escapeHtml(node.id)}" title="重命名">✎</button><button type="button" data-paper-action="move" data-paper-id="${escapeHtml(node.id)}" title="移动到文件夹">⇥</button><button type="button" data-paper-action="delete" data-paper-id="${escapeHtml(node.id)}" title="删除试卷">×</button></span>`;
+        const canWritePaper = pb4NodeWritable(node);
+        const check = canWritePaper ? `<input class="paper-check" type="checkbox" data-paper-check="${escapeHtml(node.id)}" ${state.paperChecked.has(node.id) ? 'checked' : ''} title="勾选以批量移动">` : '';
+        const actions = canWritePaper
+          ? `<span class="tree-actions">${check}<button type="button" data-paper-action="rename" data-paper-id="${escapeHtml(node.id)}" title="重命名">✎</button><button type="button" data-paper-action="move" data-paper-id="${escapeHtml(node.id)}" title="移动到文件夹">⇥</button><button type="button" data-paper-action="delete" data-paper-id="${escapeHtml(node.id)}" title="删除试卷">×</button></span>`
+          : '';
         html.push(filterTreeNode('paper', node.id, name, depth, (node.ids ?? []).length, { leaf: true, actions }));
       }
     }
@@ -6603,7 +6609,14 @@
       const data = state.filterTrees.papers;
       if (!data) { body.innerHTML = '<p class="filter-tree-empty">精品试卷读取中…</p>'; return; }
       const nodes = data.paperTree?.nodes ?? [];
-      const html = [`<div class="tree-tools"><button type="button" data-paper-action="new-folder">＋ 新建文件夹</button><button type="button" data-paper-action="save-cart">＋ 从试题栏建卷${pgCartBadgeHtml()}</button><button type="button" data-paper-action="import">导入导出工程</button><button type="button" data-paper-action="select-all-papers">勾选全部试卷</button><button type="button" data-paper-action="batch-move" id="paper-batch-move">⇥ 批量移动${state.paperChecked.size ? `（${state.paperChecked.size}）` : ''}</button></div>`];
+      const fullTreeTools = !pb4Scoped() || pb4RoleName() === 'admin';
+      const toolsHtml = [
+        pb4FolderTargetable(null) ? '<button type="button" data-paper-action="new-folder">＋ 新建文件夹</button>' : '',
+        `<button type="button" data-paper-action="save-cart">＋ 从试题栏建卷${pgCartBadgeHtml()}</button>`,
+        fullTreeTools ? '<button type="button" data-paper-action="import">导入导出工程</button>' : '',
+        fullTreeTools ? `<button type="button" data-paper-action="select-all-papers">勾选全部试卷</button><button type="button" data-paper-action="batch-move" id="paper-batch-move">⇥ 批量移动${state.paperChecked.size ? `（${state.paperChecked.size}）` : ''}</button>` : ''
+      ].join('');
+      const html = [`<div class="tree-tools">${toolsHtml}</div>`];
       html.push(...paperTreeHtml(nodes, null, term, 1));
       body.innerHTML = nodes.length > 0 || term !== '' ? html.join('') : html.join('') + '<p class="filter-tree-empty">还没有试卷，点上面按钮建一张，或导入现有导出工程</p>';
     } else {
@@ -7159,6 +7172,36 @@
     if (viewport) viewport.scrollTop = 0;
   }
 
+  /* CR-20（M8）：教师个人空间 —— 精品卷写入口门控。节点标注由 v4 响应给出（_pb4Writable/_pb4Target）；
+     纯 v3（无 data-pb4-role）时一律可写，行为逐字不变。 */
+  function pb4Scoped() { return Boolean(document.documentElement.dataset.pb4Role); }
+  function pb4RoleName() { return document.documentElement.dataset.pb4Role || ''; }
+  function pb4NodeWritable(node) { return !pb4Scoped() || Boolean(node && node._pb4Writable === true); }
+  function pb4FolderTargetable(node) {
+    if (!pb4Scoped()) return true;
+    if (!node) return pb4RoleName() === 'admin';
+    return node._pb4Target === true;
+  }
+  function pb4CopyTitle(node, fallback) {
+    if (!pb4Scoped() || pb4NodeWritable(node)) return fallback;
+    return pb4RoleName() === 'teacher' ? '复制到我的试卷' : fallback;
+  }
+  /** 精品卷固定工具条（index.html 静态按钮）按当前文件夹可写性显隐；纯 v3 不处理。 */
+  function pb4SyncPaperToolbar() {
+    if (!pb4Scoped()) return;
+    const gallery = state.paperGallery;
+    const folder = gallery.folder ? pgFolderById(gallery.folder) : null;
+    const canCreate = pb4FolderTargetable(folder);
+    document.querySelectorAll('.pg-bar-actions [data-pg-action="new-folder"], .pg-bar-actions [data-pg-action="new-paper"]').forEach((btn) => {
+      btn.style.display = canCreate ? '' : 'none';
+    });
+    const importBtn = document.querySelector('.pg-bar-actions [data-pg-action="import"]');
+    if (importBtn) importBtn.style.display = pb4RoleName() === 'admin' ? '' : 'none';
+    document.querySelectorAll('.pg-bar-actions [data-pg-action="import"], .pg-bar-actions [data-pg-action="new-folder"], .pg-bar-actions [data-pg-action="new-paper"]').forEach((btn) => {
+      if (btn.style.display === 'none') btn.disabled = true; else btn.disabled = false;
+    });
+  }
+
   function pgTreeHtml(nodes, parent, term, depth, stack = new Set()) {
     const html = [];
     const folderList = nodes
@@ -7169,11 +7212,11 @@
       const key = `pgFolder:${node.id}`;
       const expanded = term !== '' || state.filterTreeExpanded.has(key);
       const id = escapeHtml(node.id);
+      const treeWritable = pb4NodeWritable(node);
       const actions = `<span class="pg-tree-actions">
-        <button type="button" data-pg-action="edit-folder" data-pg-id="${id}" title="编辑文件夹">✎</button>
-        <button type="button" data-pg-action="copy" data-pg-id="${id}" title="深复制文件夹">⧉</button>
-        <button type="button" data-pg-action="move" data-pg-id="${id}" title="移动到文件夹">⇥</button>
-        <button type="button" data-pg-action="delete" data-pg-id="${id}" title="删除文件夹">×</button>
+        ${treeWritable ? `<button type="button" data-pg-action="edit-folder" data-pg-id="${id}" title="编辑文件夹">✎</button>` : ''}
+        ${node.space ? '' : `<button type="button" data-pg-action="copy" data-pg-id="${id}" title="${pb4CopyTitle(node, '深复制文件夹')}">⧉</button>`}
+        ${treeWritable ? `<button type="button" data-pg-action="move" data-pg-id="${id}" title="移动到文件夹">⇥</button><button type="button" data-pg-action="delete" data-pg-id="${id}" title="删除文件夹">×</button>` : ''}
       </span>`;
       html.push(`<div class="pg-tree-row${state.paperGallery.folder === node.id ? ' is-active' : ''}" data-pg-folder="${id}" style="--pg-depth:${depth}">
         <button type="button" class="pg-tree-toggle" data-pg-toggle="${escapeHtml(key)}" title="展开/折叠">${expanded ? '▾' : '▸'}</button>
@@ -7202,7 +7245,7 @@
     const html = [`<div class="pg-tree-row${gallery.folder === '' ? ' is-active' : ''}" data-pg-folder=""><span class="pg-tree-label">📚 全部试卷（${pgPaperNodes().length}）</span></div>`, ...rows];
     if (term !== '') {
       if (rows.length === 0) html.push('<p class="pg-empty">没有匹配的文件夹</p>');
-    } else {
+    } else if (pb4FolderTargetable(gallery.folder ? pgFolderById(gallery.folder) : null)) {
       html.push('<button type="button" class="pg-tree-new" data-pg-action="new-folder" title="在当前层级新建文件夹"><span aria-hidden="true">＋</span><span>新建文件夹</span></button>');
     }
     holder.innerHTML = html.join('');
@@ -7265,11 +7308,11 @@
         <button class="btn btn--ghost btn--sm" type="button" data-pg-action="open" data-pg-id="${id}">查看详情</button>
         <button class="btn btn--ghost btn--sm" type="button" data-pg-action="download" data-pg-id="${id}" title="复用 build 生成工程 + PDF，不进试题栏">下载</button>
         <button class="btn btn--ghost btn--sm" type="button" data-pg-action="add-all" data-pg-id="${id}">全部加入试题栏</button>
-        <button class="btn btn--ghost btn--sm" type="button" data-pg-action="edit" data-pg-id="${id}" title="编辑试卷信息">试卷信息</button>
-        <button class="btn btn--ghost btn--sm" type="button" data-pg-action="copy" data-pg-id="${id}" title="深复制并递增命名">复制</button>
-        <button class="btn btn--ghost btn--sm" type="button" data-pg-action="move" data-pg-id="${id}" title="移动到文件夹">⇥</button>
+        ${pb4NodeWritable(node) ? `<button class="btn btn--ghost btn--sm" type="button" data-pg-action="edit" data-pg-id="${id}" title="编辑试卷信息">试卷信息</button>` : ''}
+        <button class="btn btn--ghost btn--sm" type="button" data-pg-action="copy" data-pg-id="${id}" title="${pb4CopyTitle(node, '深复制并递增命名')}">${pb4Scoped() && !pb4NodeWritable(node) ? '复制到我的试卷' : '复制'}</button>
+        ${pb4NodeWritable(node) ? `<button class="btn btn--ghost btn--sm" type="button" data-pg-action="move" data-pg-id="${id}" title="移动到文件夹">⇥</button>` : ''}
         <button class="btn btn--ghost btn--sm" type="button" disabled title="分析试卷接口预留">分析</button>
-        <button class="btn btn--ghost btn--sm" type="button" data-pg-action="delete" data-pg-id="${id}" title="删除试卷">×</button>
+        ${pb4NodeWritable(node) ? `<button class="btn btn--ghost btn--sm" type="button" data-pg-action="delete" data-pg-id="${id}" title="删除试卷">×</button>` : ''}
       </div>
     </article>`;
   }
@@ -7298,11 +7341,12 @@
       </div>
       <div class="pg-book-actions">
         <button type="button" data-pg-action="open" data-pg-id="${id}" title="查看详情" aria-label="查看详情"><svg class="icon"><use href="#i-eye"></use></svg></button>
+        ${typeof window.PB4PaperFavBtnHtml === 'function' ? window.PB4PaperFavBtnHtml(node, 'icon') : ''}
         <button type="button" data-pg-action="add-all" data-pg-id="${id}" title="全部加入试题栏" aria-label="全部加入试题栏"><svg class="icon"><use href="#i-plus"></use></svg></button>
-        <button type="button" data-pg-action="edit" data-pg-id="${id}" title="试卷信息" aria-label="试卷信息"><svg class="icon"><use href="#i-pen"></use></svg></button>
-        <button type="button" data-pg-action="copy" data-pg-id="${id}" title="复制试卷" aria-label="复制试卷"><svg class="icon"><use href="#i-doc"></use></svg></button>
-        <button type="button" data-pg-action="move" data-pg-id="${id}" title="移动到文件夹" aria-label="移动到文件夹"><svg class="icon"><use href="#i-folder"></use></svg></button>
-        <button type="button" data-pg-action="delete" data-pg-id="${id}" title="删除试卷" aria-label="删除试卷"><svg class="icon"><use href="#i-trash"></use></svg></button>
+        ${pb4NodeWritable(node) ? `<button type="button" data-pg-action="edit" data-pg-id="${id}" title="试卷信息" aria-label="试卷信息"><svg class="icon"><use href="#i-pen"></use></svg></button>` : ''}
+        <button type="button" data-pg-action="copy" data-pg-id="${id}" title="${pb4CopyTitle(node, '复制试卷')}" aria-label="${pb4CopyTitle(node, '复制试卷')}"><svg class="icon"><use href="#i-doc"></use></svg></button>
+        ${pb4NodeWritable(node) ? `<button type="button" data-pg-action="move" data-pg-id="${id}" title="移动到文件夹" aria-label="移动到文件夹"><svg class="icon"><use href="#i-folder"></use></svg></button>
+        <button type="button" data-pg-action="delete" data-pg-id="${id}" title="删除试卷" aria-label="删除试卷"><svg class="icon"><use href="#i-trash"></use></svg></button>` : ''}
       </div>
     </article>`;
   }
@@ -7399,7 +7443,7 @@
     if (papersCount) papersCount.textContent = search !== '' ? `匹配 ${total} 套` : `${total} 套`;
     renderPaperPager(total);
     // 新建试卷入口：与文件夹区「新建文件夹」同款虚线书卡，固定在当前页书封末尾（搜索态不显示，避免误以为建在搜索结果里）
-    const newPaperCard = search === ''
+    const newPaperCard = search === '' && pb4FolderTargetable(gallery.folder ? pgFolderById(gallery.folder) : null)
       ? '<button type="button" class="pg-book-new pg-book-new--paper" data-pg-action="new-paper" title="在当前文件夹新建试卷" aria-label="新建试卷"><span class="pg-book-new-plus" aria-hidden="true">＋</span><span class="pg-book-new-label">新建试卷</span></button>'
       : '';
     if (total === 0) {
@@ -7482,7 +7526,9 @@
       return;
     }
     showSection(true);
-    const newFolderCard = `<button type="button" class="pg-book-new" data-pg-action="new-folder" title="在当前层级新建文件夹" aria-label="新建文件夹"><span class="pg-book-new-plus" aria-hidden="true">＋</span><span class="pg-book-new-label">新建文件夹</span></button>`;
+    const newFolderCard = pb4FolderTargetable(gallery.folder ? pgFolderById(gallery.folder) : null)
+      ? `<button type="button" class="pg-book-new" data-pg-action="new-folder" title="在当前层级新建文件夹" aria-label="新建文件夹"><span class="pg-book-new-plus" aria-hidden="true">＋</span><span class="pg-book-new-label">新建文件夹</span></button>`
+      : '';
     const bookHtml = folders.map((node, index) => {
       const stats = pgFolderStats(node.id);
       const color = pgFolderColor(node);
@@ -7493,21 +7539,23 @@
         ...(stats.folders > 0 ? [`<span>${stats.folders} 个文件夹</span>`] : []),
         `<span>${stats.papers} 套试卷</span>`
       ].join('');
-      return `<article class="pg-book" data-pg-book="${id}" data-pg-parent="${escapeHtml(node.parent ?? '')}" style="--pg-book-color:${color}"${draggable}>
+      const folderWritable = pb4NodeWritable(node);
+      const displayName = node.space && node._pb4OwnerName ? `${String(node.name ?? '')} · ${String(node._pb4OwnerName)}` : String(node.name ?? '');
+      return `<article class="pg-book${node.space ? ' pg-book--space' : ''}${pb4Scoped() && !folderWritable ? ' pg-book--readonly' : ''}" data-pg-book="${id}" data-pg-parent="${escapeHtml(node.parent ?? '')}"${node.space ? ' data-pg-space="1"' : ''} style="--pg-book-color:${color}"${draggable}>
         <span class="pg-book-seq">${String(index + 1).padStart(2, '0')}</span>
         <div class="pg-book-main" data-pg-folder="${id}" role="button" tabindex="0" title="打开文件夹">
           <div class="pg-book-initial"><span class="pg-book-num">${stats.questions}</span><span class="pg-book-unit">题</span></div>
           <div class="pg-book-info">
-            <div class="pg-book-title" title="${escapeHtml(node.name)}">${escapeHtml(node.name)}</div>
+            <div class="pg-book-title" title="${escapeHtml(displayName)}">${node.space ? '🔒 ' : ''}${escapeHtml(displayName)}</div>
             <div class="pg-book-meta">${meta}</div>
           </div>
           ${note ? `<div class="pg-book-note" title="${escapeHtml(note)}">${escapeHtml(note)}</div>` : ''}
         </div>
         <div class="pg-book-actions">
-          <button type="button" data-pg-action="edit-folder" data-pg-id="${id}" title="编辑文件夹元数据">✎</button>
-          <button type="button" data-pg-action="copy" data-pg-id="${id}" title="深复制文件夹（含内容）">⧉</button>
-          <button type="button" data-pg-action="move" data-pg-id="${id}" title="移动到文件夹">⇥</button>
-          <button type="button" data-pg-action="delete" data-pg-id="${id}" title="删除文件夹">×</button>
+          ${folderWritable ? `<button type="button" data-pg-action="edit-folder" data-pg-id="${id}" title="编辑文件夹元数据">✎</button>` : ''}
+          ${node.space ? '' : `<button type="button" data-pg-action="copy" data-pg-id="${id}" title="${pb4CopyTitle(node, '深复制文件夹（含内容）')}" aria-label="${pb4CopyTitle(node, '深复制文件夹（含内容）')}">⧉</button>`}
+          ${folderWritable ? `<button type="button" data-pg-action="move" data-pg-id="${id}" title="移动到文件夹">⇥</button>
+          <button type="button" data-pg-action="delete" data-pg-id="${id}" title="删除文件夹">×</button>` : ''}
         </div>
       </article>`;
     }).join('');
@@ -7550,6 +7598,7 @@
     renderPaperShelfFolders();
     renderPaperList();
     renderPaperDetail();
+    pb4SyncPaperToolbar();
     pgSyncCartButtons();
     if (pgPicker.open) pgPickerPosition();
   }
@@ -8878,6 +8927,8 @@
     const appendDisabled = cartExtra === 0;
     const appendTitle = state.cart.size === 0 ? '试题栏为空' : cartExtra === 0 ? '试题栏题目都已在这张卷里' : `把试题栏里尚未在本卷的 ${cartExtra} 道题追加到卷末`;
     const escId = escapeHtml(node.id);
+    const detailWritable = pb4NodeWritable(node);
+    const detailCopyLabel = pb4Scoped() && !detailWritable ? '复制到我的试卷' : '复制试卷';
     const activeBatch = JOB ? JOB.findActive('solve-batch', (task) => task.context?.paperId === node.id || task.job?.paperId === node.id) : null;
     const texts = detail.texts ?? {};
     const missingAnalysis = detail.loading ? 0 : (detail.items ?? []).filter((item) => !questionHasAnalysis(item, { texts })).length;
@@ -8890,8 +8941,9 @@
       <div class="pg-da-row pg-da-row--main">
         <div class="pg-da-group">
           ${typeof window.__pb4PublishBtnHtml === 'function' ? window.__pb4PublishBtnHtml(node) : ''}
+          ${typeof window.PB4PaperFavBtnHtml === 'function' ? window.PB4PaperFavBtnHtml(node, 'text') : ''}
           <button class="btn btn--primary btn--sm" type="button" data-pg-action="download" data-pg-id="${escId}" title="下载整卷（工程 + PDF）">下载整卷</button>
-          <button class="btn btn--ghost btn--sm" type="button" data-pg-action="add-items" data-pg-id="${escId}" title="从题库选题加入本卷，不写入试题栏">＋ 添加题目</button>
+          ${detailWritable ? `<button class="btn btn--ghost btn--sm" type="button" data-pg-action="add-items" data-pg-id="${escId}" title="从题库选题加入本卷，不写入试题栏">＋ 添加题目</button>` : ''}
           ${solveBatchHtml}
           <div class="pg-da-menu">
             <button class="btn btn--ghost btn--sm pg-da-menu-btn" type="button" data-pg-menu-toggle="cart" aria-haspopup="menu" aria-expanded="false">加入试题栏 <span aria-hidden="true">▾</span></button>
@@ -8900,16 +8952,16 @@
               <button class="pg-da-menu-item" type="button" role="menuitem" data-pg-action="append-cart" data-pg-id="${escId}"${appendDisabled ? ' disabled' : ''} title="${escapeHtml(appendTitle)}">从试题栏追加题目（${cartExtra}）</button>
             </div>
           </div>
-          <button class="btn btn--ghost btn--sm" type="button" data-pg-action="edit" data-pg-id="${escId}" title="编辑试卷信息">试卷信息</button>
+          ${detailWritable ? `<button class="btn btn--ghost btn--sm" type="button" data-pg-action="edit" data-pg-id="${escId}" title="编辑试卷信息">试卷信息</button>` : ''}
         </div>
         <div class="pg-da-menu pg-da-menu--right">
           <button class="btn btn--ghost btn--sm pg-da-menu-btn" type="button" data-pg-menu-toggle="more" aria-haspopup="menu" aria-expanded="false">更多 <span aria-hidden="true">▾</span></button>
           <div class="pg-da-menu-panel" data-pg-menu-panel="more" role="menu" hidden>
-            <button class="pg-da-menu-item" type="button" role="menuitem" data-pg-action="copy" data-pg-id="${escId}">复制试卷</button>
-            <button class="pg-da-menu-item" type="button" role="menuitem" data-pg-action="move" data-pg-id="${escId}">移动到文件夹</button>
-            ${!detail.loading && missingCount > 0 ? `<button class="pg-da-menu-item" type="button" role="menuitem" data-pg-action="clean-missing" data-pg-id="${escId}" title="从试卷中移除题库里已不存在的题号">清理缺失题（${missingCount}）</button>` : ''}
+            <button class="pg-da-menu-item" type="button" role="menuitem" data-pg-action="copy" data-pg-id="${escId}">${detailCopyLabel}</button>
+            ${detailWritable ? `<button class="pg-da-menu-item" type="button" role="menuitem" data-pg-action="move" data-pg-id="${escId}">移动到文件夹</button>` : ''}
+            ${detailWritable && !detail.loading && missingCount > 0 ? `<button class="pg-da-menu-item" type="button" role="menuitem" data-pg-action="clean-missing" data-pg-id="${escId}" title="从试卷中移除题库里已不存在的题号">清理缺失题（${missingCount}）</button>` : ''}
             <button class="pg-da-menu-item" type="button" role="menuitem" disabled title="分析试卷接口预留">分析试卷</button>
-            <button class="pg-da-menu-item pg-da-menu-item--danger" type="button" role="menuitem" data-pg-action="delete" data-pg-id="${escId}">删除试卷</button>
+            ${detailWritable ? `<button class="pg-da-menu-item pg-da-menu-item--danger" type="button" role="menuitem" data-pg-action="delete" data-pg-id="${escId}">删除试卷</button>` : ''}
           </div>
         </div>
       </div>
@@ -8985,7 +9037,7 @@
     const hasAnswer = questionHasAnswer(item, { texts: state.paperGallery.detail?.texts ?? {} });
     const answer = `<span class="pg-simple-answer ${hasAnswer ? 'is-yes' : 'is-no'}" title="${hasAnswer ? '题干原文含答案/解析内容' : '题干原文没有答案/解析内容'}">${hasAnswer ? '有答案' : '无答案'}</span>`;
     const source = item.source ? `<span class="pg-simple-source">${escapeHtml(item.source)}</span>` : '';
-    const remove = opts.toolsScope === 'order'
+    const remove = opts.toolsScope === 'order' && opts.writable !== false
       ? `<button type="button" class="btn btn--ghost btn--sm" data-pg-item-action="remove" data-pg-item-id="${id}" title="从试卷移除（不删题库）">移除</button>`
       : '';
     const full = String(item.excerpt || item.title || item.id || '').replace(/\s+/g, ' ').trim();
@@ -8997,9 +9049,9 @@
         <div class="pg-simple-sub"><span class="tag tag--type">${escapeHtml(typeLabel)}</span>${diff}${answer}<span class="pg-simple-id">${id}</span>${source}</div>
       </div>
       <div class="pg-simple-ops">
-        <button type="button" class="btn btn--ghost btn--sm" data-pg-item-action="up" data-pg-item-id="${id}"${opts.canUp ? '' : ' disabled'} title="上移">↑</button>
+        ${opts.writable === false ? '' : `<button type="button" class="btn btn--ghost btn--sm" data-pg-item-action="up" data-pg-item-id="${id}"${opts.canUp ? '' : ' disabled'} title="上移">↑</button>
         <button type="button" class="btn btn--ghost btn--sm" data-pg-item-action="down" data-pg-item-id="${id}"${opts.canDown ? '' : ' disabled'} title="下移">↓</button>
-        ${remove}
+        ${remove}`}
       </div>
     </div>`;
   }
@@ -9015,27 +9067,30 @@
       <div class="pg-detail-chips">${pgMetaChips(node) || '<span class="pg-chip">未标注元数据</span>'}</div>
       <div class="pg-detail-meta"><span>题数 ${idCount}${detail.loading ? '' : `（缺失 ${missingCount}）`}</span><span>更新 ${escapeHtml(String(node.updatedAt ?? '').slice(0, 10) || '—')}</span><span>${node.origin === 'export' ? '导出工程' : '手工建卷'}</span></div>`;
     const actionsHtml = pgDetailActionsHtml(detail, node);
+    const detailWritable = pb4NodeWritable(node);
     let listHtml = '';
     if (detail.loading) {
       listHtml = '<p class="pg-empty">正在读取整卷题目…</p>';
     } else if (detail.items.length === 0) {
-      listHtml = `<div class="pg-empty"><strong>这张卷子还没有题目</strong><p>${detail.error ? escapeHtml(detail.error) : '点下方按钮从题库选题加入本卷；也可以从试题栏建卷后再加题。'}</p><button class="btn btn--primary btn--sm" type="button" data-pg-action="add-items" data-pg-id="${escapeHtml(node.id)}">＋ 从题库添加题目</button></div>`;
+      listHtml = `<div class="pg-empty"><strong>这张卷子还没有题目</strong><p>${detail.error ? escapeHtml(detail.error) : '点下方按钮从题库选题加入本卷；也可以从试题栏建卷后再加题。'}</p>${detailWritable ? `<button class="btn btn--primary btn--sm" type="button" data-pg-action="add-items" data-pg-id="${escapeHtml(node.id)}">＋ 从题库添加题目</button>` : ''}</div>`;
     } else {
       const ctx = paperDetailCtx();
       const allIds = Array.isArray(node.ids) ? node.ids : [];
       const renderItem = (item, label, opts = {}) => {
         try {
           if (simple) {
-            return pgSimpleItemHtml(item, label, opts);
+            return pgSimpleItemHtml(item, label, Object.assign({}, opts, { writable: detailWritable }));
           }
           const prefix = label === null ? '' : `<div class="pg-detail-seq">${escapeHtml(String(label))}</div>`;
           const toolsScope = opts.toolsScope === 'type' ? 'type' : 'order';
           const canUp = opts.canUp === true;
           const canDown = opts.canDown === true;
-          const removeBtn = toolsScope === 'order'
+          const removeBtn = toolsScope === 'order' && detailWritable
             ? `<button type="button" class="btn btn--ghost btn--sm" data-pg-item-action="remove" data-pg-item-id="${escapeHtml(item.id)}" title="从试卷移除（不删题库）">移除</button>`
             : '';
-          const tools = `<div class="pg-item-tools"><button type="button" class="btn btn--ghost btn--sm" data-pg-item-action="up" data-pg-item-id="${escapeHtml(item.id)}"${canUp ? '' : ' disabled'} title="上移">↑</button><button type="button" class="btn btn--ghost btn--sm" data-pg-item-action="down" data-pg-item-id="${escapeHtml(item.id)}"${canDown ? '' : ' disabled'} title="下移">↓</button>${removeBtn}</div>`;
+          const tools = detailWritable
+            ? `<div class="pg-item-tools"><button type="button" class="btn btn--ghost btn--sm" data-pg-item-action="up" data-pg-item-id="${escapeHtml(item.id)}"${canUp ? '' : ' disabled'} title="上移">↑</button><button type="button" class="btn btn--ghost btn--sm" data-pg-item-action="down" data-pg-item-id="${escapeHtml(item.id)}"${canDown ? '' : ' disabled'} title="下移">↓</button>${removeBtn}</div>`
+            : '';
           const head = `<div class="pg-item-head">${prefix}${tools}</div>`;
           return `<div class="pg-detail-order-item" data-pg-item="${escapeHtml(item.id)}">${head}${renderQuestionCard(item, ctx)}</div>`;
         } catch (error) {
@@ -16386,6 +16441,17 @@
     },
     hasAnswer(item, texts) { try { return questionHasAnswer(item, { texts: texts || {} }); } catch { return false; } },
     shortOf(item) { try { return shortOf(item); } catch { return String(item?.excerpt || item?.title || item?.id || ''); } },
+    /** M8：收藏融合页复用完整题库题卡（含收藏/纠错/加入试题栏；接全局 state.cart） */
+    card(item) {
+      try { return renderQuestionCard(item); }
+      catch (error) { console.error('render favorite card failed', item && item.id, error); return ''; }
+    },
+    toggleCartItem(item) {
+      try {
+        if (item && !state.cart.has(item.id)) state.cartData.set(item.id, item);
+        toggleCart(item.id);
+      } catch { /* ignore */ }
+    },
     /** 考试阅卷·卷卡页右栏「当前试卷详情」复用精品卷详情题卡（只读，无试题栏/编辑操作）。 */
     paperCard(item, options = {}) {
       try {

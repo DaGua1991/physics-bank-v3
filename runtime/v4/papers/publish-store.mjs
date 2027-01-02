@@ -1,15 +1,12 @@
 /**
- * 精品卷发布存储（M4）：读写 <DataRoot>/工具箱/试卷/papers.json 的节点 `publish` 字段。
+ * 精品卷发布存储（M4→M8）：读写 <DataRoot>/工具箱/试卷/papers.json 的节点 `publish` 字段。
  * 原则：
  *   - 不新建库、不搬文件；v3 的节点字段原样保留，只加 `publish`（v3 写回时未知键保留，互不破坏）。
- *   - 写前 .bak、原子写（tmp→rename）、写后 JSON 复验；失败从 .bak 还原。
- *   - 进程内互斥串行（与 v3 papers.mjs 的写窗口尽量错开；极端竞态在方案 R1 已记录）。
+ *   - 读写/互斥复用 papers-store.mjs（与教师空间 store 共用串行锁、.bak、原子写、写后复验）。
+ *   - M8 归属：教师只能发布/更新「本人空间」（ownerId===自己 或 历史本人发布）内的卷。
  */
-import fs from 'node:fs';
-import path from 'node:path';
-
-import { createMutex } from '../http/mutex.mjs';
-import { writeAtomicJson } from '../util/atomic.mjs';
+import { createPapersStore } from './papers-store.mjs';
+import { ownerIdOfNode } from './space.mjs';
 import { resolveAnswerVisible } from '../authz/projection.mjs';
 
 const OVERRIDES = new Set(['inherit', 'allow', 'deny']);
@@ -27,47 +24,15 @@ export class PublishError extends Error {
 
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-export function createPublishStore({ dataRoot, accounts, audit = null, log = () => {}, now = () => new Date() }) {
-    const file = path.join(dataRoot, '工具箱', '试卷', 'papers.json');
-    const mutex = createMutex();
-
-    function emptyStore() {
-        return { version: 1, paperTree: { nodes: [] }, sourceGroups: {} };
-    }
-
-    /** 读 papers.json：文件不存在 → 空库；损坏 → 抛错（写操作绝不覆盖坏文件）。 */
-    function readStoreStrict() {
-        if (!fs.existsSync(file)) return emptyStore();
-        let parsed;
-        try {
-            parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-        } catch (error) {
-            throw new PublishError(500, 'PUBLISH_STORE_BROKEN', `papers.json 解析失败，已停止写入：${String(error?.message ?? error)}`);
-        }
-        if (!isPlainObject(parsed) || !isPlainObject(parsed.paperTree) || !Array.isArray(parsed.paperTree.nodes)) {
-            throw new PublishError(500, 'PUBLISH_STORE_BROKEN', 'papers.json 结构异常（缺少 paperTree.nodes），已停止写入');
-        }
-        return parsed;
-    }
-
-    /** 原子写 + 写前 .bak（writeAtomicJson 的 backup）+ 写后复验；复验失败从 .bak 还原。 */
-    function writeStoreChecked(next) {
-        const nodeCount = next.paperTree.nodes.length;
-        try {
-            writeAtomicJson(file, next, { mode: 0o644, backup: true });
-            const check = JSON.parse(fs.readFileSync(file, 'utf8'));
-            if (!isPlainObject(check) || !isPlainObject(check.paperTree) || !Array.isArray(check.paperTree.nodes)) {
-                throw new Error('复验失败：结构异常');
-            }
-            if (check.paperTree.nodes.length !== nodeCount) throw new Error('复验失败：节点数与写入不一致');
-        } catch (error) {
-            try {
-                if (fs.existsSync(`${file}.bak`)) fs.copyFileSync(`${file}.bak`, file);
-            } catch { /* 还原失败也只记录 */ }
-            log(`[v4-publish] 写回失败：${String(error?.message ?? error)}`);
-            throw new PublishError(500, 'PUBLISH_WRITE_FAILED', `写回 papers.json 失败，已尝试从 .bak 还原：${String(error?.message ?? error)}`);
-        }
-    }
+export function createPublishStore({ dataRoot, papersStore = null, accounts, audit = null, log = () => {}, now = () => new Date() }) {
+    const ps = papersStore ?? createPapersStore({
+        dataRoot, log,
+        makeError: (status, code, message) => new PublishError(status, code, message)
+    });
+    const file = ps.file;
+    const readStoreStrict = () => ps.readStoreStrict();
+    const writeStoreChecked = (next) => ps.writeStoreChecked(next);
+    const mutex = { run: (fn) => ps.run(fn) };
 
     function findPaper(store, paperId) {
         const node = store.paperTree.nodes.find((entry) => entry && entry.id === paperId);
@@ -158,6 +123,14 @@ export function createPublishStore({ dataRoot, accounts, audit = null, log = () 
             const existing = isPlainObject(node.publish) ? node.publish : null;
             const already = isPublished(node);
             if (already) ensurePublisher(actor, node);
+            // M8：教师在本人空间外只能管理"历史本人发布"（更新/撤回），不能新发布公共域或他人空间的卷
+            if (actor.role === 'teacher') {
+                const inOwnSpace = ownerIdOfNode(store.paperTree.nodes, node) === actor.id;
+                const ownHistorical = already && existing && existing.publishedBy === actor.id;
+                if (!inOwnSpace && !ownHistorical) {
+                    throw new PublishError(403, 'OUT_OF_SPACE', '只能发布「我的试卷」里的试卷；公共精品卷请联系管理员发布');
+                }
+            }
             // 发布身份：首次发布 = 当前操作者；更新发布 = 原发布人（admin 代管不改归属，校验仍按原发布人）
             const ownerUser = already ? accounts.getById(existing.publishedBy) : actor;
             const owner = { id: already ? existing.publishedBy : actor.id, role: ownerUser && ownerUser.role === 'teacher' ? 'teacher' : 'admin' };

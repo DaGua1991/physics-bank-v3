@@ -45,6 +45,7 @@
             if (!res.ok) { toast(UI.errorMessage(res, '收藏操作失败'), 'error'); return; }
             if (active) favSet.delete(qid); else favSet.add(qid);
             applyFavButtons();
+            try { document.dispatchEvent(new CustomEvent('pb4:favorites-changed', { detail: { qid: qid, active: !active } })); } catch (e) { /* ignore */ }
             toast(active ? ('已取消收藏 ' + qid) : ('已收藏 ' + qid + '（可在左下角菜单 → 我的收藏 查看）'), 'success');
         }).catch(function () { toast('网络异常，请稍后重试', 'error'); });
     }
@@ -386,87 +387,481 @@
         }
     });
 
-    /* ------------------------------------------------------------------ 我的收藏（全角色） */
+    /* ------------------------------------------------------------------ 我的收藏（学生：题目收藏；教师/管理员：题目+试卷融合页） */
+
+    function roleOfUser() {
+        return (UI.state.user && UI.state.user.role)
+            || (window.PB4Auth && window.PB4Auth.user && (window.PB4Auth.user() || {}).role) || '';
+    }
+
+    function meUser() {
+        return (window.PB4Auth && window.PB4Auth.user && window.PB4Auth.user()) || UI.state.user || {};
+    }
+
+    /* v3 精品卷 nodes 小客户端（写请求的 CSRF 由 v4-auth 的 fetch 包装自动注入） */
+    function v3Request(method, url, body) {
+        var init = { method: method, credentials: 'same-origin', headers: { accept: 'application/json' } };
+        if (body !== undefined) {
+            init.headers['content-type'] = 'application/json';
+            init.body = JSON.stringify(body);
+        }
+        return fetch(url, init).then(function (res) {
+            return res.text().then(function (text) {
+                var json = null;
+                try { json = text ? JSON.parse(text) : null; } catch (e) { json = null; }
+                return { ok: res.ok, status: res.status, json: json };
+            });
+        });
+    }
+
+    function v3Error(res, fallback) {
+        if (res && res.json) {
+            if (typeof res.json.error === 'string' && res.json.error) return res.json.error;
+            if (res.json.error && res.json.error.message) return res.json.error.message;
+            if (typeof res.json.message === 'string' && res.json.message) return res.json.message;
+        }
+        return fallback || ('请求失败（' + (res && res.status) + '）');
+    }
+
+    /** 学生 / 回退：仅题目收藏（按题号收藏 + 列表） */
+    function mountSimpleFavorites(container) {
+        var page = 1;
+        var listBox = el('div', { class: 'v4-list' });
+        var qInput = el('input', { class: 'v4-input', type: 'text', placeholder: '题目编号（如 PHY-2027-0001）', maxlength: '40' });
+        var addBtn = el('button', { type: 'button', class: 'v4-btn v4-btn--primary' }, '收藏');
+
+        addBtn.addEventListener('click', function () {
+            var qid = qInput.value.trim();
+            if (!qid) { toast('请填写题目编号', 'error'); return; }
+            api('/me/favorites/' + encodeURIComponent(qid), { method: 'PUT' }).then(function (res) {
+                if (!res.ok) { toast(UI.errorMessage(res, '收藏失败'), 'error'); return; }
+                if (favSet) { favSet.add(qid); applyFavButtons(); } else { ensureFavs(); }
+                toast('已收藏 ' + qid, 'success');
+                qInput.value = '';
+                page = 1;
+                reload();
+            });
+        });
+
+        container.appendChild(el('section', { class: 'v4-card' }, [
+            el('div', { class: 'v4-card-head' }, [
+                el('h3', { class: 'v4-section-title', text: '按题号收藏' }),
+                el('span', { class: 'v4-hint', text: '也可以在题库列表 / 试卷详情的题卡上点「☆ 收藏」' })
+            ]),
+            el('div', { class: 'v4-form-row v4-form-row--inline' }, [qInput, addBtn])
+        ]));
+        container.appendChild(el('section', { class: 'v4-card' }, [listBox]));
+
+        function reload() { void loadList(); }
+
+        function loadList() {
+            listBox.replaceChildren(el('p', { class: 'v4-hint' }, '加载中…'));
+            api('/me/favorites?page=' + page + '&pageSize=20').then(function (res) {
+                if (!res.ok || !res.json || res.json.ok !== true) {
+                    listBox.replaceChildren(el('p', { class: 'v4-text v4-text--error' }, UI.errorMessage(res, '收藏加载失败')));
+                    return;
+                }
+                var data = res.json.data;
+                listBox.replaceChildren();
+                if (!data.items || data.items.length === 0) {
+                    listBox.appendChild(el('p', { class: 'v4-empty' }, '还没有收藏。在题库列表或试卷详情的题卡上点「☆ 收藏」即可；也可以在上面按题号收藏。'));
+                }
+                (data.items || []).forEach(function (item) {
+                    var excerpt = String(item.excerpt || '').length > 160 ? String(item.excerpt).slice(0, 160) + '…' : (item.excerpt || '');
+                    listBox.appendChild(el('div', { class: 'v4-row' }, [
+                        el('div', { class: 'v4-row-head' }, [
+                            el('span', { class: 'v4-row-title', text: item.id }),
+                            el('span', { class: 'v4-hint', text: (item.type || '') + (item.track ? ' · ' + item.track : '') + ' · 收藏于 ' + fmtTime(item.favoritedAt) }),
+                            el('span', { class: 'v4-row-actions' }, [
+                                el('button', {
+                                    type: 'button', class: 'v4-btn v4-btn--danger v4-btn--sm',
+                                    onclick: function () {
+                                        api('/me/favorites/' + encodeURIComponent(item.id), { method: 'DELETE' }).then(function (res) {
+                                            if (!res.ok) { toast(UI.errorMessage(res, '取消收藏失败'), 'error'); return; }
+                                            if (favSet) { favSet.delete(item.id); applyFavButtons(); }
+                                            toast('已取消收藏 ' + item.id, 'success');
+                                            reload();
+                                        });
+                                    }
+                                }, '取消收藏')
+                            ])
+                        ]),
+                        excerpt ? el('div', { class: 'v4-row-note', text: excerpt }) : null
+                    ]));
+                });
+                if (data.missing && data.missing.length > 0) {
+                    listBox.appendChild(el('p', { class: 'v4-hint' }, '部分收藏的题目已不存在：' + data.missing.join('、')));
+                }
+            }).catch(function (error) {
+                listBox.replaceChildren(el('p', { class: 'v4-text v4-text--error' }, '收藏加载失败：' + error.message));
+            });
+        }
+
+        void loadList();
+    }
+
+    /** 教师 / 管理员：融合收藏页（题目收藏 + 试卷收藏，导航卡切换） */
+    function mountFusedFavorites(container) {
+        var PB3 = window.__pbQuestionRender;
+        var role = roleOfUser();
+        var isTeacher = role === 'teacher';
+        var isAdmin = role === 'admin';
+        var active = 'questions';
+        var counts = { q: null, p: null };
+        var stateQ = { page: 1, pageSize: 20, total: 0, pages: 1, items: [] };
+        var stateP = { page: 1, pageSize: 20, total: 0, pages: 1, items: [], missing: [] };
+
+        var navBox = el('div', { class: 'v4-fav-nav', role: 'tablist', 'aria-label': '收藏分类' });
+        var bodyBox = el('div', { class: 'v4-fav-body' });
+
+        container.appendChild(el('p', { class: 'v4-hint v4-fav-note' }, '收藏只记录题号 / 卷号引用，不复制题目与试卷；取消收藏不影响原题原卷。'));
+        container.appendChild(navBox);
+        container.appendChild(bodyBox);
+
+        function renderNav() {
+            var qCount = counts.q == null ? '—' : String(counts.q);
+            var pCount = counts.p == null ? '—' : String(counts.p);
+            function navCard(kind, label, value, unit, foot, iconText) {
+                return el('button', {
+                    type: 'button', role: 'tab', 'aria-selected': active === kind ? 'true' : 'false',
+                    class: 'v4-stage-card v4-fav-nav-card' + (active === kind ? ' is-active' : ''),
+                    'data-fav-tab': kind,
+                    onclick: function () { switchTab(kind); }
+                }, [
+                    el('div', { class: 'v4-stage-card-head' }, [
+                        el('span', { class: 'v4-stage-card-label', text: label }),
+                        el('span', { class: 'v4-stage-card-icon', 'aria-hidden': 'true', text: iconText })
+                    ]),
+                    el('div', { class: 'v4-stage-card-value' }, [
+                        el('span', { id: 'v4-fav-count-' + kind, text: value }),
+                        el('small', { text: ' ' + unit })
+                    ]),
+                    el('div', { class: 'v4-stage-card-foot', text: foot })
+                ]);
+            }
+            navBox.replaceChildren(
+                navCard('questions', '题目收藏', qCount, '题', '题库式题卡：收藏 / 纠错 / 加入试题栏', '题'),
+                navCard('papers', '试卷收藏', pCount, '套', '精品卷式卡片：打开 / 复制到我的试卷 / 管理', '卷')
+            );
+        }
+
+        function loadCounts() {
+            api('/me/favorites?page=1&pageSize=1').then(function (res) {
+                if (res.ok && res.json && res.json.ok === true) {
+                    counts.q = Number(res.json.data.total) || 0;
+                    renderNav();
+                }
+            }).catch(function () { /* ignore */ });
+            api('/me/paper-favorites?page=1&pageSize=1').then(function (res) {
+                if (res.ok && res.json && res.json.ok === true) {
+                    counts.p = Number(res.json.data.total) || 0;
+                    renderNav();
+                }
+            }).catch(function () { /* ignore */ });
+        }
+
+        function switchTab(kind) {
+            if (kind !== 'questions' && kind !== 'papers') return;
+            active = kind;
+            renderNav();
+            if (active === 'questions') renderQuestionTab();
+            else renderPaperTab();
+        }
+
+        /* ---------------------------- 题目收藏（复用 v3 题卡） ---------------------------- */
+        function renderQuestionTab() {
+            var cards = el('div', { class: 'v4-fav-qcards', id: 'v4-fav-qcards' });
+            var pagerBox = el('div', { class: 'v4-pager-wrap' });
+            bodyBox.replaceChildren(el('div', { class: 'v4-fav-tab' }, [
+                el('div', { class: 'v4-fav-tab-head' }, [
+                    el('span', { class: 'v4-hint', text: '题卡与题库页同源：点「★ 已收藏」取消收藏；「纠错」提交纠错；「加入试题栏」后可到精品卷 →「我的试卷」建卷。' })
+                ]),
+                cards,
+                pagerBox
+            ]));
+
+            cards.addEventListener('click', function (event) {
+                var btn = event.target && event.target.closest ? event.target.closest('[data-cart-toggle]') : null;
+                if (!btn) return;
+                event.preventDefault();
+                event.stopPropagation();
+                var id = btn.getAttribute('data-cart-toggle') || '';
+                var item = null;
+                (stateQ.items || []).forEach(function (it) { if (it && it.id === id) item = it; });
+                if (PB3 && typeof PB3.toggleCartItem === 'function') {
+                    PB3.toggleCartItem(item || { id: id });
+                    var card = btn.closest('.q-card');
+                    if (card && item && typeof PB3.card === 'function') card.outerHTML = PB3.card(item);
+                }
+            });
+
+            function renderCards() {
+                cards.replaceChildren();
+                if (!stateQ.items.length) {
+                    cards.appendChild(el('div', { class: 'v4-card v4-fav-empty' }, [
+                        el('p', { class: 'v4-empty', text: '还没有收藏题目。到题库列表或试卷详情的题卡上点「☆ 收藏」即可。' }),
+                        el('button', { type: 'button', class: 'v4-btn v4-btn--sm', onclick: function () { window.location.hash = '#/bank'; } }, '去题库看看')
+                    ]));
+                    pagerBox.replaceChildren();
+                    return;
+                }
+                cards.innerHTML = stateQ.items.map(function (item) { return PB3.card(item); }).join('');
+                pagerBox.replaceChildren(stateQ.total > stateQ.pageSize ? UI.pager({
+                    page: stateQ.page, pageSize: stateQ.pageSize, total: stateQ.total, pages: stateQ.pages,
+                    sizes: [20, 50],
+                    onPage: function (p) { stateQ.page = p; loadQ(); },
+                    onSize: function (sz) { stateQ.pageSize = sz; stateQ.page = 1; loadQ(); }
+                }) : '');
+            }
+
+            function loadQ() {
+                cards.replaceChildren(el('p', { class: 'v4-hint' }, '加载中…'));
+                api('/me/favorites?page=' + stateQ.page + '&pageSize=' + stateQ.pageSize).then(function (res) {
+                    if (!res.ok || !res.json || res.json.ok !== true) {
+                        cards.replaceChildren(el('p', { class: 'v4-text v4-text--error' }, UI.errorMessage(res, '收藏加载失败')));
+                        return;
+                    }
+                    var data = res.json.data || {};
+                    stateQ.items = data.items || [];
+                    stateQ.total = Number(data.total) || 0;
+                    stateQ.pages = Number(data.pages) || 1;
+                    counts.q = stateQ.total;
+                    renderNav();
+                    renderCards();
+                }).catch(function (error) {
+                    cards.replaceChildren(el('p', { class: 'v4-text v4-text--error' }, '收藏加载失败：' + error.message));
+                });
+            }
+            loadQ();
+        }
+
+        /* ---------------------------- 试卷收藏（精品卷式卡片） ---------------------------- */
+        function renderPaperTab() {
+            var list = el('div', { class: 'v4-fav-papers', id: 'v4-fav-papers' });
+            var pagerBox = el('div', { class: 'v4-pager-wrap' });
+            bodyBox.replaceChildren(el('div', { class: 'v4-fav-tab' }, [
+                el('div', { class: 'v4-fav-tab-head v4-fav-tab-head--papers' }, [
+                    el('span', { class: 'v4-hint', text: '收藏的试卷不复制副本；公共卷只读可「复制到我的试卷」，自己的卷可改名 / 删除 / 发布。' }),
+                    el('button', { type: 'button', class: 'v4-btn v4-btn--sm', onclick: function () { window.location.hash = '#/papers'; } }, '去精品卷 › 我的试卷')
+                ]),
+                list,
+                pagerBox
+            ]));
+
+            function refresh() { loadP(); }
+
+            function openPublishFor(item) {
+                if (!window.PB4Papers || typeof window.PB4Papers.loadTree !== 'function') { toast('发布组件未就绪', 'error'); return; }
+                window.PB4Papers.loadTree().then(function (tree) {
+                    var nodes = (tree && tree.ok === true && tree.paperTree && tree.paperTree.nodes) || [];
+                    var node = null;
+                    nodes.forEach(function (n) { if (n && n.id === item.paperId) node = n; });
+                    if (!node) { toast('试卷不存在或已不可见', 'error'); refresh(); return; }
+                    window.PB4Papers.openPublishDialog(node, { onDone: function () { loadP(); loadCounts(); } });
+                }).catch(function () { toast('读取试卷失败', 'error'); });
+            }
+
+            function rename(item) {
+                var input = el('input', { class: 'v4-input', type: 'text', value: item.name || '', maxlength: '120' });
+                UI.modal({
+                    title: '重命名试卷',
+                    content: [el('label', { class: 'v4-field' }, [el('span', { class: 'v4-field-label', text: '试卷名称' }), input])],
+                    actions: [
+                        { label: '取消', onClick: function (close) { close(); } },
+                        {
+                            label: '保存', primary: true,
+                            onClick: function (close, button) {
+                                var name = input.value.trim();
+                                if (!name) { toast('名称不能为空', 'error'); return; }
+                                button.disabled = true;
+                                v3Request('PATCH', '/physics-bank-v2/papers/nodes/' + encodeURIComponent(item.paperId), { name: name }).then(function (res) {
+                                    button.disabled = false;
+                                    if (!res.ok || !res.json || res.json.ok !== true) { toast(v3Error(res, '重命名失败'), 'error'); return; }
+                                    toast('已重命名为「' + name + '」', 'success');
+                                    close();
+                                    refresh();
+                                }).catch(function () { button.disabled = false; toast('网络异常，请稍后重试', 'error'); });
+                            }
+                        }
+                    ]
+                });
+                setTimeout(function () { input.focus(); input.select(); }, 30);
+            }
+
+            function removePaper(item) {
+                UI.confirm('删除试卷「' + (item.name || item.paperId) + '」？只删试卷集合（「我的试卷」里的这一套），不影响题库题目本体。', { title: '删除试卷', okLabel: '删除', danger: true }).then(function (yes) {
+                    if (!yes) return;
+                    v3Request('DELETE', '/physics-bank-v2/papers/nodes/' + encodeURIComponent(item.paperId)).then(function (res) {
+                        if (!res.ok || !res.json || res.json.ok !== true) { toast(v3Error(res, '删除失败'), 'error'); return; }
+                        toast('已删除试卷', 'success');
+                        refresh();
+                    }).catch(function () { toast('网络异常，请稍后重试', 'error'); });
+                });
+            }
+
+            function copyToSpace(item, btn) {
+                if (btn.dataset.busy === '1') return;
+                btn.dataset.busy = '1';
+                btn.disabled = true;
+                v3Request('POST', '/physics-bank-v2/papers/nodes/' + encodeURIComponent(item.paperId) + '/copy', {}).then(function (res) {
+                    btn.dataset.busy = '';
+                    btn.disabled = false;
+                    if (!res.ok || !res.json || res.json.ok !== true) { toast(v3Error(res, '复制失败'), 'error'); return; }
+                    var copied = res.json.node && res.json.node.name ? res.json.node.name : '副本';
+                    toast('已复制到「我的试卷」：' + copied, 'success');
+                }).catch(function () {
+                    btn.dataset.busy = '';
+                    btn.disabled = false;
+                    toast('网络异常，请稍后重试', 'error');
+                });
+            }
+
+            function unfavorite(item, btn) {
+                api('/me/paper-favorites/' + encodeURIComponent(item.paperId), { method: 'DELETE' }).then(function (res) {
+                    if (!res.ok) { toast(UI.errorMessage(res, '取消收藏失败'), 'error'); return; }
+                    toast('已取消收藏这份试卷', 'success');
+                    loadCounts();
+                    refresh();
+                });
+            }
+
+            function cardOf(item) {
+                var user = meUser();
+                var mine = item.mine === true;
+                var pub = item.published === true ? item : null;
+                var canManagePublish = pub && (isAdmin || item.publisherId === user.id);
+                var actions = el('span', { class: 'v4-row-actions v4-fav-paper-actions' });
+
+                actions.appendChild(el('button', {
+                    type: 'button', class: 'v4-btn v4-btn--primary v4-btn--sm',
+                    onclick: function () { window.location.hash = '#/papers/' + encodeURIComponent(item.paperId); }
+                }, '打开详情'));
+
+                actions.appendChild(el('button', {
+                    type: 'button', class: 'v4-btn v4-btn--sm v4-fav-paper-btn is-active',
+                    title: '取消收藏这份试卷',
+                    onclick: function (event) { unfavorite(item, event.currentTarget); }
+                }, '★ 已收藏'));
+
+                if (mine) {
+                    if (!pub) {
+                        actions.appendChild(el('button', { type: 'button', class: 'v4-btn v4-btn--sm', onclick: function () { openPublishFor(item); } }, '发布…'));
+                    } else if (canManagePublish) {
+                        actions.appendChild(el('button', { type: 'button', class: 'v4-btn v4-btn--sm', onclick: function () { openPublishFor(item); } }, '已发布 · 管理…'));
+                    }
+                    actions.appendChild(el('button', { type: 'button', class: 'v4-btn v4-btn--sm', onclick: function () { rename(item); } }, '重命名'));
+                    actions.appendChild(el('button', { type: 'button', class: 'v4-btn v4-btn--danger v4-btn--sm', onclick: function () { removePaper(item); } }, '删除'));
+                } else if (isTeacher) {
+                    actions.appendChild(el('button', {
+                        type: 'button', class: 'v4-btn v4-btn--sm',
+                        onclick: function (event) { copyToSpace(item, event.currentTarget); }
+                    }, '复制到我的试卷'));
+                    if (pub && item.publisherId === user.id) {
+                        actions.appendChild(el('button', { type: 'button', class: 'v4-btn v4-btn--sm', onclick: function () { openPublishFor(item); } }, '已发布 · 管理…'));
+                    }
+                } else if (isAdmin) {
+                    actions.appendChild(pub
+                        ? el('button', { type: 'button', class: 'v4-btn v4-btn--sm', onclick: function () { openPublishFor(item); } }, '已发布 · 管理…')
+                        : el('button', { type: 'button', class: 'v4-btn v4-btn--sm', onclick: function () { openPublishFor(item); } }, '发布…'));
+                }
+
+                var badges = el('span', { class: 'v4-fav-paper-badges' }, [
+                    el('span', { class: 'v4-badge ' + (mine ? 'v4-badge--processed' : 'v4-badge--neutral'), text: mine ? '我的试卷' : '公共' }),
+                    pub ? el('span', { class: 'v4-badge v4-badge--neutral', text: '已发布' }) : null
+                ]);
+
+                var metaParts = [];
+                metaParts.push((item.questionCount || 0) + ' 题');
+                if (item.folderPath) metaParts.push(item.folderPath);
+                if (pub && item.publisherName) metaParts.push('发布人：' + item.publisherName + (item.publishedAt ? '（' + fmtTime(item.publishedAt) + '）' : ''));
+                metaParts.push('收藏于 ' + fmtTime(item.favoritedAt));
+
+                return el('article', { class: 'v4-card v4-fav-paper' + (mine ? ' is-mine' : '') }, [
+                    el('div', { class: 'v4-row-head' }, [
+                        el('span', { class: 'v4-row-title', text: item.name || item.paperId }),
+                        badges,
+                        actions
+                    ]),
+                    el('div', { class: 'v4-hint', text: metaParts.join(' · ') })
+                ]);
+            }
+
+            function renderList() {
+                list.replaceChildren();
+                if (!stateP.items.length) {
+                    list.appendChild(el('div', { class: 'v4-card v4-fav-empty' }, [
+                        el('p', { class: 'v4-empty', text: '还没有收藏试卷。在精品卷书架卡片、试卷详情或这里点「☆ 收藏」即可。' }),
+                        el('button', { type: 'button', class: 'v4-btn v4-btn--sm', onclick: function () { window.location.hash = '#/papers'; } }, '去精品卷看看')
+                    ]));
+                    pagerBox.replaceChildren();
+                    return;
+                }
+                stateP.items.forEach(function (item) { list.appendChild(cardOf(item)); });
+                if (stateP.missing && stateP.missing.length > 0) {
+                    list.appendChild(el('p', { class: 'v4-hint' }, '部分收藏的试卷已不存在或不可见：' + stateP.missing.join('、')));
+                }
+                pagerBox.replaceChildren(stateP.total > stateP.pageSize ? UI.pager({
+                    page: stateP.page, pageSize: stateP.pageSize, total: stateP.total, pages: stateP.pages,
+                    sizes: [20, 50],
+                    onPage: function (p) { stateP.page = p; loadP(); },
+                    onSize: function (sz) { stateP.pageSize = sz; stateP.page = 1; loadP(); }
+                }) : '');
+            }
+
+            function loadP() {
+                list.replaceChildren(el('p', { class: 'v4-hint' }, '加载中…'));
+                api('/me/paper-favorites?page=' + stateP.page + '&pageSize=' + stateP.pageSize).then(function (res) {
+                    if (!res.ok || !res.json || res.json.ok !== true) {
+                        list.replaceChildren(el('p', { class: 'v4-text v4-text--error' }, UI.errorMessage(res, '试卷收藏加载失败')));
+                        return;
+                    }
+                    var data = res.json.data || {};
+                    stateP.items = data.items || [];
+                    stateP.missing = data.missing || [];
+                    stateP.total = Number(data.total) || 0;
+                    stateP.pages = Number(data.pages) || 1;
+                    counts.p = stateP.total;
+                    renderNav();
+                    renderList();
+                }).catch(function (error) {
+                    list.replaceChildren(el('p', { class: 'v4-text v4-text--error' }, '试卷收藏加载失败：' + error.message));
+                });
+            }
+            loadP();
+        }
+
+        function onFavChanged() {
+            if (!container.isConnected) return;
+            loadCounts();
+            if (active === 'questions') switchTab('questions');
+        }
+        function onPaperFavChanged() {
+            if (!container.isConnected) return;
+            loadCounts();
+            if (active === 'papers') switchTab('papers');
+        }
+        document.addEventListener('pb4:favorites-changed', onFavChanged);
+        document.addEventListener('pb4:paper-favorites-changed', onPaperFavChanged);
+
+        renderNav();
+        loadCounts();
+        switchTab('questions');
+    }
 
     UI.registerView({
         hash: '#/favorites',
         title: '我的收藏',
+        subtitle: '题目收藏（题库式题卡）与试卷收藏（精品卷式卡片）；只存引用、不复制记录',
         launcherLabel: '我的收藏',
         roles: ['admin', 'teacher', 'student'],
         mount: function (container) {
-            var page = 1;
-            var listBox = el('div', { class: 'v4-list' });
-            var qInput = el('input', { class: 'v4-input', type: 'text', placeholder: '题目编号（如 PHY-2027-0001）', maxlength: '40' });
-            var addBtn = el('button', { type: 'button', class: 'v4-btn v4-btn--primary' }, '收藏');
-
-            addBtn.addEventListener('click', function () {
-                var qid = qInput.value.trim();
-                if (!qid) { toast('请填写题目编号', 'error'); return; }
-                api('/me/favorites/' + encodeURIComponent(qid), { method: 'PUT' }).then(function (res) {
-                    if (!res.ok) { toast(UI.errorMessage(res, '收藏失败'), 'error'); return; }
-                    if (favSet) { favSet.add(qid); applyFavButtons(); } else { ensureFavs(); }
-                    toast('已收藏 ' + qid, 'success');
-                    qInput.value = '';
-                    page = 1;
-                    reload();
-                });
-            });
-
-            container.appendChild(el('section', { class: 'v4-card' }, [
-                el('div', { class: 'v4-card-head' }, [
-                    el('h3', { class: 'v4-section-title', text: '按题号收藏' }),
-                    el('span', { class: 'v4-hint', text: '也可以在题库列表 / 试卷详情的题卡上点「☆ 收藏」' })
-                ]),
-                el('div', { class: 'v4-form-row v4-form-row--inline' }, [qInput, addBtn])
-            ]));
-            container.appendChild(el('section', { class: 'v4-card' }, [listBox]));
-
-            function reload() { void loadList(); }
-
-            function loadList() {
-                listBox.replaceChildren(el('p', { class: 'v4-hint' }, '加载中…'));
-                api('/me/favorites?page=' + page + '&pageSize=20').then(function (res) {
-                    if (!res.ok || !res.json || res.json.ok !== true) {
-                        listBox.replaceChildren(el('p', { class: 'v4-text v4-text--error' }, UI.errorMessage(res, '收藏加载失败')));
-                        return;
-                    }
-                    var data = res.json.data;
-                    listBox.replaceChildren();
-                    if (!data.items || data.items.length === 0) {
-                        listBox.appendChild(el('p', { class: 'v4-empty' }, '还没有收藏。在题库列表或试卷详情的题卡上点「☆ 收藏」即可；也可以在上面按题号收藏。'));
-                    }
-                    (data.items || []).forEach(function (item) {
-                        var excerpt = String(item.excerpt || '').length > 160 ? String(item.excerpt).slice(0, 160) + '…' : (item.excerpt || '');
-                        listBox.appendChild(el('div', { class: 'v4-row' }, [
-                            el('div', { class: 'v4-row-head' }, [
-                                el('span', { class: 'v4-row-title', text: item.id }),
-                                el('span', { class: 'v4-hint', text: (item.type || '') + (item.track ? ' · ' + item.track : '') + ' · 收藏于 ' + fmtTime(item.favoritedAt) }),
-                                el('span', { class: 'v4-row-actions' }, [
-                                    el('button', {
-                                        type: 'button', class: 'v4-btn v4-btn--danger v4-btn--sm',
-                                        onclick: function () {
-                                            api('/me/favorites/' + encodeURIComponent(item.id), { method: 'DELETE' }).then(function (res) {
-                                                if (!res.ok) { toast(UI.errorMessage(res, '取消收藏失败'), 'error'); return; }
-                                                if (favSet) { favSet.delete(item.id); applyFavButtons(); }
-                                                toast('已取消收藏 ' + item.id, 'success');
-                                                reload();
-                                            });
-                                        }
-                                    }, '取消收藏')
-                                ])
-                            ]),
-                            excerpt ? el('div', { class: 'v4-row-note', text: excerpt }) : null
-                        ]));
-                    });
-                    if (data.missing && data.missing.length > 0) {
-                        listBox.appendChild(el('p', { class: 'v4-hint' }, '部分收藏的题目已不存在：' + data.missing.join('、')));
-                    }
-                }).catch(function (error) {
-                    listBox.replaceChildren(el('p', { class: 'v4-text v4-text--error' }, '收藏加载失败：' + error.message));
-                });
+            var role = roleOfUser();
+            var PB3 = window.__pbQuestionRender;
+            if ((role === 'admin' || role === 'teacher') && PB3 && typeof PB3.card === 'function') {
+                mountFusedFavorites(container);
+            } else {
+                mountSimpleFavorites(container);
             }
-
-            void loadList();
         }
     });
 

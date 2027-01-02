@@ -70,19 +70,33 @@ test('守护表：v1 写接口/入库仅 admin，教师入库给 hint', () => {
     assert.deepEqual(matchPolicy('GET', '/physics-bank-v2/storage/files/download').roles, ['admin', 'teacher']);
 });
 
-test('守护表：教师可导入/草稿/暂存/试题栏，不可 commit/update', () => {
-    for (const [method, path] of [['POST', '/physics-bank/draft/save'], ['GET', '/physics-bank/draft'], ['POST', '/physics-bank/tex-scan'], ['POST', '/physics-bank/staging/item'], ['POST', '/physics-bank/selection/resolve'], ['POST', '/physics-bank/similar'], ['POST', '/physics-bank/preview']]) {
-        const rule = matchPolicy(method, path);
-        assert.deepEqual(rule.roles, ['admin', 'teacher'], `${method} ${path}`);
+test('守护表：M8 收紧——导入/草稿/暂存/加工仅 admin；组卷/预览/试题栏/导出仍 AT', () => {
+    // 收紧为仅 admin（教师走投稿 /physics-bank-v4/submissions）
+    for (const [method, path] of [
+        ['POST', '/physics-bank/draft/save'], ['GET', '/physics-bank/draft'], ['POST', '/physics-bank/tex-scan'],
+        ['POST', '/physics-bank/staging/item'], ['POST', '/physics-bank/polish'], ['POST', '/physics-bank/report'],
+        ['POST', '/physics-bank/layout/test'], ['POST', '/physics-bank-v2/intake/recognize']
+    ]) {
+        assert.deepEqual(matchPolicy(method, path).roles, ['admin'], `M8 仅 admin：${method} ${path}`);
     }
-    assert.deepEqual(matchPolicy('POST', '/physics-bank-v2/intake/recognize').roles, ['admin', 'teacher']);
     const commit = matchPolicy('POST', '/physics-bank-v2/intake/commit');
     assert.deepEqual(commit.roles, ['admin']);
     assert.ok(commit.hint);
-    assert.deepEqual(matchPolicy('GET', '/physics-bank-v2/jobs').roles, ['admin', 'teacher']);
-    // M4：精品卷树只读放开给全员（学生响应由投影过滤为可见已发布卷）；写仍 AT
+    // 组卷/浏览/导出链路保留 AT
+    for (const [method, path] of [
+        ['POST', '/physics-bank/selection/resolve'], ['POST', '/physics-bank/similar'], ['POST', '/physics-bank/preview'],
+        ['GET', '/physics-bank-v2/jobs'], ['POST', '/physics-bank/build'], ['GET', '/physics-bank-v2/selection/resolve']
+    ]) {
+        assert.deepEqual(matchPolicy(method, path).roles, ['admin', 'teacher'], `保留 AT：${method} ${path}`);
+    }
+    // M4：精品卷树只读放开给全员（学生响应由投影过滤为可见已发布卷）；写仍 AT（空间归属由 space-scope 守卫）
     assert.deepEqual(matchPolicy('GET', '/physics-bank-v2/papers/tree').roles, ['admin', 'teacher', 'student']);
     assert.deepEqual(matchPolicy('POST', '/physics-bank-v2/papers/tree').roles, ['admin', 'teacher']);
+    // M8：试卷收藏 / 我的空间
+    assert.deepEqual(matchPolicy('GET', '/physics-bank-v4/me/paper-favorites').roles, ['admin', 'teacher']);
+    assert.deepEqual(matchPolicy('PUT', '/physics-bank-v4/me/paper-favorites/P1').roles, ['admin', 'teacher']);
+    assert.deepEqual(matchPolicy('GET', '/physics-bank-v4/me/space').roles, ['admin', 'teacher']);
+    assert.deepEqual(matchPolicy('GET', '/physics-bank-v4/me/favorites').roles, ['admin', 'teacher', 'student']);
 });
 
 test('守护表：purge 对所有人禁用（含 admin）；v4 运行期切根被拒绝', () => {

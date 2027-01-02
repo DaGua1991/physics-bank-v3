@@ -19,7 +19,7 @@ function sendAccountError(res, error) {
     return false;
 }
 
-export function userRoutes({ accounts, sessions, audit }) {
+export function userRoutes({ accounts, sessions, audit, spaceStore = null }) {
     async function handle(req, res) {
         const url = new URL(req.url ?? '/', 'http://127.0.0.1');
         const pathname = url.pathname;
@@ -50,6 +50,10 @@ export function userRoutes({ accounts, sessions, audit }) {
                     if (parsed.error) { fail(res, parsed.error.status, parsed.error.code, parsed.error.message); return; }
                     const { username, displayName, role, teacherId, initialPassword } = parsed.value;
                     const user = accounts.create({ username, displayName, role, teacherId, initialPassword, createdBy: actor?.id ?? 'system' });
+                    // M8：新建教师账号时同步建「我的试卷」锁定根（失败不阻断建号，下次启动 sweep 会补）
+                    if (spaceStore !== null && user.role === 'teacher') {
+                        try { await spaceStore.ensureFor(user); } catch { /* 忽略；启动 sweep 兜底 */ }
+                    }
                     audit.write({ actorId: actor?.id ?? null, actorRole: actor?.role ?? null, action: 'user.created', targetType: 'user', targetId: user.id, summary: `创建用户 ${user.username}（${user.role}）`, result: 'ok', ip });
                     ok(res, accounts.publicView(user, { withCounts: true }), 201);
                     return;
@@ -76,6 +80,10 @@ export function userRoutes({ accounts, sessions, audit }) {
                     if (patch.role !== undefined && patch.role !== before.role) {
                         // 角色变更 → 旧会话立即失效
                         sessions.destroyAllForUser(id);
+                        // M8：升级为教师时补建空间根（原空间保留，不自动删卷）
+                        if (spaceStore !== null && user.role === 'teacher') {
+                            try { await spaceStore.ensureFor(user); } catch { /* 启动 sweep 兜底 */ }
+                        }
                     }
                     audit.write({ actorId: actor?.id ?? null, actorRole: actor?.role ?? null, action: 'user.updated', targetType: 'user', targetId: id, summary: `修改用户 ${user.username}：${Object.keys(patch).join(',') || '无变化'}`, result: 'ok', ip });
                     ok(res, accounts.publicView(user, { withCounts: true }));

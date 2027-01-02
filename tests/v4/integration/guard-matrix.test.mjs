@@ -45,7 +45,7 @@ test('守护表（v4 开）：三角色对 v1/v2/v4 路由的放行与拒绝', a
         const sPapersWrite = await server.request('POST', '/physics-bank-v2/papers/nodes', { cookie: student.cookie, csrf: student.csrf, body: { type: 'paper', name: 'x' } });
         assert.equal(sPapersWrite.status, 403, '学生写卷树仍被拒');
 
-        // —— 教师：导入/草稿/配置可，直接入库/改题/管理被拒且有提示 ——
+        // —— 教师：只读题库 + 组卷/导出可用；导入/草稿/直接入库/改题/管理被拒（M8 收紧） ——
         for (const url of ['/physics-bank/commit', '/physics-bank/staging/item/confirm', '/physics-bank/tex/auto-import', '/physics-bank-v2/intake/commit']) {
             const res = await server.request('POST', url, { cookie: teacher.cookie, csrf: teacher.csrf, body: {} });
             assert.equal(res.status, 403, `教师不能直接入库：${url}`);
@@ -58,9 +58,12 @@ test('守护表（v4 开）：三角色对 v1/v2/v4 路由的放行与拒绝', a
         }
         const tConfig = await server.request('GET', '/physics-bank/config', { cookie: teacher.cookie });
         assert.equal(tConfig.status, 200, '教师可读配置');
-        const tDraft = await server.request('POST', '/physics-bank/draft/save', { cookie: teacher.cookie, csrf: teacher.csrf, body: {} });
-        assert.notEqual(tDraft.status, 401);
-        assert.notEqual(tDraft.status, 403, '教师可用草稿接口（导入链路）');
+        // M8：策略收紧——草稿/暂存/扫描/入库均仅 admin
+        for (const draftUrl of ['/physics-bank/draft/save', '/physics-bank/tex-scan', '/physics-bank/staging/item', '/physics-bank-v2/intake/recognize']) {
+            const tDraft = await server.request('POST', draftUrl, { cookie: teacher.cookie, csrf: teacher.csrf, body: {} });
+            assert.equal(tDraft.status, 403, `M8 教师不可用编辑/导入接口：${draftUrl}`);
+            assert.equal(tDraft.json.error.code, 'FORBIDDEN');
+        }
 
         // CR-12：features 以认证用户为准，忽略可伪造的 x-physics-user
         const features = await server.request('GET', '/physics-bank-v2/features', { cookie: teacher.cookie, headers: { 'x-physics-user': 'admin' } });

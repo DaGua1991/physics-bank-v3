@@ -16,9 +16,12 @@ function setup({ broken = false } = {}) {
         version: 1,
         paperTree: {
             nodes: [
-                { id: 'F1', type: 'folder', name: '力学篇', parent: null },
+                // M8：教师 U-t1 的个人空间根（P1/P2 都在空间内；P3 为公共域卷）
+                { id: 'own-U-t1', type: 'folder', name: '我的试卷', parent: null, ownerId: 'U-t1', space: true, locked: true },
+                { id: 'F1', type: 'folder', name: '力学篇', parent: 'own-U-t1' },
                 { id: 'P1', type: 'paper', name: '力学卷 01', parent: 'F1', ids: ['Q1', 'Q2', 'Q1', 'Q3'], exportConfig: { template: 'guaExam', title: '力学卷 01', printAnswer: false, groupBy: 'none' } },
-                { id: 'P2', type: 'paper', name: '空卷', parent: null, ids: [] }
+                { id: 'P2', type: 'paper', name: '空卷', parent: 'own-U-t1', ids: [] },
+                { id: 'P3', type: 'paper', name: '公共精品卷', parent: null, ids: ['Q9'] }
             ]
         },
         sourceGroups: { keep: true }
@@ -176,4 +179,32 @@ test('papers.json 损坏：拒绝写入（不覆盖坏文件）', async () => {
     const before = fs.readFileSync(ctx.file, 'utf8');
     await expectError(ctx.publishStore.publish(ctx.actor, '', 'P1', { audience: 'my_students' }), 500, 'PUBLISH_STORE_BROKEN');
     assert.equal(fs.readFileSync(ctx.file, 'utf8'), before);
+});
+
+test('M8 发布归属：教师只能发布本人空间卷；公共卷 OUT_OF_SPACE；管理员任意；历史本人发布可更新', async () => {
+    const ctx = setup();
+    // 公共域卷 P3：教师首次发布 → 403 OUT_OF_SPACE
+    await expectError(ctx.publishStore.publish(ctx.actor, '', 'P3', { audience: 'my_students' }), 403, 'OUT_OF_SPACE');
+    // 管理员可发布公共卷（不可用 my_students）
+    const adminPub = await ctx.publishStore.publish(ctx.admin, '', 'P3', { audience: 'student_ids', studentIds: ['U-s1'] });
+    assert.equal(adminPub.publish.publishedBy, 'U-admin');
+    // 教师不能改管理员发布的公共卷
+    await expectError(ctx.publishStore.publish(ctx.actor, '', 'P3', { audience: 'my_students' }), 403, 'NOT_PUBLISHER');
+    // 历史本人发布：即便卷被挪到公共域（fixture 中把 P1 移到 F1=own）——直接造一条 publishedBy=U-t1 的公共域发布记录
+    const raw = JSON.parse(fs.readFileSync(ctx.file, 'utf8'));
+    const node = raw.paperTree.nodes.find((n) => n.id === 'P3');
+    node.publish = {
+        status: 'published', audience: 'my_students', answerOverride: 'inherit',
+        publishedBy: 'U-t1', publishedByName: '张老师', publishedAt: '2027-01-01T00:00:00.000Z', updatedAt: '2027-01-01T00:00:00.000Z', version: 1,
+        snapshot: { qids: ['Q9'], count: 1, exportConfig: null, takenAt: '2027-01-01T00:00:00.000Z' }
+    };
+    fs.writeFileSync(ctx.file, JSON.stringify(raw, null, 2));
+    // 原发布人更新/撤回历史发布 → 允许（不要求卷在本人空间）
+    const upd = await ctx.publishStore.publish(ctx.actor, '', 'P3', { audience: 'my_students' });
+    assert.equal(upd.publish.publishedBy, 'U-t1');
+    assert.equal(upd.publish.version, 2);
+    const un = await ctx.publishStore.unpublish(ctx.actor, '', 'P3');
+    assert.equal(un.publish.status, 'draft');
+    // 撤回后再发布（同教师、公共域卷、非"已发布"状态）→ 403 OUT_OF_SPACE
+    await expectError(ctx.publishStore.publish(ctx.actor, '', 'P3', { audience: 'my_students' }), 403, 'OUT_OF_SPACE');
 });

@@ -187,6 +187,17 @@ try {
     const tRes = await request('/physics-bank-v4/users', { method: 'POST', session: admin.session, body: { username: 'bp_teacher', displayName: '基准教师', role: 'teacher', initialPassword: TEACHER_INITIAL } });
     if (tRes.status !== 201) throw new Error(`建教师失败 ${tRes.status} ${tRes.text.slice(0, 200)}`);
     const teacherId = tRes.json.data.id;
+    // M8：教师只能发布「我的试卷」里的卷：把基准试卷挪进本人空间根（建号时 ensureFor 已创建根）
+    try {
+        const raw = JSON.parse(fs.readFileSync(papersFile, 'utf8'));
+        const own = `own-${teacherId}`;
+        if (!raw.paperTree.nodes.some((n) => n.id === own)) {
+            raw.paperTree.nodes.push({ id: own, type: 'folder', name: '我的试卷', parent: null, ownerId: teacherId, space: true, locked: true });
+        }
+        const node = raw.paperTree.nodes.find((n) => n.id === PAPER_ID);
+        if (node) node.parent = own;
+        fs.writeFileSync(papersFile, JSON.stringify(raw, null, 2));
+    } catch { /* 夹具调整失败会在后续 publish 断言暴露 */ }
     const sRes = await request('/physics-bank-v4/users', { method: 'POST', session: admin.session, body: { username: 'bp_student', displayName: '基准学生', role: 'student', teacherId, initialPassword: STUDENT_INITIAL } });
     if (sRes.status !== 201) throw new Error(`建学生失败 ${sRes.status} ${sRes.text.slice(0, 200)}`);
     const teacher = await loginAndPrepare('bp_teacher', TEACHER_INITIAL, TEACHER_PASSWORD);

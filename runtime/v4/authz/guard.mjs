@@ -191,12 +191,14 @@ export function createGuard({ accounts, sessions, audit, log = () => {}, hooks =
                 return 'handled';
             }
 
-            // —— 学生投影（题库类读出口；有老师开答案/按卷 allow 的按可见放行） ——
-            // (1) 精品卷树（GET /physics-bank-v2/papers）：无论答案是否可见，一律过滤成“发给该生的已发布卷 + 祖先文件夹”
-            if (user.role === 'student' && m === 'GET' && pathname === '/physics-bank-v2/papers' && typeof hooks.filterPapersText === 'function') {
+            // —— 精品卷树响应过滤（GET /physics-bank-v2/papers）——
+            // 学生：可见已发布卷 + 祖先文件夹；教师：公共域 + 本人空间（剔除他人空间）并标注可写；
+            // 管理员：全量 + 标注（锁定空间根/所有者名）。由 hooks.filterPapersText 按角色分派（M8）。
+            if (m === 'GET' && pathname === '/physics-bank-v2/papers' && typeof hooks.filterPapersText === 'function') {
                 wrapStudentProjection(res, (text) => hooks.filterPapersText(text, user, teacher));
                 return 'pass';
             }
+            // —— 学生答案投影（题库类读出口；有老师开答案/按卷 allow 的按可见放行） ——
             if (user.role === 'student' && !answerVisible && (m === 'GET' || m === 'POST') && (pathname.startsWith('/physics-bank/') || pathname === '/physics-bank' || pathname === '/physics-bank-v2/items')) {
                 wrapStudentProjection(res);
             }

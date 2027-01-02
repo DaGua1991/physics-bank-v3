@@ -200,25 +200,133 @@
 
     /* ------------------------------------------------------------------ v3 试卷详情：发布按钮钩子 */
 
-    window.__pb4PublishBtnHtml = function (node) {
+    function me() {
+        return (window.PB4Auth && window.PB4Auth.user && window.PB4Auth.user()) || {};
+    }
+
+    /** 发布按钮状态（M8 归属）：教师只能发布「我的试卷」里的卷；历史本人发布仍可管理；别人发布只读。 */
+    function publishButtonState(node) {
         var role = roleOf();
-        if (role !== 'admin' && role !== 'teacher') return '';
-        if (!node || !node.id) return '';
-        var published = Boolean(node.publish && node.publish.status === 'published');
-        var text = published ? '已发布 · 管理…' : '发布…';
-        var title = published ? '修改发布范围 / 答案策略 / 更新发布 / 撤回' : '发布给学生（我的学生或指定学生）';
-        return '<button type="button" class="btn btn--ghost btn--sm v4-publish-btn' + (published ? ' is-published' : '') +
-            '" data-pb4-publish="' + UI.esc(node.id) + '" title="' + UI.esc(title) + '">' + UI.esc(text) + '</button>';
+        var user = me();
+        if (!node || !node.id || (role !== 'admin' && role !== 'teacher')) return { show: false };
+        var pub = node.publish && node.publish.status === 'published' ? node.publish : null;
+        if (role === 'admin') {
+            return pub
+                ? { show: true, kind: 'manage', text: '已发布 · 管理…', title: '修改发布范围 / 答案策略 / 更新发布 / 撤回' }
+                : { show: true, kind: 'publish', text: '发布…', title: '发布给学生（我的学生或指定学生）' };
+        }
+        if (pub) {
+            if (pub.publishedBy === user.id) {
+                return { show: true, kind: 'manage', text: '已发布 · 管理…', title: '修改发布范围 / 答案策略 / 更新发布 / 撤回' };
+            }
+            return { show: true, kind: 'readonly', text: '已发布', title: '由 ' + (pub.publishedByName || '其他发布人') + ' 发布，不可修改' };
+        }
+        if (node._pb4Writable === true) {
+            return { show: true, kind: 'publish', text: '发布…', title: '发布给学生（仅限「我的试卷」里的试卷）' };
+        }
+        return { show: false };
+    }
+
+    window.__pb4PublishBtnHtml = function (node) {
+        var st = publishButtonState(node);
+        if (!st.show) return '';
+        if (st.kind === 'readonly') {
+            return '<button type="button" class="btn btn--ghost btn--sm v4-publish-btn is-published" disabled title="' + UI.esc(st.title) + '">' + UI.esc(st.text) + '</button>';
+        }
+        return '<button type="button" class="btn btn--ghost btn--sm v4-publish-btn' + (st.kind === 'manage' ? ' is-published' : '') +
+            '" data-pb4-publish="' + UI.esc(node.id) + '" title="' + UI.esc(st.title) + '">' + UI.esc(st.text) + '</button>';
     };
 
     function refreshPublishButtons(node) {
-        var published = Boolean(node && node.publish && node.publish.status === 'published');
+        var st = publishButtonState(node);
         document.querySelectorAll('[data-pb4-publish]').forEach(function (btn) {
             if (btn.getAttribute('data-pb4-publish') !== node.id) return;
-            btn.textContent = published ? '已发布 · 管理…' : '发布…';
-            btn.classList.toggle('is-published', published);
+            btn.textContent = st.show ? st.text : '发布…';
+            btn.classList.toggle('is-published', st.kind === 'manage');
         });
     }
+
+    window.PB4Papers = { openPublishDialog: openPublishDialog, loadTree: loadTree };
+
+    /* ------------------------------------------------------------------ 试卷收藏（M8，admin/teacher） */
+    var paperFavSet = null;
+
+    function applyPaperFavButtons() {
+        document.querySelectorAll('[data-fav-paper-toggle]').forEach(function (btn) {
+            var id = btn.getAttribute('data-fav-paper-toggle') || '';
+            var active = Boolean(paperFavSet && paperFavSet.has(id));
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            var iconOnly = btn.getAttribute('data-fav-icon') === '1';
+            btn.textContent = iconOnly ? (active ? '★' : '☆') : (active ? '★ 已收藏' : '☆ 收藏');
+            var tip = active ? '取消收藏这份试卷' : '收藏这份试卷（我的收藏 → 试卷收藏）';
+            btn.title = tip;
+            if (iconOnly) btn.setAttribute('aria-label', active ? '取消收藏' : '收藏试卷');
+        });
+    }
+
+    function ensurePaperFavs() {
+        var role = roleOf();
+        if (role !== 'admin' && role !== 'teacher') return Promise.resolve(null);
+        return api('/me/paper-favorites?idsOnly=1').then(function (res) {
+            if (res.ok && res.json && res.json.ok === true && res.json.data && Array.isArray(res.json.data.ids)) {
+                paperFavSet = new Set(res.json.data.ids);
+                applyPaperFavButtons();
+            }
+            return paperFavSet;
+        }).catch(function () { return paperFavSet; });
+    }
+
+    function notifyPaperFavs(id, active) {
+        try {
+            document.dispatchEvent(new CustomEvent('pb4:paper-favorites-changed', { detail: { paperId: id, active: active } }));
+        } catch (e) { /* ignore */ }
+    }
+
+    function togglePaperFav(id) {
+        if (!id) return Promise.resolve(false);
+        if (!paperFavSet) paperFavSet = new Set();
+        var active = paperFavSet.has(id);
+        var req = active
+            ? api('/me/paper-favorites/' + encodeURIComponent(id), { method: 'DELETE' })
+            : api('/me/paper-favorites/' + encodeURIComponent(id), { method: 'PUT' });
+        return req.then(function (res) {
+            if (!res.ok) { toast(UI.errorMessage(res, '试卷收藏操作失败'), 'error'); return active; }
+            if (active) paperFavSet.delete(id); else paperFavSet.add(id);
+            applyPaperFavButtons();
+            notifyPaperFavs(id, !active);
+            toast(active ? '已取消收藏这份试卷' : '已收藏试卷（左下角菜单 → 我的收藏 → 试卷收藏 查看）', 'success');
+            return !active;
+        }).catch(function () { toast('网络异常，请稍后重试', 'error'); return active; });
+    }
+
+    window.PB4PaperFavs = {
+        has: function (id) { return Boolean(paperFavSet && paperFavSet.has(id)); },
+        refresh: ensurePaperFavs,
+        toggle: togglePaperFav
+    };
+
+    window.PB4PaperFavBtnHtml = function (node, mode) {
+        var role = roleOf();
+        if ((role !== 'admin' && role !== 'teacher') || !node || !node.id) return '';
+        var active = Boolean(paperFavSet && paperFavSet.has(node.id));
+        var tip = active ? '取消收藏这份试卷' : '收藏这份试卷（我的收藏 → 试卷收藏）';
+        if (mode === 'icon') {
+            return '<button type="button" class="pg-book-fav-btn' + (active ? ' is-active' : '') + '" data-fav-paper-toggle="' + UI.esc(node.id) +
+                '" data-fav-icon="1" aria-pressed="' + (active ? 'true' : 'false') + '" aria-label="' + (active ? '取消收藏' : '收藏试卷') + '" title="' +
+                UI.esc(tip) + '">' + (active ? '★' : '☆') + '</button>';
+        }
+        return '<button type="button" class="btn btn--ghost btn--sm v4-fav-paper-btn' + (active ? ' is-active' : '') + '" data-fav-paper-toggle="' + UI.esc(node.id) +
+            '" aria-pressed="' + (active ? 'true' : 'false') + '" title="' + UI.esc(tip) + '">' + (active ? '★ 已收藏' : '☆ 收藏') + '</button>';
+    };
+
+    document.addEventListener('click', function (event) {
+        var btn = event.target && event.target.closest ? event.target.closest('[data-fav-paper-toggle]') : null;
+        if (!btn) return;
+        event.preventDefault();
+        event.stopPropagation();
+        togglePaperFav(btn.getAttribute('data-fav-paper-toggle') || '');
+    }, true);
 
     document.addEventListener('click', function (event) {
         var btn = event.target && event.target.closest ? event.target.closest('[data-pb4-publish]') : null;
@@ -248,7 +356,7 @@
     UI.registerView({
         hash: '#/papers-publish',
         title: '发布管理',
-        subtitle: '试卷发布总览（发布主入口在试卷详情页操作行）',
+        subtitle: '试卷发布总览（发布主入口在试卷详情页操作行；教师仅显示「我的试卷」与本人发布的卷）',
         launcherLabel: '发布管理',
         roles: ['admin', 'teacher'],
         mount: function (container) {
@@ -324,6 +432,14 @@
                 loadTree().then(function (tree) {
                     if (tree && tree.ok === true && tree.paperTree && Array.isArray(tree.paperTree.nodes)) {
                         nodes = tree.paperTree.nodes;
+                        // M8：教师只列「我的试卷」里的卷 + 本人发布的卷（管理员看全部）
+                        if (roleOf() === 'teacher') {
+                            var myId = me().id;
+                            nodes = nodes.filter(function (n) {
+                                if (!n || n.type !== 'paper') return true;
+                                return n._pb4Writable === true || (n.publish && n.publish.publishedBy === myId);
+                            });
+                        }
                         render();
                     } else {
                         listBox.replaceChildren(el('p', { class: 'v4-empty', text: '读取卷树失败' }));
@@ -488,7 +604,9 @@
 
     if (window.PB4Auth && window.PB4Auth.ready) {
         window.PB4Auth.ready.then(function (user) {
-            if (user && user.role === 'student') setTimeout(renderStudentPapers, 0);
+            if (!user) return;
+            if (user.role === 'student') { setTimeout(renderStudentPapers, 0); return; }
+            if (user.role === 'admin' || user.role === 'teacher') ensurePaperFavs();
         });
     }
 

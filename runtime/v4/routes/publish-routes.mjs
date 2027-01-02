@@ -56,8 +56,8 @@ export function publishRoutes({ publishStore, audit }) {
             fail(res, 404, 'NOT_FOUND', '没有这个发布接口');
         } catch (error) {
             if (error instanceof PublishError) {
-                if (error.code === 'NOT_PUBLISHER' && audit) {
-                    audit.write({ actorId: actor.id, actorRole: actor.role, action: 'permission.denied', targetType: 'paper', targetId: segments[0] ?? '', summary: 'NOT_PUBLISHER', result: 'denied', ip });
+                if ((error.code === 'NOT_PUBLISHER' || error.code === 'OUT_OF_SPACE') && audit) {
+                    audit.write({ actorId: actor.id, actorRole: actor.role, action: 'permission.denied', targetType: 'paper', targetId: segments[0] ?? '', summary: `publish:${error.code}`, result: 'denied', ip });
                 }
                 fail(res, error.status, error.code, error.message, error.details);
                 return;
