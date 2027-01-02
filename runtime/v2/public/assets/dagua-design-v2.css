@@ -575,13 +575,13 @@ html[data-skin="dagua"] .pg-card-actions button:first-child:hover {
   color:var(--on-accent) !important;
 }
 /* 末尾的删除（✕）改危险描边，降低误触权重 */
-html[data-skin="dagua"] .pg-card-actions .btn:last-child,
-html[data-skin="dagua"] .pg-card-actions button:last-child {
+html[data-skin="dagua"] .pg-card-actions .btn:last-child:not(:first-child),
+html[data-skin="dagua"] .pg-card-actions button:last-child:not(:first-child) {
   color:var(--pku) !important;
   border-color:color-mix(in srgb, var(--pku) 30%, transparent) !important;
 }
-html[data-skin="dagua"] .pg-card-actions .btn:last-child:hover,
-html[data-skin="dagua"] .pg-card-actions button:last-child:hover {
+html[data-skin="dagua"] .pg-card-actions .btn:last-child:not(:first-child):hover,
+html[data-skin="dagua"] .pg-card-actions button:last-child:not(:first-child):hover {
   background:var(--pku-wash) !important;
   color:var(--pku) !important;
 }

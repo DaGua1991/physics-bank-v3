@@ -616,9 +616,7 @@ html[data-pb4-stage="login"] body { overflow: hidden; }
 .v4-login-stage {
   position: fixed; inset: 0; z-index: 10000;
   display: flex; flex-direction: column;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--bg, #dfeef8) 78%, transparent), color-mix(in srgb, var(--bg, #dfeef8) 62%, transparent));
-  backdrop-filter: blur(2px);
+  background: transparent; /* 复用首页 .scene-layer 背景与涂鸦装饰 */
   color: var(--text);
   font-family: var(--f-ui, var(--font, system-ui, sans-serif));
   opacity: 1; transition: opacity .26s ease-in;
@@ -629,10 +627,10 @@ html[data-pb4-stage="login"] body { overflow: hidden; }
   flex: 1 1 auto;
   width: 100%; max-width: 1180px;
   margin: auto; padding: 32px 24px;
-  display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 48px; align-items: center;
+  display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 48px; align-items: stretch; align-content: center;
 }
-.v4-stage-left { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
-.v4-stage-brand { display: flex; align-items: center; gap: 12px; }
+.v4-stage-left { position: relative; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.v4-stage-brand { position: absolute; left: 0; bottom: calc(100% + 22px); display: flex; align-items: center; gap: 12px; }
 .v4-stage-brand .brand-mark {
   width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center;
   background: var(--accent); color: #fff; font-size: 22px; font-weight: 700;
@@ -641,12 +639,14 @@ html[data-pb4-stage="login"] body { overflow: hidden; }
 .v4-stage-brand-text { display: flex; flex-direction: column; line-height: 1.25; }
 .v4-stage-brand-text strong { font-size: 22px; letter-spacing: .02em; }
 .v4-stage-brand-text small { font-size: 12px; color: var(--text-2); margin-top: 3px; }
-.v4-stage-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.v4-stage-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; height: 100%; flex: 1 1 auto; }
 .v4-stage-card {
   background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
   padding: 18px 20px; box-shadow: var(--shadow, 0 8px 24px rgba(15,23,42,.08));
   display: flex; flex-direction: column; gap: 10px; min-width: 0;
+  height: 100%; box-sizing: border-box; justify-content: flex-start;
 }
+.v4-stage-card-value { margin-top: auto; margin-bottom: auto; }
 .v4-stage-card-head { display: flex; align-items: center; justify-content: space-between; }
 .v4-stage-card-label { font-size: 13px; color: var(--text-2); }
 .v4-stage-card-icon {
@@ -657,14 +657,18 @@ html[data-pb4-stage="login"] body { overflow: hidden; }
 .v4-stage-card-value small { font-size: 13px; font-weight: 500; color: var(--text-2); margin-left: 2px; }
 .v4-stage-card-foot { font-size: 12px; color: var(--text-2); }
 .v4-stage-tip { font-size: 13px; color: var(--text-2); line-height: 1.7; margin: 0; }
-.v4-stage-right { display: flex; align-items: center; justify-content: center; min-width: 0; }
-.v4-stage-login-card { width: 100%; max-width: 400px; }
+.v4-stage-right { display: flex; align-items: stretch; justify-content: center; min-width: 0; }
+.v4-stage-login-card { width: 100%; max-width: 400px; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; }
 .v4-stage-foot { text-align: center; font-size: 11px; color: var(--text-2); padding: 14px 16px 18px; }
 
 @media (max-width: 900px) {
-  .v4-stage-inner { grid-template-columns: 1fr; gap: 24px; padding: 24px 18px; }
-  .v4-stage-right { justify-content: flex-start; }
-  .v4-stage-login-card { max-width: none; }
+  .v4-stage-inner { grid-template-columns: 1fr; gap: 24px; padding: 24px 18px; align-items: initial; align-content: start; }
+  .v4-stage-left { gap: 18px; }
+  .v4-stage-brand { position: static; }
+  .v4-stage-cards { height: auto; flex: none; }
+  .v4-stage-card { height: auto; justify-content: flex-start; }
+  .v4-stage-right { justify-content: flex-start; align-items: flex-start; }
+  .v4-stage-login-card { max-width: none; height: auto; display: block; }
 }
 
 /* —— 登录成功原地过渡（顶栏下滑 / 首页上浮 / 用户坞浮现）—— */
@@ -847,6 +851,10 @@ html[data-pb4-view] #viewport > .view:not(.v4-view) { display: none !important; 
 /* ======================= M9：角色界面统一（教师隐入库 / 隐题目核对 / v3 卡片壳 / 收藏页题卡） ======================= */
 html[data-pb4-role="teacher"] .topbar-nav [data-space="manage"] { display: none !important; }
 html[data-pb4-role="teacher"] .stat-card--review { display: none !important; }
+/* 教师首页隐去核对卡后，精品卷卡纵向撑满右侧两行，与左侧题库总量卡等高 */
+@media (min-width: 1021px) {
+  html[data-pb4-role="teacher"] .home-single .stat-card:not(.stat-card--hero):not(.stat-card--review) { grid-row: 1 / span 2; }
+}
 .v4-pg-stack { display: flex; flex-direction: column; gap: 10px; }
 .v4-pg-stack .pg-card,
 .v4-pg-card-wrap .pg-card { width: 100%; box-sizing: border-box; }
