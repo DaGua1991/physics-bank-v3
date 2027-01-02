@@ -259,6 +259,7 @@
                 if (data.mustChangePassword) showChangePassword({ firstTime: true, oldPassword: '' });
                 return;
             }
+            if (res.status === 404) return; // v4 未挂载（纯 v3 模式）：不弹登录
             showLogin('');
         }).catch(function () {
             showLogin('无法连接服务，请确认题库服务已启动');

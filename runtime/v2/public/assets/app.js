@@ -4538,6 +4538,7 @@
     const actionsHtml = readonly ? '' : `
             <span class="q-card-actions">
               <button class="q-edit q-edit-open" type="button" data-edit-open="${escapeHtml(item.id)}" title="打开编辑框编辑这道题">${ICON('pen')}编辑</button>
+              <button class="q-edit q-correct-open" type="button" data-correct-open="${escapeHtml(item.id)}" title="对这道题提交纠错">${ICON('tag')}纠错</button>
               <button class="q-edit q-cart" type="button" data-cart-toggle="${escapeHtml(item.id)}" aria-pressed="${cartSelected}" title="${cartSelected ? '从试题栏移除' : '加入试题栏'}">${ICON('layers')}${cartSelected ? '移出试题栏' : '加入试题栏'}</button>
             </span>`;
     return `

@@ -18,7 +18,17 @@ export const AUDIT_ACTIONS = new Set([
     'permission.denied',
     'index.reindex_requested',
     'index.rebuilt',
-    'settings.write_blocked'
+    'settings.write_blocked',
+    // M3 协作域
+    'favorite.add',
+    'favorite.remove',
+    'correction.create',
+    'correction.resolve',
+    'submission.create',
+    'submission.withdraw',
+    'submission.process',
+    'submission.reject',
+    'submission.intake'
 ]);
 
 export function createAudit({ stateDir, now = () => new Date(), log = () => {} }) {

@@ -58,7 +58,11 @@ const V2_RULES = [
 /** v4 自己的前缀规则。 */
 const V4_RULES = [
     { id: 'v4.auth', prefix: '/physics-bank-v4/auth', methods: ['*'], roles: ALL },
-    { id: 'v4.teacher', prefix: '/physics-bank-v4/teacher', methods: ['*'], roles: AT }
+    { id: 'v4.teacher', prefix: '/physics-bank-v4/teacher', methods: ['*'], roles: AT },
+    // M3 协作域：收藏 / 纠错 / 投稿（细粒度归属在处理器内判）
+    { id: 'v4.favorites', prefix: '/physics-bank-v4/me/favorites', methods: ['*'], roles: ALL },
+    { id: 'v4.corrections', prefix: '/physics-bank-v4/corrections', methods: ['*'], roles: ALL },
+    { id: 'v4.submissions', prefix: '/physics-bank-v4/submissions', methods: ['*'], roles: AT }
 ];
 
 function matchesMethod(rule, method) {

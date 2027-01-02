@@ -18,6 +18,12 @@ import { createGuard, SESSION_COOKIE } from './authz/guard.mjs';
 import { authRoutes } from './routes/auth-routes.mjs';
 import { userRoutes } from './routes/user-routes.mjs';
 import { teacherRoutes } from './routes/teacher-routes.mjs';
+import { createFavorites } from './personal/favorites.mjs';
+import { createCorrections } from './corrections/corrections.mjs';
+import { createSubmissions } from './submissions/store.mjs';
+import { favoriteRoutes } from './routes/favorite-routes.mjs';
+import { correctionRoutes } from './routes/correction-routes.mjs';
+import { submissionRoutes } from './routes/submission-routes.mjs';
 import { fail, ok, sendJson } from './http/respond.mjs';
 
 const require = createRequire(import.meta.url);
@@ -120,6 +126,8 @@ export async function apply(ctx) {
     const routes = [];
     let store = null;
     let guard = null;
+    let dirs = null;
+    let buildMod = null;
 
     const configUsable = Boolean(config?.dataRoot && config?.stateDir && meta.errors.length === 0);
 
@@ -127,7 +135,8 @@ export async function apply(ctx) {
     if (configUsable) {
         try {
             const { layout } = require('../v1/lib/host/paths.cjs');
-            const dirs = layout(config.dataRoot);
+            dirs = layout(config.dataRoot);
+            buildMod = require('../v1/lib/host/build.cjs');
             store = createIndexStore({ dirs, stateDir: config.stateDir, log });
             log(`[v4] index store attached bank=${dirs.bank} ready=${store.ready} building=${store.building}`);
         } catch (error) {
@@ -136,7 +145,21 @@ export async function apply(ctx) {
         }
     }
 
-    // —— 账号 / 会话 / 守卫（M2） ——
+    // 按题号取题卡（供收藏列表等使用；投影在调用方做）
+    const itemsByIds = (qids) => {
+        const wanted = (Array.isArray(qids) ? qids : []).filter((qid) => typeof qid === 'string' && qid !== '');
+        const out = new Map();
+        if (wanted.length === 0 || dirs === null || buildMod === null) return out;
+        try {
+            const result = buildMod.listItems(dirs, { ids: wanted.join(',') });
+            for (const item of result.items ?? []) out.set(item.id, item);
+        } catch (error) {
+            log(`[v4] itemsByIds failed: ${String(error?.message ?? error)}`);
+        }
+        return out;
+    };
+
+    // —— 账号 / 会话 / 守卫（M2）；协作域（M3） ——
     if (configUsable) {
         try {
             const accounts = createAccounts({
@@ -154,6 +177,19 @@ export async function apply(ctx) {
             routes.push(...userRoutes({ accounts, sessions, audit }));
             routes.push(...teacherRoutes({ accounts, audit }));
             log(`[v4] auth ready users=${accounts.list().length}`);
+
+            // M3：收藏 / 纠错 / 投稿（素材制）
+            try {
+                const favorites = createFavorites({ stateDir: config.stateDir, log });
+                const corrections = createCorrections({ stateDir: config.stateDir, log });
+                const submissions = createSubmissions({ dataRoot: config.dataRoot, log });
+                routes.push(...favoriteRoutes({ favorites, audit, itemsByIds }));
+                routes.push(...correctionRoutes({ corrections, accounts, audit, itemsByIds }));
+                routes.push(...submissionRoutes({ submissions, accounts, audit, itemsByIds }));
+                log(`[v4] collaboration routes ready (favorites/corrections/submissions)`);
+            } catch (error) {
+                log(`[v4] collaboration init failed: ${error?.stack ?? error}`);
+            }
         } catch (error) {
             log(`[v4] auth init failed: ${error?.stack ?? error}`);
             guard = null;

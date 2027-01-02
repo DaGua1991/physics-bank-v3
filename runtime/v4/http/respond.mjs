@@ -38,19 +38,30 @@ export function noContent(res) {
  */
 export function readJsonBody(req, limit = 1024 * 1024) {
     return new Promise((resolve) => {
+        const limitText = `请求体过大（上限 ${Math.round(limit / 1024 / 1024)}MB）`;
         let size = 0;
         const chunks = [];
         let done = false;
+        let overflow = false;
         const finish = (result) => {
             if (done) return;
             done = true;
             resolve(result);
         };
+        const declared = Number(req.headers?.['content-length']);
+        if (Number.isFinite(declared) && declared > limit) {
+            overflow = true;
+            finish({ error: { status: 413, code: 'PAYLOAD_TOO_LARGE', message: limitText } });
+            try { req.resume(); } catch { /* 读空请求体即可 */ }
+            return;
+        }
         req.on('data', (chunk) => {
+            if (overflow) return; // 已超限：不缓存后续数据，但仍需把请求读完才能稳定回 413
             size += chunk.length;
             if (size > limit) {
-                req.destroy();
-                finish({ error: { status: 413, code: 'PAYLOAD_TOO_LARGE', message: '请求体过大' } });
+                overflow = true;
+                chunks.length = 0;
+                finish({ error: { status: 413, code: 'PAYLOAD_TOO_LARGE', message: limitText } });
                 return;
             }
             chunks.push(chunk);
