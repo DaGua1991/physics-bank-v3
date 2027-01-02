@@ -109,9 +109,19 @@ async function startServer(options = {}) {
         log(`pdf2image mount failed: ${error?.stack ?? error}`);
     }
 
+    // CR-10：v4 挂载钩子。仅 PB_V4=1 时启用；不设该环境变量时不执行，行为与 v3 逐字一致。
+    const v4Routes = [];
+    if (process.env.PB_V4 === '1') {
+        try {
+            const v4Module = await import(pathToFileURL(path.join(__dirname, 'v4', 'index.mjs')).href);
+            await v4Module.apply({ ...fakeCtx, webServer: { register(route) { v4Routes.push(route); return () => {}; } } });
+        } catch (error) { log(`v4 mount failed: ${error?.stack ?? error}`); }
+    }
+
     const routes = [
         ...v1Routes.map((route) => ({ ...route, source: 'v1' })),
-        ...v2Routes.map((route) => ({ ...route, source: 'v2' }))
+        ...v2Routes.map((route) => ({ ...route, source: 'v2' })),
+        ...v4Routes.map((route) => ({ ...route, source: 'v4' }))
     ].filter((route) => typeof route.path === 'string' && typeof route.handler === 'function');
 
     const exact = new Map();
