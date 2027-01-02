@@ -265,6 +265,36 @@ export async function apply(ctx) {
             }
         },
         {
+            kind: 'exact',
+            method: 'GET',
+            path: '/physics-bank-v4/public/landing',
+            handler(req, res) {
+                // 登录舞台公开只读计数：仅 4 个字段，无题面/卷名/用户数据
+                let totalQuestions = null;
+                let totalPapers = null;
+                let paperQuestions = null;
+                try {
+                    if (store && typeof store.status === 'function') {
+                        const st = store.status();
+                        if (st && st.ready === true && typeof st.count === 'number') totalQuestions = st.count;
+                    }
+                } catch { /* 保持 null */ }
+                try {
+                    const nodes = papersAccessMod && typeof papersAccessMod.readNodes === 'function' ? papersAccessMod.readNodes() : [];
+                    let papers = 0;
+                    let questions = 0;
+                    for (const node of nodes) {
+                        if (!node || node.type !== 'paper') continue;
+                        papers += 1;
+                        questions += Array.isArray(node.ids) ? node.ids.length : 0;
+                    }
+                    totalPapers = papers;
+                    paperQuestions = questions;
+                } catch { /* 保持 null */ }
+                ok(res, { totalQuestions, totalPapers, paperQuestions, updatedAt: new Date().toISOString() });
+            }
+        },
+        {
             kind: 'prefix',
             method: 'GET',
             path: '/physics-bank-v4/assets',

@@ -4538,6 +4538,7 @@
     const actionsHtml = readonly ? '' : `
             <span class="q-card-actions">
               <button class="q-edit q-edit-open" type="button" data-edit-open="${escapeHtml(item.id)}" title="打开编辑框编辑这道题">${ICON('pen')}编辑</button>
+              <button class="q-edit q-fav${window.PB4Favs && window.PB4Favs.has(item.id) ? ' is-active' : ''}" type="button" data-fav-toggle="${escapeHtml(item.id)}" aria-pressed="${window.PB4Favs && window.PB4Favs.has(item.id) ? 'true' : 'false'}" title="收藏这道题（收藏后可在左下角菜单 → 我的收藏 查看）">${window.PB4Favs && window.PB4Favs.has(item.id) ? '★ 已收藏' : '☆ 收藏'}</button>
               <button class="q-edit q-correct-open" type="button" data-correct-open="${escapeHtml(item.id)}" title="对这道题提交纠错">${ICON('tag')}纠错</button>
               <button class="q-edit q-cart" type="button" data-cart-toggle="${escapeHtml(item.id)}" aria-pressed="${cartSelected}" title="${cartSelected ? '从试题栏移除' : '加入试题栏'}">${ICON('layers')}${cartSelected ? '移出试题栏' : '加入试题栏'}</button>
             </span>`;
@@ -8888,6 +8889,7 @@
     return `
       <div class="pg-da-row pg-da-row--main">
         <div class="pg-da-group">
+          ${typeof window.__pb4PublishBtnHtml === 'function' ? window.__pb4PublishBtnHtml(node) : ''}
           <button class="btn btn--primary btn--sm" type="button" data-pg-action="download" data-pg-id="${escId}" title="下载整卷（工程 + PDF）">下载整卷</button>
           <button class="btn btn--ghost btn--sm" type="button" data-pg-action="add-items" data-pg-id="${escId}" title="从题库选题加入本卷，不写入试题栏">＋ 添加题目</button>
           ${solveBatchHtml}
@@ -16359,6 +16361,11 @@
 
   /** 首启拦截：未配置题库根就只显示向导，绝不加载可能为空的库。 */
   async function init() {
+    if (window.__PB4_GATE__) {
+      // CR-19（M7 前端融合）：v4 模式启动门——未登录只显示登录舞台，登录成功后放行；纯 v3 模式无此属性
+      try { initScene(); } catch { /* ignore */ }
+      await window.__PB4_GATE__.ready;
+    }
     try {
       const status = await apiJson(`${API_V2}/settings/setup-status`);
       if (status.ok === true && status.needsSetup === true) { await showSetupGate(status); return; }

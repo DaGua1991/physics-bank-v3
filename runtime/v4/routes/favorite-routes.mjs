@@ -1,6 +1,6 @@
 /**
  * 收藏接口（M3 · D 组）：
- *   GET    /physics-bank-v4/me/favorites          本人（分页，题卡摘要按观察者投影）
+ *   GET    /physics-bank-v4/me/favorites          本人（分页，题卡摘要按观察者投影；?idsOnly=1 仅返回题号数组）
  *   PUT    /physics-bank-v4/me/favorites/{qid}    本人（幂等 204；题不存在 404）
  *   DELETE /physics-bank-v4/me/favorites/{qid}    本人（幂等 204）
  * uid 只取会话用户，忽略任何 query/header 传入的 uid。
@@ -36,8 +36,12 @@ export function favoriteRoutes({ favorites, audit, itemsByIds }) {
                     fail(res, 405, 'METHOD_NOT_ALLOWED', '仅支持 GET');
                     return;
                 }
-                const { page, pageSize } = parsePaging(url.searchParams, { defaultSize: 20, maxSize: 50 });
                 const all = favorites.list(uid);
+                if (url.searchParams.get('idsOnly') === '1') {
+                    ok(res, { ids: all.map((entry) => entry.qid) });
+                    return;
+                }
+                const { page, pageSize } = parsePaging(url.searchParams, { defaultSize: 20, maxSize: 50 });
                 const total = all.length;
                 const pages = Math.max(1, Math.ceil(total / pageSize));
                 const current = Math.max(1, Math.min(pages, page));

@@ -10,6 +10,54 @@
     var api = UI.api;
     var toast = UI.toast;
 
+    /* ------------------------------------------------------------------ 收藏状态（题卡星标同步） */
+    var favSet = null;
+
+    function applyFavButtons() {
+        document.querySelectorAll('[data-fav-toggle]').forEach(function (btn) {
+            var id = btn.getAttribute('data-fav-toggle') || '';
+            var active = Boolean(favSet && favSet.has(id));
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            btn.textContent = active ? '★ 已收藏' : '☆ 收藏';
+            btn.title = active ? '取消收藏' : '收藏这道题（收藏后可在左下角菜单 → 我的收藏 查看）';
+        });
+    }
+
+    function ensureFavs() {
+        return api('/me/favorites?idsOnly=1').then(function (res) {
+            if (res.ok && res.json && res.json.ok === true && res.json.data && Array.isArray(res.json.data.ids)) {
+                favSet = new Set(res.json.data.ids);
+                applyFavButtons();
+            }
+            return favSet;
+        }).catch(function () { return favSet; });
+    }
+
+    function toggleFav(qid) {
+        if (!qid) return;
+        if (!favSet) favSet = new Set();
+        var active = favSet.has(qid);
+        var req = active
+            ? api('/me/favorites/' + encodeURIComponent(qid), { method: 'DELETE' })
+            : api('/me/favorites/' + encodeURIComponent(qid), { method: 'PUT' });
+        req.then(function (res) {
+            if (!res.ok) { toast(UI.errorMessage(res, '收藏操作失败'), 'error'); return; }
+            if (active) favSet.delete(qid); else favSet.add(qid);
+            applyFavButtons();
+            toast(active ? ('已取消收藏 ' + qid) : ('已收藏 ' + qid + '（可在左下角菜单 → 我的收藏 查看）'), 'success');
+        }).catch(function () { toast('网络异常，请稍后重试', 'error'); });
+    }
+
+    window.PB4Favs = {
+        has: function (id) { return Boolean(favSet && favSet.has(id)); },
+        refresh: ensureFavs,
+        toggle: toggleFav
+    };
+    if (window.PB4Auth && window.PB4Auth.ready) {
+        window.PB4Auth.ready.then(function (user) { if (user) ensureFavs(); });
+    }
+
     var STATUS_LABEL = {
         pending: '待处理', processed: '已入库', rejected: '已驳回', withdrawn: '已撤回',
         open: '待处理', resolved: '已处理'
@@ -356,6 +404,7 @@
                 if (!qid) { toast('请填写题目编号', 'error'); return; }
                 api('/me/favorites/' + encodeURIComponent(qid), { method: 'PUT' }).then(function (res) {
                     if (!res.ok) { toast(UI.errorMessage(res, '收藏失败'), 'error'); return; }
+                    if (favSet) { favSet.add(qid); applyFavButtons(); } else { ensureFavs(); }
                     toast('已收藏 ' + qid, 'success');
                     qInput.value = '';
                     page = 1;
@@ -364,7 +413,10 @@
             });
 
             container.appendChild(el('section', { class: 'v4-card' }, [
-                el('h3', { class: 'v4-section-title', text: '我的收藏' }),
+                el('div', { class: 'v4-card-head' }, [
+                    el('h3', { class: 'v4-section-title', text: '按题号收藏' }),
+                    el('span', { class: 'v4-hint', text: '也可以在题库列表 / 试卷详情的题卡上点「☆ 收藏」' })
+                ]),
                 el('div', { class: 'v4-form-row v4-form-row--inline' }, [qInput, addBtn])
             ]));
             container.appendChild(el('section', { class: 'v4-card' }, [listBox]));
@@ -381,7 +433,7 @@
                     var data = res.json.data;
                     listBox.replaceChildren();
                     if (!data.items || data.items.length === 0) {
-                        listBox.appendChild(el('p', { class: 'v4-empty' }, '还没有收藏。在题库里找到题目后按题号收藏。'));
+                        listBox.appendChild(el('p', { class: 'v4-empty' }, '还没有收藏。在题库列表或试卷详情的题卡上点「☆ 收藏」即可；也可以在上面按题号收藏。'));
                     }
                     (data.items || []).forEach(function (item) {
                         var excerpt = String(item.excerpt || '').length > 160 ? String(item.excerpt).slice(0, 160) + '…' : (item.excerpt || '');
@@ -395,6 +447,7 @@
                                         onclick: function () {
                                             api('/me/favorites/' + encodeURIComponent(item.id), { method: 'DELETE' }).then(function (res) {
                                                 if (!res.ok) { toast(UI.errorMessage(res, '取消收藏失败'), 'error'); return; }
+                                                if (favSet) { favSet.delete(item.id); applyFavButtons(); }
                                                 toast('已取消收藏 ' + item.id, 'success');
                                                 reload();
                                             });
@@ -550,5 +603,13 @@
         event.preventDefault();
         event.stopPropagation();
         openCorrectionDialog(target.getAttribute('data-correct-open') || '');
+    }, true);
+
+    document.addEventListener('click', function (event) {
+        var target = event.target && event.target.closest ? event.target.closest('[data-fav-toggle]') : null;
+        if (!target) return;
+        event.preventDefault();
+        event.stopPropagation();
+        toggleFav(target.getAttribute('data-fav-toggle') || '');
     }, true);
 })();

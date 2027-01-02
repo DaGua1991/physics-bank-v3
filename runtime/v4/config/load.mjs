@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export const V4_VERSION = '4.0.0-rc.2';
+export const V4_VERSION = '4.0.0-rc.3';
 
 const CONFIG_FILE_NAME = 'config.local.json';
 
@@ -105,7 +105,9 @@ export function resolveConfigFile(env = process.env) {
     if (env.PB_DATA_ROOT) {
         candidates.push(path.join(path.resolve(expandHome(String(env.PB_DATA_ROOT))), '.v4', CONFIG_FILE_NAME));
     }
-    candidates.push(path.join(os.homedir(), '.physics-bank-v4', CONFIG_FILE_NAME));
+    // 默认配置目录跟随 HOME（便于测试隔离与多用户环境）；无 HOME 时回退 os.homedir()
+    const home = env.HOME || env.USERPROFILE || os.homedir();
+    candidates.push(path.join(home, '.physics-bank-v4', CONFIG_FILE_NAME));
     for (const candidate of candidates) {
         if (fs.existsSync(candidate)) return { file: candidate, explicit: false };
     }

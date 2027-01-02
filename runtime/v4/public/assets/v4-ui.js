@@ -1,9 +1,6 @@
 /*
- * v4 协作面板公共壳（M3 · CR-14）：
- *   - 统一请求（走 v4-auth 包装过的 fetch：自动 CSRF / 401 弹登录）
- *   - el/esc、toast、modal、confirm
- *   - 视图注册 + hash 路由（#/review、#/submissions、#/corrections、#/favorites、#/admin/users）
- *   - 左下角「协作」入口（按角色显示）+ 把角色写到 <html data-pb4-role>
+ * v4 前端壳（M3→M7 融合）：统一请求 / el·esc / toast·modal·confirm / 视图注册与整页视图路由 /
+ * 左下角用户坞（用户信息 + 协作/管理菜单 + 改密/退出）/ 统一分页器 / 首页问候语称谓。
  * 不引第三方库、不打包；所有用户文本用 textContent / esc 转义。
  */
 (function () {
@@ -11,13 +8,7 @@
 
     var API = '/physics-bank-v4';
     var views = [];
-    var state = {
-        user: null,
-        capabilities: [],
-        overlay: null,
-        returnHash: '',
-        refreshing: false
-    };
+    var state = { user: null, capabilities: [], view: null, returnHash: '' };
 
     function el(tag, attrs, children) {
         var node = document.createElement(tag);
@@ -53,7 +44,6 @@
             .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    /** 走 /physics-bank-v4 前缀的 JSON 请求。 */
     function api(path, options) {
         var opts = options || {};
         var init = { method: opts.method || 'GET', credentials: 'same-origin', headers: {} };
@@ -70,7 +60,6 @@
         });
     }
 
-    /** 访问 v3 既有接口（同源），用于模型列表等。 */
     function apiRaw(url) {
         return fetch(url, { credentials: 'same-origin' }).then(function (res) {
             return res.text().then(function (text) {
@@ -83,6 +72,7 @@
 
     function errorMessage(res, fallback) {
         if (res && res.json && res.json.error && res.json.error.message) return res.json.error.message;
+        if (res && res.json && typeof res.json.message === 'string' && res.json.message) return res.json.message;
         return fallback || '请求失败（' + (res && res.status) + '）';
     }
 
@@ -104,7 +94,6 @@
         if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
     }
 
-    /** 弹窗：{ title, content(节点), actions:[{label, primary, danger, onClick(close)}], wide } */
     function modal(options) {
         var opts = options || {};
         var box = el('div', { class: 'v4-modal' + (opts.wide ? ' v4-modal--wide' : ''), role: 'dialog', 'aria-modal': 'true' });
@@ -121,16 +110,12 @@
             document.removeEventListener('keydown', onKey);
             closeModal(overlay);
         }
-        function onKey(event) {
-            if (event.key === 'Escape') close();
-        }
+        function onKey(event) { if (event.key === 'Escape') close(); }
         (opts.actions || []).forEach(function (action) {
             var button = el('button', {
                 type: 'button',
                 class: 'v4-btn' + (action.primary ? ' v4-btn--primary' : '') + (action.danger ? ' v4-btn--danger' : ''),
-                onclick: function () {
-                    if (action.onClick) action.onClick(close, button);
-                }
+                onclick: function () { if (action.onClick) action.onClick(close, button); }
             }, action.label);
             foot.appendChild(button);
         });
@@ -153,13 +138,9 @@
                 content: [el('p', { class: 'v4-text', text: message })],
                 actions: [
                     { label: '取消', onClick: function (close) { settled = true; close(); resolve(false); } },
-                    {
-                        label: opts.okLabel || '确定', primary: !opts.danger, danger: opts.danger === true,
-                        onClick: function (close) { settled = true; close(); resolve(true); }
-                    }
+                    { label: opts.okLabel || '确定', primary: !opts.danger, danger: opts.danger === true, onClick: function (close) { settled = true; close(); resolve(true); } }
                 ]
             });
-            // 点遮罩/×/Esc 关闭未点按钮 → 视为取消
             setTimeout(function () {
                 if (!settled) {
                     var observer = setInterval(function () {
@@ -172,6 +153,67 @@
             }, 0);
         });
     }
+
+    /* ------------------------------------------------------------------ 统一分页器 */
+
+    function pager(opts) {
+        var o = opts || {};
+        var total = Math.max(0, Number(o.total) || 0);
+        var pageSize = Number(o.pageSize) || 20;
+        var pages = Math.max(1, Number(o.pages) || Math.max(1, Math.ceil(total / pageSize)));
+        var page = Math.min(pages, Math.max(1, Number(o.page) || 1));
+        var sizes = Array.isArray(o.sizes) ? o.sizes : [10, 20, 50, 100];
+        var root = el('div', { class: 'v4-pager' });
+        root.appendChild(el('div', { class: 'v4-pager-info', text: '共 ' + total + ' 条 · 第 ' + page + ' / ' + pages + ' 页' }));
+        var controls = el('div', { class: 'v4-pager-controls' });
+        if (typeof o.onSize === 'function') {
+            var sel = el('select', { class: 'v4-select v4-select--sm', 'aria-label': '每页条数' });
+            sizes.forEach(function (sz) {
+                var opt = el('option', { value: String(sz), text: '每页 ' + sz + ' 条' });
+                if (sz === pageSize) opt.selected = true;
+                sel.appendChild(opt);
+            });
+            sel.addEventListener('change', function () { o.onSize(Number(sel.value)); });
+            controls.appendChild(sel);
+        }
+        function navBtn(label, target, disabled, current) {
+            return el('button', {
+                type: 'button',
+                class: 'v4-btn v4-btn--sm v4-pager-btn' + (current ? ' is-current' : ''),
+                disabled: Boolean(disabled),
+                'aria-current': current ? 'page' : undefined,
+                onclick: function () { if (!disabled && target !== page && typeof o.onPage === 'function') o.onPage(target); }
+            }, label);
+        }
+        var nav = el('div', { class: 'v4-pager-nav' });
+        nav.appendChild(navBtn('‹ 上一页', page - 1, page <= 1, false));
+        var nums = [1, page - 1, page, page + 1, pages].filter(function (n) { return n >= 1 && n <= pages; });
+        var uniq = [];
+        nums.sort(function (a, b) { return a - b; }).forEach(function (n) { if (uniq.indexOf(n) === -1) uniq.push(n); });
+        var prev = 0;
+        uniq.forEach(function (n) {
+            if (prev && n - prev > 1) nav.appendChild(el('span', { class: 'v4-pager-gap', text: '…' }));
+            nav.appendChild(navBtn(String(n), n, false, n === page));
+            prev = n;
+        });
+        nav.appendChild(navBtn('下一页 ›', page + 1, page >= pages, false));
+        controls.appendChild(nav);
+        if (typeof o.onPage === 'function') {
+            var jump = el('input', { class: 'v4-input v4-input--sm v4-pager-jump-input', type: 'number', min: '1', max: String(pages), placeholder: '页码', 'aria-label': '跳转页码' });
+            var go = el('button', {
+                type: 'button', class: 'v4-btn v4-btn--sm',
+                onclick: function () {
+                    var v = Number(jump.value);
+                    if (v >= 1 && v <= pages && v !== page) o.onPage(v);
+                }
+            }, '跳转');
+            controls.appendChild(el('div', { class: 'v4-pager-jump' }, [jump, go]));
+        }
+        root.appendChild(controls);
+        return root;
+    }
+
+    /* ------------------------------------------------------------------ 整页视图 */
 
     function currentView(hash) {
         var found = null;
@@ -187,10 +229,12 @@
         return Boolean(state.user && view.roles.indexOf(state.user.role) !== -1);
     }
 
-    function closePanel(resetHash) {
-        if (state.overlay && state.overlay.parentNode) state.overlay.parentNode.removeChild(state.overlay);
-        state.overlay = null;
-        document.documentElement.classList.remove('v4-panel-open');
+    function closeView(resetHash) {
+        if (state.view && state.view.overlay && state.view.overlay.parentNode) {
+            state.view.overlay.parentNode.removeChild(state.view.overlay);
+        }
+        state.view = null;
+        delete document.documentElement.dataset.pb4View;
         if (resetHash) {
             var back = state.returnHash || '#/home';
             state.returnHash = '';
@@ -201,50 +245,57 @@
     }
 
     function openView(view) {
+        var viewport = document.getElementById('viewport') || document.body;
         var previous = window.location.hash;
         if (!currentView(previous) && previous) state.returnHash = previous;
-        closePanel(false);
-        var container = el('div', { class: 'v4-panel-body' });
-        var header = el('div', { class: 'v4-panel-head' }, [
-            el('h2', { class: 'v4-panel-title', text: view.title }),
+        closeView(false);
+        var body = el('div', { class: 'v4-view-body' });
+        var head = el('header', { class: 'v4-view-head' }, [
             el('button', {
-                type: 'button', class: 'v4-icon-btn', title: '关闭面板（返回）', 'aria-label': '关闭面板',
-                onclick: function () { closePanel(true); }
-            }, '×')
+                type: 'button', class: 'btn btn--ghost btn--sm v4-view-back',
+                onclick: function () { closeView(true); }
+            }, '← 返回'),
+            el('h1', { class: 'v4-view-title', text: view.title || '' }),
+            el('span', { class: 'v4-view-sub', text: view.subtitle || '' })
         ]);
-        var panel = el('div', { class: 'v4-panel', role: 'dialog', 'aria-modal': 'true' }, [header, container]);
-        var overlay = el('div', { class: 'v4-panel-overlay' });
-        overlay.appendChild(panel);
-        document.body.appendChild(overlay);
-        state.overlay = overlay;
-        document.documentElement.classList.add('v4-panel-open');
+        var section = el('section', { class: 'v4-view', id: 'v4-view', role: 'region', 'aria-label': view.title || '' }, [
+            el('div', { class: 'v4-view-inner' }, [head, body])
+        ]);
+        viewport.appendChild(section);
+        state.view = { overlay: section, hash: view.hash };
+        document.documentElement.dataset.pb4View = view.hash;
         try {
-            view.mount(container);
+            view.mount(body);
         } catch (error) {
-            container.appendChild(el('p', { class: 'v4-text v4-text--error', text: '面板加载失败：' + (error && error.message ? error.message : error) }));
+            body.appendChild(el('p', { class: 'v4-text v4-text--error', text: '页面加载失败：' + (error && error.message ? error.message : error) }));
         }
+        try { section.scrollTop = 0; viewport.scrollTop = 0; } catch (e) { /* ignore */ }
     }
 
     function onHashChange() {
         var hash = window.location.hash || '';
-        // M5：学生对原生精品卷列表（#/papers）重定向到「我的试卷」；#/papers/<id> 详情直通
-        if (state.user && state.user.role === 'student' && hash === '#/papers') {
-            window.location.hash = '#/my-papers';
-            return;
+        // 学生：精品卷列表/旧我的试卷入口一律回首页（详情 #/papers/<id> 直通）
+        if (state.user && state.user.role === 'student') {
+            if (hash === '#/papers' || hash.indexOf('#/papers/f/') === 0 || hash === '#/my-papers') {
+                window.location.hash = '#/home';
+                return;
+            }
         }
         var view = currentView(hash);
         if (!view) {
-            if (state.overlay) closePanel(false);
+            if (state.view) closeView(false);
+            applyGreeting();
             return;
         }
-        if (!state.user) return; // 等 auth 就绪后再处理
+        if (!state.user) return;
         if (!roleAllowed(view)) {
-            toast('当前账号无权访问该面板', 'error');
+            toast('当前账号无权访问该页面', 'error');
             var back = state.returnHash || '#/home';
             state.returnHash = '';
             window.location.hash = back;
             return;
         }
+        if (state.view && state.view.hash === view.hash) return;
         openView(view);
     }
 
@@ -252,52 +303,140 @@
         views.push(view);
     }
 
-    function refreshLauncher() {
-        var old = document.querySelector('.v4-launcher');
+    /* ------------------------------------------------------------------ 首页问候语 */
+
+    function applyGreeting() {
+        var user = state.user;
+        if (!user) return;
+        var heading = document.querySelector('.home-greeting h1');
+        if (!heading) return;
+        var span = heading.querySelector('#greeting');
+        var name = String(user.displayName || user.username || '').trim();
+        var suffix = 'Dagua';
+        if (user.role === 'teacher') suffix = name + (name.slice(-2) === '老师' ? '' : '老师');
+        else if (user.role === 'student') suffix = name + (name.slice(-2) === '同学' ? '' : '同学');
+        heading.replaceChildren();
+        if (span) heading.appendChild(span);
+        heading.appendChild(document.createTextNode('，' + suffix + '。'));
+    }
+
+    /* ------------------------------------------------------------------ 左下角用户坞 */
+
+    var MENU_ORDER = ['#/favorites', '#/corrections', '#/submissions', '#/my-students', '#/review', '#/papers-publish', '#/admin/users', '#/admin/system'];
+    var ADMIN_HASHES = ['#/admin/users', '#/admin/system'];
+
+    function removeDock() {
+        var old = document.querySelector('.v4-dock');
         if (old && old.parentNode) old.parentNode.removeChild(old);
+    }
+
+    function buildDock() {
+        removeDock();
         if (!state.user) return;
-        var items = views.filter(function (view) { return view.showInLauncher !== false && roleAllowed(view); });
-        if (items.length === 0) return;
-        var menu = el('div', { class: 'v4-launcher-menu' });
-        items.forEach(function (view) {
-            menu.appendChild(el('button', {
-                type: 'button', class: 'v4-launcher-item', 'data-v4-view': view.hash,
+        var user = state.user;
+        var roleLabel = (window.PB4Auth && window.PB4Auth.roleLabel(user.role)) || user.role || '';
+        var display = String(user.displayName || user.username || '').trim();
+        var initial = display ? display.slice(0, 1).toUpperCase() : '?';
+
+        var menu = el('div', { class: 'v4-dock-menu', role: 'menu', hidden: true });
+        menu.appendChild(el('div', { class: 'v4-dock-user' }, [
+            el('span', { class: 'v4-dock-avatar', 'aria-hidden': 'true', text: initial }),
+            el('div', { class: 'v4-dock-user-info' }, [
+                el('div', { class: 'v4-dock-name', text: display || user.username }),
+                el('div', { class: 'v4-dock-sub', text: '@' + (user.username || '') + ' · ' + roleLabel })
+            ])
+        ]));
+
+        function menuItem(view) {
+            return el('button', {
+                type: 'button', class: 'v4-dock-item', role: 'menuitem',
+                'data-v4-view': view.hash,
                 onclick: function (event) {
                     event.stopPropagation();
-                    menu.classList.remove('v4-open');
+                    closeDock();
                     if (!currentView(window.location.hash)) state.returnHash = window.location.hash || '#/home';
                     window.location.hash = view.hash;
                 }
-            }, view.launcherLabel || view.title));
+            }, view.launcherLabel || view.title);
+        }
+
+        var allowed = views.filter(function (v) { return v.showInLauncher !== false && roleAllowed(v); });
+        allowed.sort(function (a, b) {
+            var ia = MENU_ORDER.indexOf(a.hash);
+            var ib = MENU_ORDER.indexOf(b.hash);
+            return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
         });
+        var collab = allowed.filter(function (v) { return ADMIN_HASHES.indexOf(v.hash) === -1; });
+        var adminGroup = allowed.filter(function (v) { return ADMIN_HASHES.indexOf(v.hash) !== -1; });
+        if (collab.length > 0) {
+            menu.appendChild(el('div', { class: 'v4-dock-group', text: '协作' }));
+            collab.forEach(function (v) { menu.appendChild(menuItem(v)); });
+        }
+        if (adminGroup.length > 0) {
+            menu.appendChild(el('div', { class: 'v4-dock-group', text: '管理' }));
+            adminGroup.forEach(function (v) { menu.appendChild(menuItem(v)); });
+        }
+        menu.appendChild(el('div', { class: 'v4-dock-sep' }));
+        menu.appendChild(el('button', {
+            type: 'button', class: 'v4-dock-item', role: 'menuitem',
+            onclick: function (event) {
+                event.stopPropagation();
+                closeDock();
+                if (window.PB4Auth && window.PB4Auth.openChangePassword) window.PB4Auth.openChangePassword();
+            }
+        }, '修改密码'));
+        menu.appendChild(el('button', {
+            type: 'button', class: 'v4-dock-item v4-dock-item--danger', role: 'menuitem',
+            onclick: function (event) {
+                event.stopPropagation();
+                if (window.PB4Auth && window.PB4Auth.logout) window.PB4Auth.logout();
+            }
+        }, '退出登录'));
+
         var toggle = el('button', {
-            type: 'button', class: 'v4-launcher-toggle', 'aria-haspopup': 'true', title: '协作面板',
-            onclick: function (event) { event.stopPropagation(); menu.classList.toggle('v4-open'); }
-        }, '协作');
-        document.addEventListener('click', function () { menu.classList.remove('v4-open'); });
-        var root = el('div', { class: 'v4-launcher' }, [menu, toggle]);
+            type: 'button', class: 'v4-dock-toggle', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
+            onclick: function (event) {
+                event.stopPropagation();
+                var open = menu.hidden;
+                menu.hidden = !open;
+                toggle.setAttribute('aria-expanded', String(open));
+                toggle.classList.toggle('is-open', open);
+            }
+        }, [
+            el('span', { class: 'v4-dock-avatar', 'aria-hidden': 'true', text: initial }),
+            el('span', { class: 'v4-dock-toggle-name', text: display || user.username }),
+            el('span', { class: 'v4-dock-toggle-role', text: roleLabel }),
+            el('span', { class: 'v4-dock-caret', 'aria-hidden': 'true', text: '▾' })
+        ]);
+
+        function closeDock() {
+            menu.hidden = true;
+            toggle.setAttribute('aria-expanded', 'false');
+            toggle.classList.remove('is-open');
+        }
+        document.addEventListener('click', closeDock);
+        document.addEventListener('keydown', function (event) { if (event.key === 'Escape') closeDock(); });
+
+        var root = el('div', { class: 'v4-dock' }, [menu, toggle]);
         document.body.appendChild(root);
     }
 
-    function bootAuth() {
-        api('/auth/me').then(function (res) {
-            if (res.status === 200 && res.json && res.json.ok === true) {
-                var data = res.json.data || {};
-                state.user = data.user || null;
-                state.capabilities = data.capabilities || [];
-                document.documentElement.dataset.pb4Role = state.user ? state.user.role : '';
-                refreshLauncher();
-                // M5：学生首次落地「我的试卷」（仅在初始 hash 为空/首页时改一次；其后关闭面板回首页不再弹回）
-                var initialHash = window.location.hash || '';
-                if (state.user && state.user.role === 'student' && (initialHash === '' || initialHash === '#/' || initialHash === '#/home')) {
-                    window.location.hash = '#/my-papers';
-                    return;
-                }
-                onHashChange();
+    function bootUI() {
+        var auth = window.PB4Auth;
+        if (!auth || !auth.ready) return;
+        auth.ready.then(function (user) {
+            if (!user) return; // 纯 v3 模式（未登录时 gate 未 resolve，不会走到这里）
+            state.user = user;
+            document.documentElement.dataset.pb4Role = user.role;
+            buildDock();
+            applyGreeting();
+            var initial = window.location.hash || '';
+            if (user.role === 'student' && (initial === '' || initial === '#/' || initial === '#/my-papers')) {
+                window.location.hash = '#/home';
                 return;
             }
-            if (res.status === 404) return; // v4 未挂载（纯 v3 模式）：本模块不打扰
-        }).catch(function () { /* 网络异常留给 v4-auth 提示 */ });
+            onHashChange();
+        });
     }
 
     window.addEventListener('hashchange', onHashChange);
@@ -313,10 +452,14 @@
         toast: toast,
         modal: modal,
         confirm: confirmDialog,
+        pager: pager,
         registerView: registerView,
-        closePanel: closePanel
+        closePanel: closeView,
+        closeView: closeView,
+        applyGreeting: applyGreeting,
+        renderDock: buildDock
     };
 
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootAuth);
-    else bootAuth();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootUI);
+    else bootUI();
 })();

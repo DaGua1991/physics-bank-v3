@@ -15,6 +15,7 @@ export function isPublicRequest(method, pathname) {
     if (pathname === '/' || pathname === '/index.html') return true;
     if (pathname === '/healthz') return true;
     if (pathname === '/physics-bank-v4/health') return true;
+    if (pathname === '/physics-bank-v4/public/landing') return true; // 登录舞台公开计数（无题面/用户数据）
     if (pathname === '/physics-bank-v4/assets' || pathname.startsWith('/physics-bank-v4/assets/')) return true;
     if (pathname === '/physics-bank-v2' || pathname === '/physics-bank-v2/') return true;
     if (pathname === '/physics-bank-v2/index.html' || pathname === '/physics-bank-v2/pdf2img.html') return true;

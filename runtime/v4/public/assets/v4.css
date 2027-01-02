@@ -472,7 +472,6 @@ html[data-pb4-role="admin"] .q-correct-open {
  * CSS 隐藏只是界面层的第二道防线。
  */
 html[data-pb4-role="student"] .q-check,
-html[data-pb4-role="student"] .q-card-actions,
 html[data-pb4-role="student"] .pg-book-new,
 html[data-pb4-role="student"] .pg-da-menu,
 html[data-pb4-role="student"] .pg-pick-bar,
@@ -498,6 +497,27 @@ html[data-pb4-role="student"] [data-pg-action="solve-missing"],
 html[data-pb4-role="student"] [data-pg-item-action] {
   display: none !important;
 }
+/* M7：学生题卡只隐藏写入口（编辑/加入试题栏/勾选），保留「收藏」「纠错」 */
+html[data-pb4-role="student"] .q-card-actions .q-edit-open,
+html[data-pb4-role="student"] .q-card-actions .q-cart {
+  display: none !important;
+}
+html[data-pb4-role="student"] .q-card-actions {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+/* M7：教师隐藏与题目编辑/导入无关之外的写入口（题库编辑、批量编辑、AI批量求解等 admin 写接口） */
+html[data-pb4-role="teacher"] .q-card-actions .q-edit-open,
+html[data-pb4-role="teacher"] #bank-batch-edit,
+html[data-pb4-role="teacher"] #bank-solve-batch,
+html[data-pb4-role="teacher"] [data-pg-action="solve-missing"],
+html[data-pb4-role="teacher"] [data-pg-action="import"],
+html[data-pb4-role="teacher"] [data-pg-action="clean-missing"] {
+  display: none !important;
+}
+
 /* 答案不可见（按卷覆盖为 deny，或统一开关关且无 allow）→ 隐藏原生「显示答案/解析」开关 */
 html[data-pb4-role="student"][data-pb4-answer="off"] .pg-answers {
   display: none !important;
@@ -525,8 +545,8 @@ html[data-pb4-role] .topbar-nav [data-space="exams"] {
   display: none !important;
 }
 
-/* 学生：顶栏只留「题库/组卷」；首页统计卡、TeX 状态、更多菜单、Ollama 入口隐去（题目用「我的试卷 / 我的收藏 / 我的纠错」） */
-html[data-pb4-role="student"] .topbar-nav [data-space="home"],
+/* M7：学生顶栏只留「首页」；题库/组卷、入库、精品卷、更多菜单、模型/TeX 入口隐去；首页无统计卡，下方为我的试卷 */
+html[data-pb4-role="student"] .topbar-nav [data-space="bank"],
 html[data-pb4-role="student"] .topbar-nav [data-space="manage"],
 html[data-pb4-role="student"] .topbar-nav [data-space="papers"],
 html[data-pb4-role="student"] #topbar-more,
@@ -583,3 +603,213 @@ html[data-pb4-role="teacher"] .model-chip {
 .v4-table th { font-weight: 600; color: var(--text-2); white-space: nowrap; }
 .v4-table .v4-cell-nowrap { white-space: nowrap; }
 .v4-table .v4-cell-wrap { word-break: break-word; }
+
+
+/* ======================= M7：前端融合（登录舞台 / 过渡 / 整页视图 / 用户坞 / 分页 / 表单栅格 / 学生首页） ======================= */
+
+/* M7：v4 角色下顶栏右侧的静态「DG」占位头像隐去（身份入口统一到左下角用户坞） */
+html[data-pb4-role] .topbar-actions > .avatar { display: none !important; }
+
+/* —— 登录舞台 —— */
+html[data-pb4-stage="login"] #app { display: none !important; }
+html[data-pb4-stage="login"] body { overflow: hidden; }
+.v4-login-stage {
+  position: fixed; inset: 0; z-index: 10000;
+  display: flex; flex-direction: column;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--bg, #dfeef8) 78%, transparent), color-mix(in srgb, var(--bg, #dfeef8) 62%, transparent));
+  backdrop-filter: blur(2px);
+  color: var(--text);
+  font-family: var(--f-ui, var(--font, system-ui, sans-serif));
+  opacity: 1; transition: opacity .26s ease-in;
+  overflow: auto;
+}
+.v4-login-stage.is-leaving { opacity: 0; pointer-events: none; }
+.v4-stage-inner {
+  flex: 1 1 auto;
+  width: 100%; max-width: 1180px;
+  margin: auto; padding: 32px 24px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 48px; align-items: center;
+}
+.v4-stage-left { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.v4-stage-brand { display: flex; align-items: center; gap: 12px; }
+.v4-stage-brand .brand-mark {
+  width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--accent); color: #fff; font-size: 22px; font-weight: 700;
+  box-shadow: var(--shadow, 0 6px 18px rgba(0,0,0,.12));
+}
+.v4-stage-brand-text { display: flex; flex-direction: column; line-height: 1.25; }
+.v4-stage-brand-text strong { font-size: 22px; letter-spacing: .02em; }
+.v4-stage-brand-text small { font-size: 12px; color: var(--text-2); margin-top: 3px; }
+.v4-stage-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.v4-stage-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+  padding: 18px 20px; box-shadow: var(--shadow, 0 8px 24px rgba(15,23,42,.08));
+  display: flex; flex-direction: column; gap: 10px; min-width: 0;
+}
+.v4-stage-card-head { display: flex; align-items: center; justify-content: space-between; }
+.v4-stage-card-label { font-size: 13px; color: var(--text-2); }
+.v4-stage-card-icon {
+  width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+  font-size: 12px; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.v4-stage-card-value { font-size: 34px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.v4-stage-card-value small { font-size: 13px; font-weight: 500; color: var(--text-2); margin-left: 2px; }
+.v4-stage-card-foot { font-size: 12px; color: var(--text-2); }
+.v4-stage-tip { font-size: 13px; color: var(--text-2); line-height: 1.7; margin: 0; }
+.v4-stage-right { display: flex; align-items: center; justify-content: center; min-width: 0; }
+.v4-stage-login-card { width: 100%; max-width: 400px; }
+.v4-stage-foot { text-align: center; font-size: 11px; color: var(--text-2); padding: 14px 16px 18px; }
+
+@media (max-width: 900px) {
+  .v4-stage-inner { grid-template-columns: 1fr; gap: 24px; padding: 24px 18px; }
+  .v4-stage-right { justify-content: flex-start; }
+  .v4-stage-login-card { max-width: none; }
+}
+
+/* —— 登录成功原地过渡（顶栏下滑 / 首页上浮 / 用户坞浮现）—— */
+@keyframes v4-slide-down { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
+@keyframes v4-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+html.pb4-entering .topbar { animation: v4-slide-down .42s cubic-bezier(.22, .8, .3, 1) .12s both; }
+html.pb4-entering #viewport > .view:not([hidden]) { animation: v4-rise .42s cubic-bezier(.22, .8, .3, 1) .18s both; }
+html.pb4-entering .v4-dock { animation: v4-rise .3s ease-out .36s both; }
+@media (prefers-reduced-motion: reduce) {
+  html.pb4-entering .topbar, html.pb4-entering #viewport > .view:not([hidden]), html.pb4-entering .v4-dock { animation: none !important; }
+  .v4-login-stage, .v4-login-stage.is-leaving { transition: none !important; }
+}
+
+/* —— 左下角用户坞 —— */
+.v4-dock { position: fixed; left: 16px; bottom: 16px; z-index: 900; font-family: var(--f-ui, var(--font, system-ui, sans-serif)); color: var(--text); }
+.v4-dock-toggle {
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 6px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+  color: var(--text); box-shadow: var(--shadow, 0 6px 18px rgba(15,23,42,.12));
+  cursor: pointer; font-size: 13px; max-width: 280px;
+}
+.v4-dock-toggle:hover { border-color: var(--accent); }
+.v4-dock-avatar {
+  width: 28px; height: 28px; border-radius: 999px; display: inline-grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
+  font-size: 12px; font-weight: 700; flex: 0 0 auto;
+}
+.v4-dock-toggle-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+.v4-dock-toggle-role { font-size: 11px; color: var(--text-2); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+.v4-dock-caret { font-size: 10px; color: var(--text-2); transition: transform .18s ease; }
+.v4-dock-toggle.is-open .v4-dock-caret { transform: rotate(180deg); }
+.v4-dock-menu {
+  position: absolute; left: 0; bottom: 50px; width: 248px; max-height: min(70vh, 560px); overflow: auto;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: var(--shadow, 0 12px 32px rgba(15,23,42,.18)); padding: 8px; z-index: 901;
+}
+.v4-dock-menu[hidden] { display: none !important; }
+.v4-dock-user { display: flex; align-items: center; gap: 10px; padding: 8px 8px 10px; }
+.v4-dock-user-info { min-width: 0; }
+.v4-dock-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v4-dock-sub { font-size: 11px; color: var(--text-2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v4-dock-group { font-size: 11px; color: var(--text-2); padding: 8px 8px 4px; letter-spacing: .04em; }
+.v4-dock-sep { height: 1px; background: var(--line); margin: 6px 4px; }
+.v4-dock-item {
+  display: block; width: 100%; text-align: left; border: 0; background: transparent;
+  color: var(--text); font-size: 13px; padding: 8px 10px; border-radius: 8px; cursor: pointer;
+}
+.v4-dock-item:hover { background: var(--surface-2, var(--surface)); color: var(--accent); }
+.v4-dock-item--danger:hover { color: var(--coral, #c0392b); }
+@media (max-width: 520px) {
+  .v4-dock { left: 10px; bottom: 10px; }
+  .v4-dock-toggle-name { max-width: 72px; }
+}
+
+/* —— 整页视图（替换原居中弹 layer）—— */
+html[data-pb4-view] #viewport { position: relative; }
+html[data-pb4-view] #viewport > .view:not(.v4-view) { display: none !important; }
+.v4-view {
+  position: absolute; inset: 0; overflow: auto; z-index: 6;
+  background: transparent; padding: 0;
+}
+.v4-view-inner { max-width: 1180px; margin: 0 auto; padding: 18px 24px 48px; }
+.v4-view-head {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--line);
+}
+.v4-view-back { flex: 0 0 auto; }
+.v4-view-title { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.3; }
+.v4-view-sub { font-size: 12px; color: var(--text-2); margin-left: 2px; }
+.v4-view-body { display: flex; flex-direction: column; gap: 16px; }
+.v4-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.v4-card-head .v4-section-title { margin: 0; }
+
+/* —— 表单栅格 / 对齐 —— */
+.v4-filter-grid { display: grid; gap: 12px 16px; align-items: end; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.v4-filter-grid--3 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
+.v4-filter-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.v4-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.v4-field-label { font-size: 12px; color: var(--text-2); }
+.v4-field--full { grid-column: 1 / -1; }
+.v4-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.v4-form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.v4-card .v4-input, .v4-card .v4-select, .v4-modal .v4-input, .v4-modal .v4-select { box-sizing: border-box; height: 32px; }
+.v4-input--sm, .v4-select--sm { height: 28px !important; font-size: 12px; padding: 2px 8px; }
+@media (max-width: 900px) {
+  .v4-filter-grid, .v4-filter-grid--3, .v4-filter-grid--4, .v4-form-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px) {
+  .v4-filter-grid, .v4-filter-grid--3, .v4-filter-grid--4, .v4-form-grid { grid-template-columns: 1fr; }
+  .v4-view-inner { padding: 14px 14px 40px; }
+}
+
+/* —— 表格 / 分页 —— */
+.v4-table-wrap { overflow-x: auto; }
+.v4-table-wrap .v4-table { min-width: 720px; }
+.v4-table--fixed { table-layout: fixed; width: 100%; }
+.v4-table--fixed th, .v4-table--fixed td { overflow: hidden; text-overflow: ellipsis; }
+.v4-table--fixed td.v4-cell-wrap { word-break: break-word; overflow-wrap: anywhere; }
+.v4-table th { background: color-mix(in srgb, var(--surface-2, var(--surface)) 70%, transparent); border-bottom: 1px solid var(--line); }
+.v4-cell-dim { color: var(--text-2); font-size: 12px; }
+.v4-cell-actions { white-space: nowrap; overflow: visible !important; text-overflow: clip !important; }
+.v4-cell-actions .v4-row-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.v4-table-empty { padding: 14px 4px; text-align: center; }
+.v4-pager-wrap { margin-top: 12px; }
+.v4-pager {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding-top: 10px; border-top: 1px solid var(--line);
+}
+.v4-pager-info { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.v4-pager-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.v4-pager-nav { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.v4-pager-btn { min-width: 30px; padding: 0 8px; height: 28px; font-size: 12px; }
+.v4-pager-btn.is-current { background: var(--accent); color: #fff; border-color: var(--accent); }
+.v4-pager-gap { font-size: 12px; color: var(--text-2); padding: 0 2px; }
+.v4-pager-jump { display: inline-flex; align-items: center; gap: 4px; }
+.v4-pager-jump-input { width: 62px; height: 28px !important; font-size: 12px; padding: 2px 6px; }
+@media (max-width: 720px) {
+  .v4-pager { flex-direction: column; align-items: flex-start; }
+}
+
+/* —— 系统管理统计分组 —— */
+.v4-stat-grid--compact { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.v4-stat-groups { display: grid; grid-template-columns: 1.4fr 1.2fr 1fr; gap: 14px; margin: 6px 0 10px; }
+.v4-stat-group { border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: color-mix(in srgb, var(--surface-2, var(--surface)) 55%, transparent); }
+.v4-stat-group-title { font-size: 12px; color: var(--text-2); margin-bottom: 8px; font-weight: 600; }
+@media (max-width: 900px) { .v4-stat-groups { grid-template-columns: 1fr; } }
+.v4-action-line { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+/* —— 学生首页：我的试卷 —— */
+.v4-student-papers { width: 100%; max-width: 1152px; margin: 18px auto 0; display: flex; flex-direction: column; gap: 12px; }
+.v4-student-papers-head { display: flex; align-items: center; gap: 10px; }
+.v4-student-papers-title { margin: 0; font-size: 18px; font-weight: 700; }
+.v4-student-papers-spacer { flex: 1 1 auto; }
+.v4-student-papers-list { display: flex; flex-direction: column; gap: 10px; }
+.v4-student-papers .v4-card { background: var(--surface); }
+.v4-student-paper .v4-row-head { align-items: center; }
+@media (max-width: 760px) {
+  .v4-student-papers { margin-top: 14px; }
+}
+
+/* —— 试卷详情：发布按钮 / 题卡收藏按钮 —— */
+.v4-publish-btn.is-published { border-color: color-mix(in srgb, var(--sjz, #1D50A2) 45%, transparent); color: var(--sjz, #1D50A2); }
+.v4-publish-btn.is-published::before {
+  content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 999px;
+  background: var(--sjz, #1D50A2); margin-right: 5px; vertical-align: 1px;
+}
+.q-card-actions .q-fav { text-decoration: none; }
+.q-card-actions .q-fav.is-active { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
