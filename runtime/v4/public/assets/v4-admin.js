@@ -266,4 +266,187 @@
             reload();
         }
     });
+    /* ------------------------------------------------------------------ 系统管理（M5 · admin：#/admin/system） */
+
+    UI.registerView({
+        hash: '#/admin/system',
+        title: '系统管理',
+        launcherLabel: '系统管理',
+        roles: ['admin'],
+        mount: function (container) {
+            var statsBox = el('div', { class: 'v4-stat-grid' });
+            var indexLine = el('div', { class: 'v4-index-line', text: '索引状态加载中…' });
+            var reconcileBtn = el('button', { type: 'button', class: 'v4-btn' }, '核对索引（reconcile）');
+            var reindexBtn = el('button', { type: 'button', class: 'v4-btn' }, '全量重建（full）');
+
+            var actorInput = el('input', { class: 'v4-input', type: 'text', placeholder: '用户 ID 或角色（admin/teacher/student）', maxlength: '40' });
+            var actionInput = el('input', { class: 'v4-input', type: 'text', placeholder: '动作（如 login.success / user.*）', maxlength: '80' });
+            var fromInput = el('input', { class: 'v4-input', type: 'date' });
+            var toInput = el('input', { class: 'v4-input', type: 'date' });
+            var queryBtn = el('button', { type: 'button', class: 'v4-btn v4-btn--primary' }, '查询');
+            var auditWrap = el('div', {});
+            var pager = el('div', { class: 'v4-toolbar' });
+            var auditState = { page: 1, pageSize: 50, total: 0 };
+
+            var overviewCard = el('div', { class: 'v4-card' }, [
+                el('h3', { class: 'v4-section-title' }, '概览'),
+                statsBox,
+                indexLine,
+                el('div', { class: 'v4-action-line' }, [reconcileBtn, reindexBtn])
+            ]);
+            var auditCard = el('div', { class: 'v4-card' }, [
+                el('h3', { class: 'v4-section-title' }, '审计日志'),
+                el('div', { class: 'v4-toolbar' }, [
+                    el('div', { class: 'v4-toolbar-left' }, [actorInput, actionInput, fromInput, toInput]),
+                    el('div', { class: 'v4-toolbar-right' }, [queryBtn])
+                ]),
+                auditWrap,
+                pager
+            ]);
+            container.appendChild(overviewCard);
+            container.appendChild(auditCard);
+
+            function fmtBrief(iso) {
+                if (!iso) return '—';
+                var d = new Date(iso);
+                return isNaN(d.getTime()) ? String(iso) : d.toLocaleString('zh-CN', { hour12: false });
+            }
+
+            function stat(label, value, sub) {
+                return el('div', { class: 'v4-stat' }, [
+                    el('div', { class: 'v4-stat-label', text: label }),
+                    el('div', { class: 'v4-stat-value', text: String(value) }),
+                    sub ? el('div', { class: 'v4-stat-sub', text: sub }) : null
+                ]);
+            }
+
+            function renderOverview(data) {
+                var q = data.questions || {};
+                var u = data.users || {};
+                var s = data.submissions || {};
+                var c = data.corrections || {};
+                var p = data.papers || {};
+                statsBox.replaceChildren(
+                    stat('题目总数', q.count == null ? '—' : q.count, q.indexReady ? (q.gramsReady ? '索引就绪 · 检索就绪' : '索引就绪 · 检索构建中') : '索引未就绪'),
+                    stat('用户', u.total == null ? '—' : u.total, '启用 ' + (u.active == null ? '—' : u.active) + ' · 教师 ' + ((u.byRole && u.byRole.teacher) == null ? '—' : u.byRole.teacher) + ' · 学生 ' + ((u.byRole && u.byRole.student) == null ? '—' : u.byRole.student)),
+                    stat('投稿', s.total == null ? '—' : s.total, '待处理 ' + ((s.byStatus && s.byStatus.pending) == null ? '—' : s.byStatus.pending)),
+                    stat('纠错', c.total == null ? '—' : c.total, '待处理 ' + ((c.byStatus && c.byStatus.open) == null ? '—' : c.byStatus.open)),
+                    stat('试卷', p.papers == null ? '—' : p.papers, '已发布 ' + (p.published == null ? '—' : p.published) + ' · 文件夹 ' + (p.folders == null ? '—' : p.folders))
+                );
+                var idx = data.index || {};
+                indexLine.textContent = '索引：' + (q.indexReady ? '就绪' : '未就绪')
+                    + ' · 上次构建 ' + fmtBrief(idx.builtAt)
+                    + ' · 上次核对 ' + fmtBrief(idx.lastReconcileAt)
+                    + (idx.lastReconcile ? '（+' + (idx.lastReconcile.added == null ? 0 : idx.lastReconcile.added) + ' / ~' + (idx.lastReconcile.updated == null ? 0 : idx.lastReconcile.updated) + ' / -' + (idx.lastReconcile.removed == null ? 0 : idx.lastReconcile.removed) + '，' + (idx.lastReconcile.ms == null ? 0 : idx.lastReconcile.ms) + 'ms）' : '');
+            }
+
+            function loadOverview() {
+                api('/admin/overview').then(function (res) {
+                    if (!res.ok || !res.json || res.json.ok !== true) {
+                        indexLine.textContent = '概览加载失败：' + UI.errorMessage(res, '');
+                        return;
+                    }
+                    renderOverview(res.json.data || {});
+                }).catch(function (error) {
+                    indexLine.textContent = '概览加载失败：' + error.message;
+                });
+            }
+
+            function runReindex(mode) {
+                var isFull = mode === 'full';
+                var message = isFull
+                    ? '全量重建会重新扫描全部题目并重算索引（题量大时可能需要数十秒，期间列表接口仍可用）。确定继续吗？'
+                    : '核对索引：只处理外部改动（新增/修改/删除）的题目，通常很快。确定继续吗？';
+                UI.confirm(message, { danger: isFull, okLabel: isFull ? '全量重建' : '核对索引' }).then(function (yes) {
+                    if (!yes) return;
+                    var btn = isFull ? reindexBtn : reconcileBtn;
+                    btn.disabled = true;
+                    var label = btn.textContent;
+                    btn.textContent = '处理中…';
+                    api('/admin/reindex', { method: 'POST', body: { mode: mode } }).then(function (res) {
+                        btn.disabled = false;
+                        btn.textContent = label;
+                        if (!res.ok || !res.json || res.json.ok !== true) {
+                            toast(UI.errorMessage(res, '重建失败'), 'error');
+                            return;
+                        }
+                        var d = res.json.data || {};
+                        var summary = isFull
+                            ? '全量重建完成：' + (d.count == null ? '?' : d.count) + ' 题，' + (d.ms == null ? '?' : d.ms) + ' ms'
+                            : '核对完成：新增 ' + (d.added == null ? 0 : d.added) + ' · 更新 ' + (d.updated == null ? 0 : d.updated) + ' · 删除 ' + (d.removed == null ? 0 : d.removed) + '，' + (d.ms == null ? '?' : d.ms) + ' ms';
+                        toast(summary, 'success');
+                        loadOverview();
+                    }).catch(function (error) {
+                        btn.disabled = false;
+                        btn.textContent = label;
+                        toast(String(error.message || error), 'error');
+                    });
+                });
+            }
+
+            reconcileBtn.addEventListener('click', function () { runReindex('reconcile'); });
+            reindexBtn.addEventListener('click', function () { runReindex('full'); });
+
+            function renderAudit(data) {
+                auditState.total = data.total || 0;
+                auditWrap.replaceChildren();
+                var items = data.items || [];
+                if (items.length === 0) {
+                    auditWrap.appendChild(el('p', { class: 'v4-empty' }, '没有符合条件的审计记录。'));
+                } else {
+                    var rows = items.map(function (item) {
+                        return el('tr', {}, [
+                            el('td', { class: 'v4-cell-nowrap', text: fmtBrief(item.at) }),
+                            el('td', { class: 'v4-cell-nowrap', text: (item.actorRole || '—') + (item.actorId ? ' · ' + item.actorId : '') }),
+                            el('td', { class: 'v4-cell-nowrap', text: item.action || '' }),
+                            el('td', { class: 'v4-cell-nowrap', text: item.targetType ? item.targetType + (item.targetId ? ' · ' + item.targetId : '') : '—' }),
+                            el('td', { class: 'v4-cell-nowrap', text: item.result || '' }),
+                            el('td', { class: 'v4-cell-wrap', text: item.summary || '' })
+                        ]);
+                    });
+                    auditWrap.appendChild(el('table', { class: 'v4-table' }, [
+                        el('thead', {}, el('tr', {}, [
+                            el('th', {}, '时间'), el('th', {}, '用户'), el('th', {}, '动作'), el('th', {}, '目标'), el('th', {}, '结果'), el('th', {}, '摘要')
+                        ])),
+                        el('tbody', {}, rows)
+                    ]));
+                }
+                var pages = Math.max(1, Math.ceil(auditState.total / auditState.pageSize));
+                pager.replaceChildren(
+                    el('div', { class: 'v4-toolbar-left' }, el('span', { class: 'v4-hint' }, '共 ' + auditState.total + ' 条 · 第 ' + auditState.page + ' / ' + pages + ' 页')),
+                    el('div', { class: 'v4-toolbar-right' }, [
+                        el('button', { type: 'button', class: 'v4-btn v4-btn--sm', disabled: auditState.page <= 1 ? true : undefined, onclick: function () { if (auditState.page > 1) { auditState.page -= 1; loadAudit(); } } }, '上一页'),
+                        el('button', { type: 'button', class: 'v4-btn v4-btn--sm', disabled: auditState.page >= pages ? true : undefined, onclick: function () { if (auditState.page < pages) { auditState.page += 1; loadAudit(); } } }, '下一页')
+                    ])
+                );
+            }
+
+            function loadAudit() {
+                var params = ['page=' + auditState.page, 'pageSize=' + auditState.pageSize];
+                var actor = actorInput.value.trim();
+                var action = actionInput.value.trim();
+                var from = fromInput.value.trim();
+                var to = toInput.value.trim();
+                if (actor) params.push('actor=' + encodeURIComponent(actor));
+                if (action) params.push('action=' + encodeURIComponent(action));
+                if (from) params.push('from=' + encodeURIComponent(from));
+                if (to) params.push('to=' + encodeURIComponent(to));
+                api('/admin/audit?' + params.join('&')).then(function (res) {
+                    if (!res.ok || !res.json || res.json.ok !== true) {
+                        auditWrap.replaceChildren(el('p', { class: 'v4-text v4-text--error' }, '审计加载失败：' + UI.errorMessage(res, '')));
+                        pager.replaceChildren();
+                        return;
+                    }
+                    renderAudit(res.json.data || {});
+                }).catch(function (error) {
+                    auditWrap.replaceChildren(el('p', { class: 'v4-text v4-text--error' }, '审计加载失败：' + error.message));
+                });
+            }
+
+            queryBtn.addEventListener('click', function () { auditState.page = 1; loadAudit(); });
+
+            loadOverview();
+            loadAudit();
+        }
+    });
 })();

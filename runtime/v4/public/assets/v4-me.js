@@ -417,6 +417,88 @@
         }
     });
 
+    /* ------------------------------------------------------------------ 我的学生（教师：统一答案开关 + 名下学生） */
+
+    UI.registerView({
+        hash: '#/my-students',
+        title: '我的学生',
+        launcherLabel: '我的学生',
+        roles: ['teacher'],
+        mount: function (container) {
+            var listBox = el('div', { class: 'v4-list' });
+            var toggle = el('input', { type: 'checkbox', id: 'v4-student-answer-access' });
+            var state = { answerAccess: false, students: [] };
+
+            var card = el('div', { class: 'v4-card' }, [
+                el('h3', { class: 'v4-section-title' }, '学生答案可见性'),
+                el('p', { class: 'v4-hint' }, '开启后，我名下的学生可在线查看答案与解析（按卷发布时的答案覆盖优先）。学生下载的试卷 PDF 始终不含答案。'),
+                el('label', { class: 'v4-check', for: 'v4-student-answer-access' }, [toggle, el('span', {}, '我的学生可查看答案与解析')]),
+                el('p', { class: 'v4-hint' }, '修改即时生效，无需学生重新登录。')
+            ]);
+            var listCard = el('div', { class: 'v4-card' }, [
+                el('h3', { class: 'v4-section-title' }, '名下学生'),
+                listBox
+            ]);
+            container.appendChild(card);
+            container.appendChild(listCard);
+
+            function renderStudents() {
+                listBox.replaceChildren();
+                if (!state.students || state.students.length === 0) {
+                    listBox.appendChild(el('p', { class: 'v4-empty' }, '名下暂无学生（请管理员为学生账号绑定所属老师）。'));
+                    return;
+                }
+                state.students.forEach(function (student) {
+                    var active = student.status !== 'disabled';
+                    listBox.appendChild(el('div', { class: 'v4-row' }, [
+                        el('div', { class: 'v4-row-head' }, [
+                            el('span', { class: 'v4-row-title', text: student.displayName || student.username }),
+                            el('span', { class: 'v4-hint', text: student.username }),
+                            el('span', { class: 'v4-badge ' + (active ? 'v4-badge--processed' : 'v4-badge--withdrawn') }, active ? '启用' : '禁用')
+                        ])
+                    ]));
+                });
+            }
+
+            function load() {
+                api('/teacher/profile').then(function (res) {
+                    if (!res.ok || !res.json || res.json.ok !== true) {
+                        toast(UI.errorMessage(res, '加载失败'), 'error');
+                        return;
+                    }
+                    var data = res.json.data || {};
+                    state.answerAccess = data.studentAnswerAccess === true;
+                    state.students = data.students || [];
+                    toggle.checked = state.answerAccess;
+                    renderStudents();
+                }).catch(function (error) {
+                    listBox.replaceChildren(el('p', { class: 'v4-text v4-text--error' }, '加载失败：' + error.message));
+                });
+            }
+
+            toggle.addEventListener('change', function () {
+                var next = toggle.checked;
+                toggle.disabled = true;
+                api('/teacher/settings', { method: 'PUT', body: { studentAnswerAccess: next } }).then(function (res) {
+                    toggle.disabled = false;
+                    if (!res.ok || !res.json || res.json.ok !== true) {
+                        toggle.checked = !next;
+                        toast(UI.errorMessage(res, '保存失败'), 'error');
+                        return;
+                    }
+                    state.answerAccess = next;
+                    toast(next ? '已开启：学生可查看答案与解析' : '已关闭：学生不可查看答案与解析', 'success');
+                }).catch(function (error) {
+                    toggle.disabled = false;
+                    toggle.checked = !next;
+                    toast(String(error.message || error), 'error');
+                });
+            });
+
+            void load();
+        }
+    });
+
     /* ------------------------------------------------------------------ 题卡「纠错」按钮 → 对话框 */
 
     function openCorrectionDialog(questionId) {

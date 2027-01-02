@@ -31,6 +31,7 @@ import { createExportRunner } from './exports/runner.mjs';
 import { publishRoutes } from './routes/publish-routes.mjs';
 import { myPaperRoutes } from './routes/mypaper-routes.mjs';
 import { exportRoutes } from './routes/export-routes.mjs';
+import { adminRoutes } from './routes/admin-routes.mjs';
 import { fail, ok, sendJson } from './http/respond.mjs';
 
 const require = createRequire(import.meta.url);
@@ -135,6 +136,11 @@ export async function apply(ctx) {
     let guard = null;
     let dirs = null;
     let buildMod = null;
+    // M5：供 adminRoutes（overview/audit）引用的业务实例
+    let accountsMod = null;
+    let submissionsMod = null;
+    let correctionsMod = null;
+    let papersAccessMod = null;
 
     const configUsable = Boolean(config?.dataRoot && config?.stateDir && meta.errors.length === 0);
 
@@ -181,6 +187,8 @@ export async function apply(ctx) {
             const audit = createAudit({ stateDir: config.stateDir, log });
             // M4：卷发布/可见性先于 guard 装配，供其挂 answerContextForPaper / filterPapersText 钩子
             const papersAccess = createPapersAccess({ dataRoot: config.dataRoot, log });
+            accountsMod = accounts;
+            papersAccessMod = papersAccess;
             guard = createGuard({
                 accounts, sessions, audit, log,
                 hooks: {
@@ -198,6 +206,8 @@ export async function apply(ctx) {
                 const favorites = createFavorites({ stateDir: config.stateDir, log });
                 const corrections = createCorrections({ stateDir: config.stateDir, log });
                 const submissions = createSubmissions({ dataRoot: config.dataRoot, log });
+                correctionsMod = corrections;
+                submissionsMod = submissions;
                 routes.push(...favoriteRoutes({ favorites, audit, itemsByIds }));
                 routes.push(...correctionRoutes({ corrections, accounts, audit, itemsByIds }));
                 routes.push(...submissionRoutes({ submissions, accounts, audit, itemsByIds }));
@@ -217,6 +227,20 @@ export async function apply(ctx) {
                 log(`[v4] paper publish/export routes ready (exportConcurrency=${exportsRunner.concurrency})`);
             } catch (error) {
                 log(`[v4] paper publish/export init failed: ${error?.stack ?? error}`);
+            }
+            // M5：管理与系统（overview / audit）
+            try {
+                routes.push(...adminRoutes({
+                    store,
+                    accounts: accountsMod,
+                    submissions: submissionsMod,
+                    corrections: correctionsMod,
+                    papersAccess: papersAccessMod,
+                    audit
+                }));
+                log('[v4] admin routes ready (overview/audit)');
+            } catch (error) {
+                log(`[v4] admin routes init failed: ${error?.stack ?? error}`);
             }
         } catch (error) {
             log(`[v4] auth init failed: ${error?.stack ?? error}`);

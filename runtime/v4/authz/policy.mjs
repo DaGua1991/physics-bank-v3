@@ -71,7 +71,9 @@ const V4_RULES = [
     // M4 试卷发布 / 我的试卷 / 导出作业
     { id: 'v4.papers.publish', prefix: '/physics-bank-v4/papers', methods: ['*'], roles: AT },
     { id: 'v4.my-papers', prefix: '/physics-bank-v4/my-papers', methods: ['*'], roles: ['student'] },
-    { id: 'v4.exports', prefix: '/physics-bank-v4/exports', methods: ['*'], roles: ALL }
+    { id: 'v4.exports', prefix: '/physics-bank-v4/exports', methods: ['*'], roles: ALL },
+    // M5 管理与系统（overview / audit / reindex）
+    { id: 'v4.admin', prefix: '/physics-bank-v4/admin', methods: ['*'], roles: ADMIN }
 ];
 
 function matchesMethod(rule, method) {

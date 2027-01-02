@@ -177,12 +177,13 @@ export function createGuard({ accounts, sessions, audit, log = () => {}, hooks =
             if (policy.roles.length === 0) {
                 const code = policy.code || 'FORBIDDEN';
                 const message = policy.message || '该操作在当前版本不可用';
-                audit.write({ actorId: user.id, actorRole: user.role, action: code === 'DISABLED_IN_V4' ? 'settings.write_blocked' : 'permission.denied', targetType: 'route', targetId: `${m} ${pathname}`, summary: message, result: 'denied', ip: req.pb4.ip });
+                // M5：被拒的 GET/HEAD 只回 403，不写审计（消掉页面加载期只读请求的 permission.denied 噪声）；写操作照旧审计
+                if (m !== 'GET' && m !== 'HEAD') audit.write({ actorId: user.id, actorRole: user.role, action: code === 'DISABLED_IN_V4' ? 'settings.write_blocked' : 'permission.denied', targetType: 'route', targetId: `${m} ${pathname}`, summary: message, result: 'denied', ip: req.pb4.ip });
                 deny(res, 403, code, message);
                 return 'handled';
             }
             if (!policy.roles.includes(user.role)) {
-                audit.write({ actorId: user.id, actorRole: user.role, action: 'permission.denied', targetType: 'route', targetId: `${m} ${pathname}`, summary: `policy=${policy.id}`, result: 'denied', ip: req.pb4.ip });
+                if (m !== 'GET' && m !== 'HEAD') audit.write({ actorId: user.id, actorRole: user.role, action: 'permission.denied', targetType: 'route', targetId: `${m} ${pathname}`, summary: `policy=${policy.id}`, result: 'denied', ip: req.pb4.ip });
                 fail(res, 403, 'FORBIDDEN', '无权限执行该操作', policy.hint ? { hint: policy.hint } : undefined);
                 if (policy.hint) {
                     // 兼容旧客户端对 message 的展示：不加 hint 到 message，details.hint 已给

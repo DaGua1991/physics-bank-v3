@@ -517,3 +517,69 @@ html[data-pb4-role="student"][data-pb4-answer="off"] .pg-answers {
   background: var(--surface-2, var(--surface));
 }
 .v4-check { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 3px 0; cursor: pointer; }
+
+/* ======================= M5：角色化入口裁剪（只隐藏，不改 app.js；接口权限由守卫兜底） ======================= */
+
+/* 考试阅卷仍在开发阶段：三角色一律隐去入口 */
+html[data-pb4-role] .topbar-nav [data-space="exams"] {
+  display: none !important;
+}
+
+/* 学生：顶栏只留「题库/组卷」；首页统计卡、TeX 状态、更多菜单、Ollama 入口隐去（题目用「我的试卷 / 我的收藏 / 我的纠错」） */
+html[data-pb4-role="student"] .topbar-nav [data-space="home"],
+html[data-pb4-role="student"] .topbar-nav [data-space="manage"],
+html[data-pb4-role="student"] .topbar-nav [data-space="papers"],
+html[data-pb4-role="student"] #topbar-more,
+html[data-pb4-role="student"] .model-chip,
+html[data-pb4-role="student"] #tex-status-chip,
+html[data-pb4-role="student"] .view[data-view="home"] .dash-stats {
+  display: none !important;
+}
+
+/* 教师：更多菜单（工具箱/设置/存储/任务/回收站）与 Ollama 入口隐去 */
+html[data-pb4-role="teacher"] #topbar-more,
+html[data-pb4-role="teacher"] .model-chip {
+  display: none !important;
+}
+
+/* 管理员：除考试阅卷外，其余入口全部保留开放（不加隐藏规则） */
+
+/* ======================= M5：系统管理面板（概览 / 索引 / 审计） ======================= */
+
+.v4-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 6px 0 12px;
+}
+.v4-stat {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--surface);
+}
+.v4-stat-label { font-size: 12px; color: var(--text-2); }
+.v4-stat-value { font-size: 22px; font-weight: 700; margin-top: 2px; line-height: 1.2; }
+.v4-stat-sub { font-size: 11px; color: var(--text-2); margin-top: 2px; }
+
+.v4-index-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.v4-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.v4-table th,
+.v4-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.v4-table th { font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.v4-table .v4-cell-nowrap { white-space: nowrap; }
+.v4-table .v4-cell-wrap { word-break: break-word; }

@@ -227,6 +227,11 @@
 
     function onHashChange() {
         var hash = window.location.hash || '';
+        // M5：学生对原生精品卷列表（#/papers）重定向到「我的试卷」；#/papers/<id> 详情直通
+        if (state.user && state.user.role === 'student' && hash === '#/papers') {
+            window.location.hash = '#/my-papers';
+            return;
+        }
         var view = currentView(hash);
         if (!view) {
             if (state.overlay) closePanel(false);
@@ -282,6 +287,12 @@
                 state.capabilities = data.capabilities || [];
                 document.documentElement.dataset.pb4Role = state.user ? state.user.role : '';
                 refreshLauncher();
+                // M5：学生首次落地「我的试卷」（仅在初始 hash 为空/首页时改一次；其后关闭面板回首页不再弹回）
+                var initialHash = window.location.hash || '';
+                if (state.user && state.user.role === 'student' && (initialHash === '' || initialHash === '#/' || initialHash === '#/home')) {
+                    window.location.hash = '#/my-papers';
+                    return;
+                }
                 onHashChange();
                 return;
             }
