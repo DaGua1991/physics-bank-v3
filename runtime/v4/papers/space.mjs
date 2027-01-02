@@ -13,6 +13,14 @@
 export const SPACE_ROOT_PREFIX = 'own-';
 export const SPACE_ROOT_NAME = '我的试卷';
 export const SPACE_ROOT_ORDER = -100;
+/** 教师试卷系统组（M9）：所有教师空间根的父节点；锁定、系统级，非管理员不可见。 */
+export const TEACHERS_GROUP_ID = 'teachers-spaces';
+export const TEACHERS_GROUP_NAME = '教师试卷';
+export const TEACHERS_GROUP_ORDER = -100;
+
+export function isSystemGroup(node) {
+    return Boolean(node && node.type === 'folder' && node.system === true);
+}
 
 export function spaceRootIdOf(uid) {
     return `${SPACE_ROOT_PREFIX}${uid}`;

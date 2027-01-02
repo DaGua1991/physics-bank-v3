@@ -35,15 +35,23 @@ test('M8 教师空间隔离：读写归属 / 锁定根 / 复制 / 发布 / 试�
         const own1 = `own-${teacherId}`;
         const own2 = `own-${teacher2Id}`;
 
-        // —— 0) 建号即建空间根；根字段（name/locked/ownerId/parent）正确，且无重复 ——
+        // —— 0) 建号即建空间根；系统组「教师试卷」+ 根挂组下（name/locked/ownerId/parent）正确，无重复 ——
         let disk = readPapers(server);
-        const roots = disk.paperTree.nodes.filter((n) => n.space === true);
+        const groupNode = disk.paperTree.nodes.find((n) => n.id === 'teachers-spaces');
+        assert.ok(groupNode, '应创建系统组 teachers-spaces');
+        assert.equal(groupNode.type, 'folder');
+        assert.equal(groupNode.name, '教师试卷');
+        assert.equal(groupNode.parent, null);
+        assert.equal(groupNode.space, true);
+        assert.equal(groupNode.locked, true);
+        assert.equal(groupNode.system, true);
+        const roots = disk.paperTree.nodes.filter((n) => String(n.id ?? '').startsWith('own-'));
         assert.deepEqual(roots.map((n) => n.id).sort(), [own1, own2].sort(), '每位教师恰好一个空间根');
         for (const root of roots) {
             assert.equal(root.type, 'folder');
             assert.equal(root.name, '我的试卷');
             assert.equal(root.locked, true);
-            assert.equal(root.parent, null);
+            assert.equal(root.parent, 'teachers-spaces', '空间根必须挂在「教师试卷」组下');
             assert.ok(root.ownerId);
         }
 
@@ -69,21 +77,31 @@ test('M8 教师空间隔离：读写归属 / 锁定根 / 复制 / 发布 / 试�
         const t1Ids = t1Nodes.map((n) => n.id);
         assert.ok(t1Ids.includes(own1), '教师A 可见自己的空间根');
         assert.equal(t1Ids.includes(own2), false, '教师A 看不到教师B 的空间根');
+        assert.equal(t1Ids.includes('teachers-spaces'), false, '教师A 看不到「教师试卷」系统组');
         assert.ok(t1Ids.includes('PF') && t1Ids.includes('PUBP'), '公共域对教师可见');
         const t1Root = t1Nodes.find((n) => n.id === own1);
         assert.equal(t1Root.space, true);
         assert.equal(t1Root.locked, true);
+        assert.equal(t1Root.parent, null, '教师视图本人空间根提到顶层');
         assert.equal(t1Root._pb4Writable, false, '锁定根不可写');
+        assert.equal(t1Root._pb4Target, true, '本人根可作为落点');
         assert.equal(t1Nodes.find((n) => n.id === 'PF')._pb4Writable, false, '公共域对教师只读');
         assert.equal(t1Nodes.find((n) => n.id === 'PUBP')._pb4Writable, false);
 
         const treeAdmin = await server.request('GET', '/physics-bank-v2/papers', { cookie: admin.cookie });
         const aNodes = treeAdmin.json.paperTree.nodes;
-        const aOwners = Object.fromEntries(aNodes.filter((n) => n.space === true).map((n) => [n.id, n._pb4OwnerName]));
+        const aGroup = aNodes.find((n) => n.id === 'teachers-spaces');
+        assert.ok(aGroup, '管理员可见「教师试卷」系统组');
+        assert.equal(aGroup._pb4Writable, false);
+        assert.equal(aGroup._pb4Target, false, '系统组不可作为落点');
+        const aOwners = Object.fromEntries(aNodes.filter((n) => String(n.id ?? '').startsWith('own-')).map((n) => [n.id, n._pb4OwnerName]));
         assert.equal(aOwners[own1], '张老师', '管理员可见教师空间并标注所有者');
         assert.equal(aOwners[own2], '王老师');
-        assert.equal(aNodes.find((n) => n.id === own1)._pb4Writable, false, '锁定根管理员也不可改');
-        assert.equal(aNodes.filter((n) => n.space === true).find((n) => n.id === own1).ownerId, teacherId);
+        const aRoot1 = aNodes.find((n) => n.id === own1);
+        assert.equal(aRoot1.parent, 'teachers-spaces', '管理员视图：空间根挂在系统组下');
+        assert.equal(aRoot1._pb4Writable, false, '锁定根管理员也不可改');
+        assert.equal(aRoot1._pb4Target, false, '锁定根不作为落点');
+        assert.equal(aRoot1.ownerId, teacherId);
 
         const treeStudent = await server.request('GET', '/physics-bank-v2/papers', { cookie: student.cookie });
         assert.equal(treeStudent.status, 200);
@@ -217,6 +235,23 @@ test('M8 教师空间隔离：读写归属 / 锁定根 / 复制 / 发布 / 试�
         });
         assert.equal(adminPatchPublic.status, 200);
 
+        // M9：管理员也不得在「教师试卷」系统组里新建/移动/复制
+        const adminCreateInGroup = await server.request('POST', '/physics-bank-v2/papers/nodes', {
+            cookie: admin.cookie, csrf: admin.csrf, body: { type: 'folder', name: '乱放', parent: 'teachers-spaces' }
+        });
+        assert.equal(adminCreateInGroup.status, 403);
+        assert.equal(adminCreateInGroup.json.code, 'SYSTEM_FOLDER_LOCKED');
+        const adminMoveToGroup = await server.request('PATCH', '/physics-bank-v2/papers/nodes/PUBP', {
+            cookie: admin.cookie, csrf: admin.csrf, body: { parent: 'teachers-spaces' }
+        });
+        assert.equal(adminMoveToGroup.status, 403);
+        assert.equal(adminMoveToGroup.json.code, 'SYSTEM_FOLDER_LOCKED');
+        const adminCopyToGroup = await server.request('POST', '/physics-bank-v2/papers/nodes/PUBP/copy', {
+            cookie: admin.cookie, csrf: admin.csrf, body: { parent: 'teachers-spaces' }
+        });
+        assert.equal(adminCopyToGroup.status, 403);
+        assert.equal(adminCopyToGroup.json.code, 'SYSTEM_FOLDER_LOCKED');
+
         // —— 4) 发布归属 ——
         const pubPublic = await server.request('POST', '/physics-bank-v4/papers/PUBP/publish', {
             cookie: teacher.cookie, csrf: teacher.csrf, body: { audience: 'my_students' }
@@ -233,6 +268,21 @@ test('M8 教师空间隔离：读写归属 / 锁定根 / 复制 / 发布 / 试�
         });
         assert.equal(t2PatchPub.status, 403);
         assert.equal(t2PatchPub.json.error.code, 'NOT_PUBLISHER');
+
+        // M9：学生可见已发布卷与其空间根（提层、脱敏），但绝看不到「教师试卷」系统组与归属字段
+        const treeStudentPub = await server.request('GET', '/physics-bank-v2/papers', { cookie: student.cookie });
+        const sNodesPub = treeStudentPub.json.paperTree.nodes;
+        const sIds = sNodesPub.map((n) => n.id);
+        assert.ok(sIds.includes(paper1Id), '学生可见已发布卷');
+        assert.ok(sIds.includes(own1), '学生可见其空间根（作为祖先文件夹）');
+        assert.equal(sIds.includes('teachers-spaces'), false, '学生看不到系统组');
+        assert.equal(sNodesPub.find((n) => n.id === own1).parent, null, '学生视图空间根 parent 置空');
+        for (const n of sNodesPub) {
+            assert.equal('ownerId' in n, false, '学生视图不暴露 ownerId');
+            assert.equal('space' in n, false);
+            assert.equal('locked' in n, false);
+            assert.equal('_pb4Writable' in n, false);
+        }
 
         // —— 5) 试卷收藏：按人隔离、只存引用不增节点 ——
         const nodesBeforeFav = readPapers(server).paperTree.nodes.length;

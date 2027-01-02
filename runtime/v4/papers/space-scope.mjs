@@ -89,6 +89,8 @@ export function createPapersSpaceScope({ spaceStore, audit = null, log = () => {
         }
     }
 
+    const SYSTEM_LOCK_MESSAGE = '「教师试卷」是系统分组，不能在其中新建、移动或复制内容';
+
     async function adminFlow(req, res, handler, { method, rest, actor, ip }) {
         let targetId = null;
         const copyMatch = /^\/nodes\/([^/]+)\/copy$/.exec(rest);
@@ -105,7 +107,44 @@ export function createPapersSpaceScope({ spaceStore, audit = null, log = () => {
                 return;
             }
         }
-        return handler(req, res);
+        // M9：管理员也不得往「教师试卷」系统组里新建/移动/复制节点（检查请求体 parent）
+        const needsBody = (method === 'POST' && (rest === '/nodes' || copyMatch !== null)) || (method === 'PATCH' && nodeMatch !== null);
+        if (!needsBody) return handler(req, res);
+        let buffer;
+        try {
+            buffer = await readBodyBuffer(req, bodyLimit);
+        } catch {
+            auditDeny(actor, ip, method, rest, 'PAYLOAD_TOO_LARGE', '请求体过大');
+            deny(res, 413, 'PAYLOAD_TOO_LARGE', '请求体过大');
+            return;
+        }
+        let body = {};
+        if (buffer.length > 0) {
+            try {
+                const parsed = JSON.parse(buffer.toString('utf8'));
+                body = isPlainObject(parsed) ? parsed : null;
+            } catch {
+                body = null;
+            }
+        }
+        if (body && body.parent !== undefined) {
+            const parentRaw = body.parent === null || body.parent === '' ? '' : String(body.parent);
+            if (parentRaw !== '') {
+                const parentNode = spaceStore.readNodes().find((entry) => entry && entry.id === parentRaw);
+                if (parentNode && parentNode.system === true) {
+                    auditDeny(actor, ip, method, rest, 'SYSTEM_FOLDER_LOCKED', SYSTEM_LOCK_MESSAGE);
+                    deny(res, 403, 'SYSTEM_FOLDER_LOCKED', SYSTEM_LOCK_MESSAGE);
+                    return;
+                }
+                if (parentNode && isLockedSpaceRoot(parentNode)) {
+                    const message = '「我的试卷」是锁定文件夹，不能作为新建、移动或复制的落点';
+                    auditDeny(actor, ip, method, rest, 'SPACE_ROOT_LOCKED', message);
+                    deny(res, 403, 'SPACE_ROOT_LOCKED', message);
+                    return;
+                }
+            }
+        }
+        return handler(buildReplayReq(req, buffer), res);
     }
 
     async function teacherFlow(req, res, handler, { method, rest, actor, ip }) {

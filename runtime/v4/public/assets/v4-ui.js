@@ -213,6 +213,58 @@
         return root;
     }
 
+    /* ------------------------------------------------------------------ v3 试卷卡壳复用（M9） */
+
+    /**
+     * 用 v3 精品卷列表卡（__pbV3Papers.paperCardHtml）渲染卡片壳，操作区换成 v4 按钮。
+     * 保留 v3 的标题/标签/元数据渲染与样式，只替换动作区（避免触发 v3 的 data-pg-* 委托）。
+     */
+    function pgCard(node, actions, chips, onOpen) {
+        var host = el('div', { class: 'v4-pg-card-wrap' });
+        var html = '';
+        try {
+            if (window.__pbV3Papers && typeof window.__pbV3Papers.paperCardHtml === 'function') {
+                html = window.__pbV3Papers.paperCardHtml(node || {}, {});
+            }
+        } catch (e) { html = ''; }
+        if (html) host.innerHTML = html;
+        if (!host.firstElementChild) {
+            host.innerHTML = '<article class="pg-card"><div class="pg-card-main"><div class="pg-card-title"></div><div class="pg-card-chips"></div><div class="pg-card-meta"></div></div><div class="pg-card-actions"></div></article>';
+            var titleEl = host.querySelector('.pg-card-title');
+            if (titleEl) titleEl.textContent = String((node && (node.name || node.id)) || '');
+        }
+        var card = host.firstElementChild;
+        if (!card) return host;
+        card.removeAttribute('data-pg-card');
+        card.removeAttribute('draggable');
+        var main = card.querySelector('.pg-card-main');
+        if (main) {
+            main.removeAttribute('data-pg-action');
+            main.removeAttribute('data-pg-id');
+            main.removeAttribute('role');
+            if (onOpen) {
+                main.style.cursor = 'pointer';
+                main.addEventListener('click', function (event) {
+                    if (event.target && event.target.closest && event.target.closest('button')) return;
+                    onOpen();
+                });
+            }
+        }
+        var chipsBox = card.querySelector('.pg-card-chips');
+        if (chipsBox && Array.isArray(chips)) {
+            chips.forEach(function (item) {
+                if (!item || !item.text) return;
+                chipsBox.appendChild(el('span', { class: 'pg-chip' + (item.cls ? ' ' + item.cls : ''), text: item.text }));
+            });
+        }
+        var actionsBox = card.querySelector('.pg-card-actions');
+        if (actionsBox) {
+            actionsBox.replaceChildren();
+            (actions || []).forEach(function (btn) { if (btn) actionsBox.appendChild(btn); });
+        }
+        return card;
+    }
+
     /* ------------------------------------------------------------------ 整页视图 */
 
     function currentView(hash) {
@@ -276,7 +328,7 @@
         var hash = window.location.hash || '';
         // 学生：精品卷列表/旧我的试卷入口一律回首页（详情 #/papers/<id> 直通）
         if (state.user && state.user.role === 'student') {
-            if (hash === '#/papers' || hash.indexOf('#/papers/f/') === 0 || hash === '#/my-papers') {
+            if (hash === '#/papers' || hash.indexOf('#/papers/f/') === 0 || hash === '#/my-papers' || hash === '#/bank') {
                 window.location.hash = '#/home';
                 return;
             }
@@ -453,6 +505,7 @@
         modal: modal,
         confirm: confirmDialog,
         pager: pager,
+        pgCard: pgCard,
         registerView: registerView,
         closePanel: closeView,
         closeView: closeView,

@@ -654,13 +654,22 @@
     try { stored = localStorage.getItem(STORE_KEY) || 'ocean'; } catch { /* 忽略 */ }
     applyScene(stored, false);
     // 宿主里的偏好比本次 origin 的 localStorage 更可靠（独立 App 端口会变）。
-    void (async () => {
-      try {
-        const response = await fetch('/physics-bank-v2/prefs', { cache: 'no-store' });
-        const data = await response.json();
-        if (data?.ok === true && SCENES[data.scene]) applyScene(data.scene, false);
-      } catch { /* 静态预览没有宿主 */ }
-    })();
+    // CR-21（M9）：v4 模式等登录完成再拉（消掉登录前 401 噪声）；纯 v3 立即拉；只拉一次。
+    if (!window.__pb3PrefsSynced) {
+      window.__pb3PrefsSynced = true;
+      const syncPrefs = () => {
+        void (async () => {
+          try {
+            const response = await fetch('/physics-bank-v2/prefs', { cache: 'no-store' });
+            const data = await response.json();
+            if (data?.ok === true && SCENES[data.scene]) applyScene(data.scene, false);
+          } catch { /* 静态预览没有宿主 */ }
+        })();
+      };
+      const gate = window.__PB4_GATE__;
+      if (gate && gate.ready) Promise.resolve(gate.ready).then(syncPrefs, syncPrefs);
+      else syncPrefs();
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -2334,6 +2343,7 @@
   const questionStats = new Map();
   /** 判分统计不在题库索引里：题卡先渲染，拿到 _stats/judging.json 后再补一次。 */
   async function ensureQuestionStats(ids) {
+    if (!pb4IsAdmin()) return false; // CR-21：判分统计接口仅管理员可用
     const missing = ids.filter((id) => !questionStats.has(id));
     if (missing.length === 0) return false;
     try {
@@ -7186,6 +7196,12 @@
     if (!pb4Scoped() || pb4NodeWritable(node)) return fallback;
     return pb4RoleName() === 'teacher' ? '复制到我的试卷' : fallback;
   }
+  /** CR-21（M9）：管理员能力判定（纯 v3 无 data-pb4-role 时视为管理员，行为不变）。 */
+  function pb4IsAdmin() {
+    const role = document.documentElement.dataset.pb4Role;
+    return !role || role === 'admin';
+  }
+  function pb4IsStudent() { return document.documentElement.dataset.pb4Role === 'student'; }
   /** 精品卷固定工具条（index.html 静态按钮）按当前文件夹可写性显隐；纯 v3 不处理。 */
   function pb4SyncPaperToolbar() {
     if (!pb4Scoped()) return;
@@ -9041,8 +9057,9 @@
       ? `<button type="button" class="btn btn--ghost btn--sm" data-pg-item-action="remove" data-pg-item-id="${id}" title="从试卷移除（不删题库）">移除</button>`
       : '';
     const full = String(item.excerpt || item.title || item.id || '').replace(/\s+/g, ' ').trim();
-    return `<div class="pg-simple-item" draggable="true" data-pg-simple-id="${id}"${opts.groupKey ? ` data-pg-group="${escapeHtml(opts.groupKey)}"` : ''}>
-      <span class="pg-simple-handle" aria-hidden="true" title="拖动排序">⋮⋮</span>
+    const dragDisabled = opts.draggable === false;
+    return `<div class="pg-simple-item"${dragDisabled ? '' : ' draggable="true"'} data-pg-simple-id="${id}"${opts.groupKey ? ` data-pg-group="${escapeHtml(opts.groupKey)}"` : ''}>
+      ${dragDisabled ? '' : '<span class="pg-simple-handle" aria-hidden="true" title="拖动排序">⋮⋮</span>'}
       <span class="pg-simple-seq">${escapeHtml(String(label))}</span>
       <div class="pg-simple-main">
         <div class="pg-simple-title" title="${escapeHtml(full)}">${escapeHtml(shortOf(item))}</div>
@@ -9079,7 +9096,7 @@
       const renderItem = (item, label, opts = {}) => {
         try {
           if (simple) {
-            return pgSimpleItemHtml(item, label, Object.assign({}, opts, { writable: detailWritable }));
+            return pgSimpleItemHtml(item, label, Object.assign({}, opts, { writable: detailWritable, draggable: detailWritable }));
           }
           const prefix = label === null ? '' : `<div class="pg-detail-seq">${escapeHtml(String(label))}</div>`;
           const toolsScope = opts.toolsScope === 'type' ? 'type' : 'order';
@@ -10246,6 +10263,7 @@
     if (exportBtn) exportBtn.disabled = loading || n <= 0;
   }
   function scheduleFilterCount() {
+    if (pb4IsStudent()) return; // CR-21：学生不做筛选计数解析
     window.clearTimeout(filterCountTimer);
     bankFilterCountLoading = true;
     bankFilterCount = null;
@@ -16381,8 +16399,11 @@
 
     mountJudgeWorkflowNodes();
     void loadFeatures();
-    loadBank();
-    void loadFilterTrees();
+    // CR-21（M9）：学生不使用题库页/目录树，不预加载（避免无效请求与 selection/resolve 403）
+    if (!pb4IsStudent()) {
+      loadBank();
+      void loadFilterTrees();
+    }
     syncCartUI();
     setDrawerTab('cart');
 
@@ -16402,16 +16423,22 @@
     bindEditModalEvents();
     bindTexEvents();
     initTex();
-    refreshDashboard({ silent: true });
-    refreshEnvironment({ silent: true });
-    refreshOllama({ silent: true });
-    loadExternalProviders({ silent: true });
-    void refreshJobs();
-    void refreshStorage({ silent: true });
-    if (state.space !== 'trash') void loadTrash();
-    window.setInterval(() => { if (!document.hidden && !isDialogOpen($('#jobs-modal'))) void refreshJobs(); }, 15000);
-    window.setInterval(() => { if (!document.hidden && !isDialogOpen($('#storage-modal'))) void refreshStorage({ silent: true }); }, 60000);
-    void bindBankRootSettings();
+    // CR-21（M9）：后台管理类加载器仅管理员执行（纯 v3 恒为管理员）；教师/学生跳过，消除 403 噪声
+    const adminTools = pb4IsAdmin();
+    if (!pb4IsStudent()) {
+      refreshDashboard({ silent: true });
+      refreshEnvironment({ silent: true });
+    }
+    if (adminTools) {
+      refreshOllama({ silent: true });
+      loadExternalProviders({ silent: true });
+      void refreshJobs();
+      void refreshStorage({ silent: true });
+      if (state.space !== 'trash') void loadTrash();
+      window.setInterval(() => { if (!document.hidden && !isDialogOpen($('#jobs-modal'))) void refreshJobs(); }, 15000);
+      window.setInterval(() => { if (!document.hidden && !isDialogOpen($('#storage-modal'))) void refreshStorage({ silent: true }); }, 60000);
+      void bindBankRootSettings();
+    }
   }
 
   /** 首启拦截：未配置题库根就只显示向导，绝不加载可能为空的库。 */
@@ -16421,11 +16448,24 @@
       try { initScene(); } catch { /* ignore */ }
       await window.__PB4_GATE__.ready;
     }
-    try {
-      const status = await apiJson(`${API_V2}/settings/setup-status`);
-      if (status.ok === true && status.needsSetup === true) { await showSetupGate(status); return; }
-    } catch { /* 接口不可用时按旧流程进主界面，避免把用户锁在外面 */ }
+    if (pb4IsAdmin()) {
+      try {
+        const status = await apiJson(`${API_V2}/settings/setup-status`);
+        if (status.ok === true && status.needsSetup === true) { await showSetupGate(status); return; }
+      } catch { /* 接口不可用时按旧流程进主界面，避免把用户锁在外面 */ }
+    }
     initApp();
+  }
+
+  /** CR-21（M9）：拉取 q.tex 并合并进 state.bank.texts（与题库页同一 fetchItemTexts 管线）。 */
+  async function pb3LoadTexts(ids) {
+    try {
+      const result = await fetchItemTexts(ids);
+      if (result && result.texts && typeof result.texts === 'object') Object.assign(state.bank.texts, result.texts);
+      return result || { ok: false, texts: {} };
+    } catch (error) {
+      return { ok: false, message: String(error?.message ?? error), texts: {} };
+    }
   }
 
   // 暴露只读渲染器：供组卷选题卡片（assets/question-pick-card.js）复用与精品卷同一套题卡渲染。
@@ -16452,6 +16492,75 @@
         toggleCart(item.id);
       } catch { /* ignore */ }
     },
+    /** M9：收藏页等复用题库题卡完整管线（拉 q.tex → renderQuestionCard；含公式/题图/双态答案） */
+    loadTexts(ids) { return pb3LoadTexts(ids); },
+    /**
+     * M9：渲染并与题库页同源的题卡列表（点击题卡切答案、加入/移出试题栏、勾选同步）。
+     * container 传 DOM 容器，items 传题目对象数组（与题库列表同形）。
+     */
+    async mountCardList(container, items) {
+      if (!container) return;
+      const list = (Array.isArray(items) ? items : []).filter(Boolean);
+      const byId = new Map(list.map((item) => [String(item.id), item]));
+      container.__pb3Items = byId;
+      const repaintAll = () => {
+        container.querySelectorAll('.q-card').forEach((card) => {
+          const cardId = card.dataset.id || '';
+          const cardItem = container.__pb3Items?.get(String(cardId));
+          if (!cardItem) return;
+          try { replaceCardNode(card, renderQuestionCard(cardItem)); } catch (error) { console.error('render favorite card failed', cardId, error); }
+        });
+      };
+      if (!container.__pb3CardListBound) {
+        container.__pb3CardListBound = true;
+        const cardOf = (target) => {
+          const card = target?.closest ? target.closest('.q-card') : null;
+          if (!card) return null;
+          const id = card.dataset.id || '';
+          return { card, id, item: container.__pb3Items?.get(String(id)) || null };
+        };
+        container.addEventListener('click', (event) => {
+          const cartToggle = event.target.closest ? event.target.closest('[data-cart-toggle]') : null;
+          if (cartToggle) {
+            event.preventDefault();
+            event.stopPropagation();
+            const hit = cardOf(cartToggle);
+            const id = cartToggle.dataset.cartToggle || '';
+            const item = container.__pb3Items?.get(String(id)) || hit?.item;
+            if (item && !state.cart.has(id)) state.cartData.set(id, item);
+            toggleCart(id);
+            repaintAll();
+            return;
+          }
+          if (event.target.closest && (event.target.closest('a') || event.target.closest('.q-check') || event.target.closest('.q-edit'))) return;
+          const hit = cardOf(event.target);
+          if (!hit || !hit.item) return;
+          const next = !cardAnswersVisible(hit.id);
+          state.answerOverrides.set(hit.id, next);
+          toggleCardAnswerVisibility(hit.card, next, () => {
+            try { replaceCardNode(hit.card, renderQuestionCard(hit.item)); } catch { /* ignore */ }
+          });
+        });
+        container.addEventListener('change', (event) => {
+          const input = event.target.closest ? event.target.closest('input[data-select]') : null;
+          if (!input) return;
+          const id = input.dataset.select || '';
+          const item = container.__pb3Items?.get(String(id));
+          if (item && input.checked && !state.cart.has(id)) state.cartData.set(id, item);
+          toggleCart(id, input.checked);
+          repaintAll();
+        });
+      }
+      const missing = list.map((item) => item.id).filter((id) => typeof state.bank.texts[id] !== 'string');
+      if (missing.length > 0) await pb3LoadTexts(missing);
+      container.innerHTML = list.map((item) => {
+        try { return renderQuestionCard(item); }
+        catch (error) {
+          console.error('render favorite card failed', item?.id, error);
+          return `<article class="q-card" data-id="${escapeHtml(item?.id ?? '')}"><div class="q-card-main"><div class="q-card-head"><span class="q-card-id">${escapeHtml(item?.id ?? '未知题目')}</span></div><div class="bank-error"><strong>这道题卡渲染失败</strong></div></div></article>`;
+        }
+      }).join('');
+    },
     /** 考试阅卷·卷卡页右栏「当前试卷详情」复用精品卷详情题卡（只读，无试题栏/编辑操作）。 */
     paperCard(item, options = {}) {
       try {
@@ -16463,6 +16572,22 @@
         }, { readonly: true });
       } catch { return ''; }
     }
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* CR-21（M9）：精品卷卡片/书封渲染器暴露给 v4 页面复用                */
+  /* ------------------------------------------------------------------ */
+  window.__pbV3Papers = {
+    async ensureNodes() {
+      try {
+        if (!Array.isArray(state.paperGallery.nodes) || state.paperGallery.nodes.length === 0) {
+          if (typeof loadPaperGallery === 'function') await loadPaperGallery();
+        }
+      } catch { /* ignore */ }
+      return state.paperGallery.nodes ?? [];
+    },
+    paperBookHtml(node, opts = {}) { try { return pgPaperBookHtml(node, opts); } catch { return ''; } },
+    paperCardHtml(node, opts = {}) { try { return pgPaperCardHtml(node, opts); } catch { return ''; } }
   };
 
   /* ------------------------------------------------------------------ */
@@ -16641,7 +16766,7 @@
   }
 
   async function solveBatchAdoptActiveForPaper(paperId) {
-    if (!JOB || !paperId) return;
+    if (!pb4IsAdmin() || !JOB || !paperId) return; // CR-21：AI批量求解为管理员能力，不对教师/学生发 jobs 查询
     try {
       const result = await apiJson(`${API_V2}/jobs?type=solve-batch&limit=50`);
       const jobs = Array.isArray(result.jobs) ? result.jobs : [];

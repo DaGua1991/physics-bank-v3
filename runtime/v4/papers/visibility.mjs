@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { resolveAnswerVisible } from '../authz/projection.mjs';
+import { TEACHERS_GROUP_ID } from './space.mjs';
 
 function safeParseStore(raw) {
     try {
@@ -136,6 +137,15 @@ export function createPapersAccess({ dataRoot, log = () => {} }) {
         const copy = { ...node };
         delete copy.publish;
         delete copy.exportDir;
+        // M9：空间归属字段脱敏；系统组（教师试卷）不出现在学生视图，挂在其下的空间根提到顶层
+        if (copy.parent === TEACHERS_GROUP_ID) copy.parent = null;
+        delete copy.ownerId;
+        delete copy.space;
+        delete copy.locked;
+        delete copy.system;
+        delete copy._pb4Writable;
+        delete copy._pb4Target;
+        delete copy._pb4OwnerName;
         return copy;
     }
 
@@ -170,7 +180,7 @@ export function createPapersAccess({ dataRoot, log = () => {} }) {
             if (node.type === 'paper' && visibleIds.has(node.id)) {
                 kept.push(stripNodeForStudent(node));
                 for (const qid of (Array.isArray(node.publish?.snapshot?.qids) ? node.publish.snapshot.qids : (node.ids ?? []))) uniqueQids.add(String(qid));
-            } else if (node.type === 'folder' && keepFolders.has(node.id)) {
+            } else if (node.type === 'folder' && keepFolders.has(node.id) && node.id !== TEACHERS_GROUP_ID) {
                 kept.push(stripNodeForStudent(node));
             }
         }

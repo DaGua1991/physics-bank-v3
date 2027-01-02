@@ -518,8 +518,8 @@ html[data-pb4-role="teacher"] [data-pg-action="clean-missing"] {
   display: none !important;
 }
 
-/* 答案不可见（按卷覆盖为 deny，或统一开关关且无 allow）→ 隐藏原生「显示答案/解析」开关 */
-html[data-pb4-role="student"][data-pb4-answer="off"] .pg-answers {
+/* M9：学生「显示答案/解析」默认隐藏；仅 v4 按 /my-papers/:id.answerVisible 解析后置 data-pb4-answer="on" 才显示 */
+html[data-pb4-role="student"]:not([data-pb4-answer="on"]) .pg-answers {
   display: none !important;
 }
 
@@ -842,3 +842,21 @@ html[data-pb4-view] #viewport > .view:not(.v4-view) { display: none !important; 
 .pg-book--space { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 1px; }
 .pg-book--space .pg-book-title { letter-spacing: .01em; }
 .pg-book-fav-btn.is-active { color: var(--accent); }
+
+
+/* ======================= M9：角色界面统一（教师隐入库 / 隐题目核对 / v3 卡片壳 / 收藏页题卡） ======================= */
+html[data-pb4-role="teacher"] .topbar-nav [data-space="manage"] { display: none !important; }
+html[data-pb4-role="teacher"] .stat-card--review { display: none !important; }
+.v4-pg-stack { display: flex; flex-direction: column; gap: 10px; }
+.v4-pg-stack .pg-card,
+.v4-pg-card-wrap .pg-card { width: 100%; box-sizing: border-box; }
+.v4-pg-card-wrap .pg-card-actions .btn { font-size: 11.5px; padding: 4px 10px; }
+.v4-pg-status { margin-top: 6px; }
+.v4-fav-inline-form { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.v4-fav-inline-form .v4-input { width: 220px; }
+.v4-fav-qcards .q-card { margin: 0; }
+.v4-fav-qcards .q-card + .q-card { margin-top: 12px; }
+@media (max-width: 600px) {
+  .v4-fav-inline-form { width: 100%; }
+  .v4-fav-inline-form .v4-input { flex: 1 1 140px; width: auto; }
+}

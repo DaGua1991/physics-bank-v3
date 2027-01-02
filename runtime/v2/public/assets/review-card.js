@@ -212,6 +212,17 @@
     void boot();
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
-  else start();
+  function startWhenAllowed() {
+    // CR-21（M9）：题目核对是管理员工作流。v4 模式等登录完成且仅管理员启动；
+    // 纯 v3（无 __PB4_GATE__）立即启动，行为不变。
+    const gate = window.__PB4_GATE__;
+    if (gate && gate.ready) {
+      Promise.resolve(gate.ready).then((user) => { if (user && user.role === 'admin') start(); }, () => {});
+      return;
+    }
+    start();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startWhenAllowed, { once: true });
+  else startWhenAllowed();
 })();

@@ -362,7 +362,7 @@
         mount: function (container) {
             var nodes = [];
             var filter = 'all';
-            var listBox = el('div', { class: 'v4-list' });
+            var listBox = el('div', { class: 'v4-pg-stack' });
             var filterSel = el('select', {
                 class: 'v4-select',
                 onchange: function () { filter = filterSel.value; render(); }
@@ -410,26 +410,27 @@
                 }
                 papers.forEach(function (node) {
                     var published = Boolean(node.publish && node.publish.status === 'published');
-                    var actions = el('span', { class: 'v4-row-actions' });
+                    var actions = [];
                     if (!published) {
-                        actions.appendChild(el('button', { type: 'button', class: 'v4-btn v4-btn--primary v4-btn--sm', onclick: function () { openPublishDialog(node, { onDone: reload }); } }, '发布…'));
+                        actions.push(el('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: function () { openPublishDialog(node, { onDone: reload }); } }, '发布…'));
                     } else {
-                        actions.appendChild(el('button', { type: 'button', class: 'v4-btn v4-btn--sm', onclick: function () { openPublishDialog(node, { onDone: reload }); } }, '发布设置…'));
-                        actions.appendChild(el('button', { type: 'button', class: 'v4-btn v4-btn--sm v4-btn--danger', onclick: function () { unpublish(node); } }, '撤回'));
+                        actions.push(el('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: function () { openPublishDialog(node, { onDone: reload }); } }, '发布设置…'));
+                        actions.push(el('button', { type: 'button', class: 'btn btn--ghost btn--sm v4-btn--danger', onclick: function () { unpublish(node); } }, '撤回'));
                     }
-                    var line = el('div', { class: 'v4-row-head' }, [
-                        el('span', { class: 'v4-row-title', text: node.name || '(未命名)' }),
-                        el('span', { class: 'v4-badge' + (published ? ' v4-badge--processed' : ''), text: published ? '已发布' : '未发布' }),
-                        el('span', { class: 'v4-hint', text: ((node.ids || []).length) + ' 题 · ' + (folderPathOf(nodes, node) || '根目录') }),
-                        actions
-                    ]);
+                    // M9：卡片复用 v3 精品卷 .pg-card 外壳（标题/标签/题数/文件夹/更新时间/来源）
+                    var card = UI.pgCard(node, actions, [{ text: published ? '已发布' : '未发布' }], function () { openPublishDialog(node, { onDone: reload }); });
                     var extra = statusText(node) + (published && node.publish.publishedAt ? (' · 发布时间 ' + fmtTime(node.publish.publishedAt)) : '');
-                    listBox.appendChild(el('div', { class: 'v4-row' }, [line, el('div', { class: 'v4-hint', text: extra })]));
+                    card.appendChild(el('div', { class: 'v4-hint v4-pg-status', text: extra }));
+                    listBox.appendChild(card);
                 });
             }
 
             function reload() {
-                loadTree().then(function (tree) {
+                var ensure = (window.__pbV3Papers && typeof window.__pbV3Papers.ensureNodes === 'function')
+                    ? window.__pbV3Papers.ensureNodes().catch(function () { return []; })
+                    : Promise.resolve([]);
+                Promise.all([loadTree(), ensure]).then(function (arr) {
+                    var tree = arr[0];
                     if (tree && tree.ok === true && tree.paperTree && Array.isArray(tree.paperTree.nodes)) {
                         nodes = tree.paperTree.nodes;
                         // M8：教师只列「我的试卷」里的卷 + 本人发布的卷（管理员看全部）
@@ -490,7 +491,7 @@
                 el('span', { class: 'v4-student-papers-spacer' }),
                 el('button', { type: 'button', class: 'v4-btn v4-btn--sm', onclick: function () { loadStudentPapers(); } }, '刷新')
             ]));
-            section.appendChild(el('div', { class: 'v4-student-papers-list' }));
+            section.appendChild(el('div', { class: 'v4-student-papers-list v4-pg-stack' }));
             section.appendChild(el('div', { class: 'v4-pager-wrap', id: 'v4-student-papers-pager' }));
         }
         var listBox = section.querySelector('.v4-student-papers-list');
@@ -559,22 +560,25 @@
                 pagerBox.replaceChildren();
                 return;
             }
+            var nodesById = {};
+            (stateP.nodes || []).forEach(function (n) { if (n && n.id) nodesById[n.id] = n; });
             var pages = Math.max(1, Math.ceil(items.length / stateP.pageSize));
             if (stateP.page > pages) stateP.page = pages;
             var slice = items.slice((stateP.page - 1) * stateP.pageSize, stateP.page * stateP.pageSize);
             slice.forEach(function (item) {
-                var statusNode = el('div', { class: 'v4-hint' });
-                var dlBtn = el('button', { type: 'button', class: 'v4-btn v4-btn--sm', onclick: function () { download(item, dlBtn, statusNode); } }, '下载 PDF（不含答案）');
-                var viewBtn = el('button', { type: 'button', class: 'v4-btn v4-btn--primary v4-btn--sm', onclick: function () { viewPaper(item); } }, '查看');
-                listBox.appendChild(el('div', { class: 'v4-card v4-student-paper' }, [
-                    el('div', { class: 'v4-row-head' }, [
-                        el('span', { class: 'v4-row-title', text: item.name || '(未命名)' }),
-                        el('span', { class: 'v4-hint', text: (item.questionCount || 0) + ' 题' }),
-                        el('span', { class: 'v4-row-actions' }, [viewBtn, dlBtn])
-                    ]),
-                    el('div', { class: 'v4-hint', text: '发布人：' + (item.publisherName || '—') + ' · 发布时间：' + fmtTime(item.publishedAt) + (item.folderPath ? (' · ' + item.folderPath) : '') }),
-                    statusNode
-                ]));
+                var statusNode = el('div', { class: 'v4-hint v4-pg-status' });
+                var dlBtn = el('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: function () { download(item, dlBtn, statusNode); } }, '下载 PDF（不含答案）');
+                var viewBtn = el('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: function () { viewPaper(item); } }, '查看');
+                // M9：复用 v3 精品卷 .pg-card 外壳（与管理员/教师看到的试卷列表同一套外观）
+                var node = nodesById[item.paperId] || {
+                    id: item.paperId, name: item.name || '(未命名)',
+                    ids: new Array(Number(item.questionCount) || 0).fill(''), parent: null, updatedAt: ''
+                };
+                var chips = [];
+                if (item.publisherName) chips.push({ text: '发布人：' + item.publisherName });
+                var card = UI.pgCard(node, [viewBtn, dlBtn], chips, function () { viewPaper(item); });
+                card.appendChild(statusNode);
+                listBox.appendChild(card);
             });
             pagerBox.replaceChildren(items.length > stateP.pageSize ? UI.pager({
                 page: stateP.page, pageSize: stateP.pageSize, total: items.length, pages: pages,
@@ -587,12 +591,17 @@
         function loadStudentPapers() {
             listBox.replaceChildren(el('p', { class: 'v4-hint' }, '加载中…'));
             pagerBox.replaceChildren();
-            api('/my-papers').then(function (res) {
+            var ensure = (window.__pbV3Papers && typeof window.__pbV3Papers.ensureNodes === 'function')
+                ? window.__pbV3Papers.ensureNodes().catch(function () { return []; })
+                : Promise.resolve([]);
+            Promise.all([api('/my-papers'), ensure]).then(function (arr) {
+                var res = arr[0];
                 if (res.status !== 200 || !res.json || res.json.ok !== true) {
                     listBox.replaceChildren(el('p', { class: 'v4-text v4-text--error' }, UI.errorMessage(res, '加载失败')));
                     return;
                 }
                 stateP.items = (res.json.data && res.json.data.items) || [];
+                stateP.nodes = Array.isArray(arr[1]) ? arr[1] : [];
                 renderPage();
             }).catch(function (error) {
                 listBox.replaceChildren(el('p', { class: 'v4-text v4-text--error' }, '加载失败：' + error.message));
@@ -602,18 +611,55 @@
         loadStudentPapers();
     }
 
+    /* ------------------------------------------------------------------ M9：学生试卷详情的答案显隐上下文 */
+
+    /**
+     * 学生进入 #/papers/<id>（无论从「我的试卷」点进、直接深链还是刷新）时：
+     *   1) 先置 data-pb4-answer="off"（默认隐藏「显示答案/解析」，防闪现）；
+     *   2) 调 /my-papers/:id 取生效值（统一开关 + 按卷覆盖）→ 设 on/off；404 → 回首页。
+     * 离开 #/papers/ 一律清掉属性。取代旧版只在 viewPaper 点进时写入的一次性逻辑。
+     */
+    function studentRole() {
+        return document.documentElement.dataset.pb4Role || roleOf();
+    }
+
+    function syncStudentAnswerContext() {
+        var root = document.documentElement;
+        if (studentRole() !== 'student') {
+            if (root.dataset.pb4Answer) delete root.dataset.pb4Answer;
+            return;
+        }
+        var hash = window.location.hash || '';
+        var match = /^#\/papers\/([^/?#]+)/.exec(hash);
+        if (!match) {
+            if (root.dataset.pb4Answer) delete root.dataset.pb4Answer;
+            return;
+        }
+        var paperId = match[1];
+        try { paperId = decodeURIComponent(paperId); } catch (e) { /* 保持原样 */ }
+        root.dataset.pb4Answer = 'off';
+        api('/my-papers/' + encodeURIComponent(paperId)).then(function (res) {
+            if ((window.location.hash || '') !== hash) return; // 已切换离开，忽略过期响应
+            if (res.status === 200 && res.json && res.json.ok === true) {
+                root.dataset.pb4Answer = res.json.data && res.json.data.answerVisible === true ? 'on' : 'off';
+                return;
+            }
+            if (res.status === 404) {
+                delete root.dataset.pb4Answer;
+                toast('这份试卷不可查看', 'error');
+                window.location.hash = '#/home';
+            }
+        }).catch(function () { /* 网络异常：保持 off（保守隐藏） */ });
+    }
+
+    window.addEventListener('hashchange', syncStudentAnswerContext);
+    window.addEventListener('pb4:authed', function () { setTimeout(syncStudentAnswerContext, 0); });
     if (window.PB4Auth && window.PB4Auth.ready) {
         window.PB4Auth.ready.then(function (user) {
             if (!user) return;
-            if (user.role === 'student') { setTimeout(renderStudentPapers, 0); return; }
+            if (user.role === 'student') { setTimeout(renderStudentPapers, 0); setTimeout(syncStudentAnswerContext, 0); return; }
             if (user.role === 'admin' || user.role === 'teacher') ensurePaperFavs();
         });
     }
-
-    // 离开 #/papers/<id> 后清掉“按卷答案”标记（避免影响下次进入时的开关显隐）
-    window.addEventListener('hashchange', function () {
-        if ((window.location.hash || '').indexOf('#/papers/') !== 0 && document.documentElement.dataset.pb4Answer) {
-            delete document.documentElement.dataset.pb4Answer;
-        }
-    });
+    setTimeout(syncStudentAnswerContext, 0);
 })();
