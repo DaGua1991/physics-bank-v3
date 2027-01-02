@@ -857,7 +857,7 @@
     UI.registerView({
         hash: '#/favorites',
         title: '我的收藏',
-        subtitle: '题目收藏（v3 题卡：公式/题图/双态答案）与试卷收藏（v3 试卷卡）；只存引用、不复制记录',
+        subtitle: '题目收藏（v4 题卡：公式/题图/双态答案）与试卷收藏（v4 试卷卡）；只存引用、不复制记录',
         launcherLabel: '我的收藏',
         roles: ['admin', 'teacher', 'student'],
         mount: function (container) {

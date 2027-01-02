@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="author" content="DaGua Physics">
-<meta name="description" content="物理题库 v3 —— 智能入库、组卷与导出的题库工作台">
-<title>物理题库 · v3</title>
+<meta name="description" content="物理题库 v4 —— 智能入库、组卷与导出的题库工作台">
+<title>物理题库 · v4</title>
 <link rel="stylesheet" href="./vendor/katex/katex.min.css">
 <link rel="stylesheet" href="./styles.css">
 <link rel="stylesheet" href="./assets/dagua-skin.css">
@@ -195,7 +195,7 @@
 
 <div class="app" id="app">
   <header class="topbar">
-    <a class="brand" href="#/home" aria-label="物理题库 v3 首页">
+    <a class="brand" href="#/home" aria-label="物理题库 v4 首页">
       <span class="brand-mark">物</span>
       <span class="brand-text"><strong>物理题库</strong><small class="brand-copy"><span>© 2026</span> <span>DaGua Physics</span></small></span>
     </a>
@@ -1282,7 +1282,7 @@
                   <button class="btn btn--primary" type="submit" id="external-save"><svg class="icon"><use href="#i-check"></use></svg>保存</button>
                 </div>
               </div>
-              <p class="settings-hint">配置存放在 <code>~/.physics-bank-v3/dsh/physics-bank-v2/external-models.json</code>，文件权限 0600；测试会读取 <code>/models</code>，没有该接口时回退到 <code>/chat/completions</code>。</p>
+              <p class="settings-hint">配置存放在 <code>&lt;题库目录&gt;/.v4/dsh/physics-bank-v2/external-models.json</code>，文件权限 0600；测试会读取 <code>/models</code>，没有该接口时回退到 <code>/chat/completions</code>。</p>
             </form>
           </article>
 
@@ -1332,9 +1332,9 @@
           <article class="panel settings-card about-card">
             <div class="about-mark">物</div>
             <div class="about-text">
-              <h3>物理题库 · v3</h3>
+              <h3>物理题库 · v4</h3>
               <p>本地网站形态的题库工作台；组卷、智能入库、导出与 TeX 环境检测均接真实宿主。</p>
-              <div class="about-meta"><span>版本 3.0.0</span><span>本地网站服务</span><span>© 2026 DaGua Physics</span></div>
+              <div class="about-meta"><span>版本 4.0.1</span><span>本地网站服务</span><span>© 2026 DaGua Physics</span></div>
             </div>
             <button class="btn btn--ghost" type="button" id="about-check">检查更新</button>
           </article>
@@ -1911,7 +1911,7 @@
     <div class="setup-actions">
       <button class="btn btn--primary" type="button" id="setup-save">校验并进入</button>
     </div>
-    <p class="setup-foot">配置保存在用户目录 <code>~/.physics-bank-v3/settings.json</code>，以后可在「设置 → 题库位置」修改。</p>
+    <p class="setup-foot">配置保存在 <code>~/.physics-bank-v4/config.local.json</code>，如需调整题库位置请修改配置后重启服务。</p>
   </div>
 </section>
 <div class="pg-pick-sheet" id="pg-pick-sheet" hidden aria-hidden="true" aria-label="从题库选题加入试卷">
@@ -1998,7 +1998,7 @@
   </section>
 </dialog>
 
-<noscript><p style="position:fixed;inset:auto 24px 24px 24px;padding:14px 18px;border-radius:14px;background:#101b27;color:#e9eff5;z-index:999">物理题库 v3 需要启用 JavaScript 才能使用。</p></noscript>
+<noscript><p style="position:fixed;inset:auto 24px 24px 24px;padding:14px 18px;border-radius:14px;background:#101b27;color:#e9eff5;z-index:999">物理题库 v4 需要启用 JavaScript 才能使用。</p></noscript>
 <script src="./vendor/katex/katex.min.js"></script>
 <script src="./assets/gua-markdown.js"></script>
 <script src="./assets/tikz-figure.js"></script>
